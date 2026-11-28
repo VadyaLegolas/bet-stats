@@ -18,6 +18,9 @@ describe("operator gateway security", () => {
     "/internal/operations",
     "/internal/operations/backups/run",
     "/internal-api/operations/overview",
+    "/internal/journal",
+    "/internal-api/journal",
+    "/internal-api/journal/trades",
   ])("protects %s", (path) => expect(isProtectedPath(path)).toBe(true));
 
   it.each([
@@ -29,6 +32,8 @@ describe("operator gateway security", () => {
     "/internal-api/pipeline/replay-preview",
     "/internal/operation",
     "/internal-api/operations-backup",
+    "/internal/journals",
+    "/internal-api/journal-export",
   ])(
     "leaves %s public",
     (path) => expect(isProtectedPath(path)).toBe(false),
@@ -67,6 +72,15 @@ describe("operator gateway security", () => {
       "x-operator-timestamp": timestamp,
       "x-operator-signature": createHmac("sha256", "x".repeat(32)).update(payload).digest("base64url"),
     });
+  });
+
+  it("strips a client-supplied gateway Host stamp, which the journal proxy compares with Origin", () => {
+    const stripped = stripOperatorHeaders(new Headers({
+      "X-Operator-Gateway-Host": "evil.example",
+      origin: "http://evil.example",
+    }));
+    expect(stripped.get("x-operator-gateway-host")).toBeNull();
+    expect(stripped.get("origin")).toBe("http://evil.example");
   });
 
   it("compares the complete Basic credential pair with one constant-time operation", () => {

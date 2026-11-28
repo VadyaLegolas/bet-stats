@@ -442,6 +442,134 @@ function upgradePeer(socket: Socket) {
   return socket;
 }
 
+const operatorAuthorization = `Basic ${Buffer.from("operator:test-password").toString("base64")}`;
+const journalWritePath = "/internal-api/journal/trades";
+const journalWriteSearch = "?action=RECORD&valueReceiptId=receipt-1&stakeMode=FLAT";
+
+async function startRecordedGateway() {
+  const requests: Array<{ method: string; path: string; headers: IncomingHttpHeaders }> = [];
+  const upstream = createServer((request, response) => {
+    if (request.url !== "/health") requests.push({ method: request.method ?? "", path: request.url ?? "", headers: request.headers });
+    request.resume();
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ ok: true }));
+  });
+  const gateway = await startGateway(await listen(upstream));
+  return {
+    origin: gateway.origin,
+    /** What a browser sends as Host when it opens the gateway origin. */
+    host: new URL(gateway.origin).host,
+    requests,
+    close: async () => {
+      await stop(gateway.process);
+      await new Promise<void>((resolveClose, rejectClose) => upstream.close((error) => error ? rejectClose(error) : resolveClose()));
+    },
+  };
+}
+
+/** The canonical string the Next proxy verifies, recomputed from the forwarded headers. */
+function expectedSignature(headers: IncomingHttpHeaders, method: string, pathname: string, search: string) {
+  const pairs = [...new URLSearchParams(search).entries()].sort(([leftKey, leftValue], [rightKey, rightValue]) => leftKey.localeCompare(rightKey) || leftValue.localeCompare(rightValue));
+  const queryDigest = createHash("sha256").update(new URLSearchParams(pairs).toString(), "utf8").digest("base64url");
+  const payload = `local-test-operator\n${String(headers["x-operator-timestamp"])}\n${method}\n${pathname}\n${queryDigest}`;
+  return createHmac("sha256", testSecret).update(payload, "utf8").digest("base64url");
+}
+
+describe("operator gateway journal boundary", () => {
+  it("refuses journal requests without credentials before they reach the upstream", async () => {
+    const gateway = await startRecordedGateway();
+    try {
+      for (const path of ["/internal/journal", "/internal-api/journal", `${journalWritePath}${journalWriteSearch}`]) {
+        for (const method of ["GET", "POST"]) {
+          const response = await fetch(`${gateway.origin}${path}`, { method, headers: { origin: gateway.origin, "x-operator-gateway-host": gateway.host } });
+          expect(response.status, `${method} ${path}`).toBe(401);
+        }
+      }
+      expect(gateway.requests).toHaveLength(0);
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("stamps the browser Host on authenticated journal requests and replaces a client-supplied stamp", async () => {
+    const gateway = await startRecordedGateway();
+    try {
+      const cases = [
+        { method: "GET", pathname: "/internal/journal", search: "" },
+        { method: "GET", pathname: "/internal-api/journal", search: "?receipt=receipt-1" },
+        { method: "POST", pathname: journalWritePath, search: journalWriteSearch },
+      ];
+      for (const { method, pathname, search } of cases) {
+        const response = await fetch(`${gateway.origin}${pathname}${search}`, {
+          method,
+          headers: { authorization: operatorAuthorization, origin: "http://evil.example", "x-operator-gateway-host": "evil.example" },
+        });
+        expect(response.status, `${method} ${pathname}`).toBe(200);
+      }
+
+      expect(gateway.requests).toHaveLength(cases.length);
+      cases.forEach(({ method, pathname, search }, index) => {
+        const forwarded = gateway.requests[index]!;
+        expect(forwarded.method).toBe(method);
+        expect(forwarded.path).toBe(`${pathname}${search}`);
+        // One value: the stamp of the gateway, never the client's and never both joined.
+        expect(forwarded.headers["x-operator-gateway-host"]).toBe(gateway.host);
+        // Origin passes through untouched, so the web proxy can see that it is foreign.
+        expect(forwarded.headers.origin).toBe("http://evil.example");
+        expect(forwarded.headers.authorization).toBeUndefined();
+        expect(forwarded.headers["x-operator-subject"]).toBe("local-test-operator");
+        expect(forwarded.headers["x-operator-signature"]).toBe(expectedSignature(forwarded.headers, method, pathname, search));
+      });
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("sends no gateway Host stamp on a public path, even when the client supplies one", async () => {
+    const gateway = await startRecordedGateway();
+    try {
+      for (const path of ["/fixtures", "/internal/journals", "/internal-api/journal-export"]) {
+        const response = await fetch(`${gateway.origin}${path}`, { headers: { authorization: operatorAuthorization, "x-operator-gateway-host": "evil.example" } });
+        expect(response.status, path).toBe(200);
+      }
+      expect(gateway.requests).toHaveLength(3);
+      for (const forwarded of gateway.requests) {
+        expect(forwarded.headers["x-operator-gateway-host"], forwarded.path).toBeUndefined();
+        expect(forwarded.headers["x-operator-signature"], forwarded.path).toBeUndefined();
+      }
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("stamps a journal write that enters through the operator_session cookie", async () => {
+    const gateway = await startRecordedGateway();
+    try {
+      const token = createHmac("sha256", testSecret).update("operator:test-password").digest("base64url");
+      const login = await fetch(`${gateway.origin}/internal/journal?operator_token=${token}`, { redirect: "manual" });
+      expect(login.status).toBe(302);
+      expect(login.headers.get("location")).toBe("/internal/journal");
+      const [setCookie] = login.headers.getSetCookie();
+      expect(setCookie).toBe(`operator_session=${token}; Path=/; HttpOnly; SameSite=Lax`);
+      expect(gateway.requests).toHaveLength(0);
+
+      const url = `${gateway.origin}${journalWritePath}${journalWriteSearch}`;
+      const forged = await fetch(url, { method: "POST", headers: { cookie: `operator_session=${"A".repeat(token.length)}` } });
+      expect(forged.status).toBe(401);
+      expect(gateway.requests).toHaveLength(0);
+
+      const response = await fetch(url, { method: "POST", headers: { cookie: setCookie!.split(";")[0]!, "x-operator-gateway-host": "evil.example" } });
+      expect(response.status).toBe(200);
+      expect(gateway.requests).toHaveLength(1);
+      const forwarded = gateway.requests[0]!;
+      expect(forwarded.headers["x-operator-gateway-host"]).toBe(gateway.host);
+      expect(forwarded.headers["x-operator-signature"]).toBe(expectedSignature(forwarded.headers, "POST", journalWritePath, journalWriteSearch));
+    } finally {
+      await gateway.close();
+    }
+  });
+});
+
 describe("operator gateway WebSocket upgrade boundary", () => {
   it("proxies a completed upgrade and keeps echoing bytes across a multi-second hold", async () => {
     const upstream = createServer((request, response) => {

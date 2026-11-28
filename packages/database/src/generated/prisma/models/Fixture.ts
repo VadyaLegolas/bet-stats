@@ -231,6 +231,7 @@ export type FixtureWhereInput = {
   valueSettlements?: Prisma.ValueSettlementListRelationFilter
   backtestWindows?: Prisma.BacktestWindowListRelationFilter
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptListRelationFilter
+  paperTrades?: Prisma.PaperTradeListRelationFilter
 }
 
 export type FixtureOrderByWithRelationInput = {
@@ -260,6 +261,7 @@ export type FixtureOrderByWithRelationInput = {
   valueSettlements?: Prisma.ValueSettlementOrderByRelationAggregateInput
   backtestWindows?: Prisma.BacktestWindowOrderByRelationAggregateInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptOrderByRelationAggregateInput
+  paperTrades?: Prisma.PaperTradeOrderByRelationAggregateInput
 }
 
 export type FixtureWhereUniqueInput = Prisma.AtLeast<{
@@ -292,6 +294,7 @@ export type FixtureWhereUniqueInput = Prisma.AtLeast<{
   valueSettlements?: Prisma.ValueSettlementListRelationFilter
   backtestWindows?: Prisma.BacktestWindowListRelationFilter
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptListRelationFilter
+  paperTrades?: Prisma.PaperTradeListRelationFilter
 }, "id">
 
 export type FixtureOrderByWithAggregationInput = {
@@ -347,6 +350,7 @@ export type FixtureCreateInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateInput = {
@@ -372,6 +376,7 @@ export type FixtureUncheckedCreateInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUpdateInput = {
@@ -397,6 +402,7 @@ export type FixtureUpdateInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateInput = {
@@ -422,6 +428,7 @@ export type FixtureUncheckedUpdateInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateManyInput = {
@@ -759,6 +766,20 @@ export type FixtureUpdateOneRequiredWithoutValueReceiptsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.FixtureUpdateToOneWithWhereWithoutValueReceiptsInput, Prisma.FixtureUpdateWithoutValueReceiptsInput>, Prisma.FixtureUncheckedUpdateWithoutValueReceiptsInput>
 }
 
+export type FixtureCreateNestedOneWithoutPaperTradesInput = {
+  create?: Prisma.XOR<Prisma.FixtureCreateWithoutPaperTradesInput, Prisma.FixtureUncheckedCreateWithoutPaperTradesInput>
+  connectOrCreate?: Prisma.FixtureCreateOrConnectWithoutPaperTradesInput
+  connect?: Prisma.FixtureWhereUniqueInput
+}
+
+export type FixtureUpdateOneRequiredWithoutPaperTradesNestedInput = {
+  create?: Prisma.XOR<Prisma.FixtureCreateWithoutPaperTradesInput, Prisma.FixtureUncheckedCreateWithoutPaperTradesInput>
+  connectOrCreate?: Prisma.FixtureCreateOrConnectWithoutPaperTradesInput
+  upsert?: Prisma.FixtureUpsertWithoutPaperTradesInput
+  connect?: Prisma.FixtureWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.FixtureUpdateToOneWithWhereWithoutPaperTradesInput, Prisma.FixtureUpdateWithoutPaperTradesInput>, Prisma.FixtureUncheckedUpdateWithoutPaperTradesInput>
+}
+
 export type FixtureCreateNestedOneWithoutResultVersionsInput = {
   create?: Prisma.XOR<Prisma.FixtureCreateWithoutResultVersionsInput, Prisma.FixtureUncheckedCreateWithoutResultVersionsInput>
   connectOrCreate?: Prisma.FixtureCreateOrConnectWithoutResultVersionsInput
@@ -879,6 +900,7 @@ export type FixtureCreateWithoutLeagueInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutLeagueInput = {
@@ -903,6 +925,7 @@ export type FixtureUncheckedCreateWithoutLeagueInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutLeagueInput = {
@@ -968,6 +991,7 @@ export type FixtureCreateWithoutSeasonInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutSeasonInput = {
@@ -992,6 +1016,7 @@ export type FixtureUncheckedCreateWithoutSeasonInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutSeasonInput = {
@@ -1042,6 +1067,7 @@ export type FixtureCreateWithoutHomeTeamInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutHomeTeamInput = {
@@ -1066,6 +1092,7 @@ export type FixtureUncheckedCreateWithoutHomeTeamInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutHomeTeamInput = {
@@ -1100,6 +1127,7 @@ export type FixtureCreateWithoutAwayTeamInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutAwayTeamInput = {
@@ -1124,6 +1152,7 @@ export type FixtureUncheckedCreateWithoutAwayTeamInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutAwayTeamInput = {
@@ -1190,6 +1219,7 @@ export type FixtureCreateWithoutBacktestWindowsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationCreateNestedManyWithoutFixtureInput
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutBacktestWindowsInput = {
@@ -1214,6 +1244,7 @@ export type FixtureUncheckedCreateWithoutBacktestWindowsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationUncheckedCreateNestedManyWithoutFixtureInput
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutBacktestWindowsInput = {
@@ -1254,6 +1285,7 @@ export type FixtureUpdateWithoutBacktestWindowsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationUpdateManyWithoutFixtureNestedInput
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutBacktestWindowsInput = {
@@ -1278,6 +1310,7 @@ export type FixtureUncheckedUpdateWithoutBacktestWindowsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationUncheckedUpdateManyWithoutFixtureNestedInput
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutEnrichmentDecisionsInput = {
@@ -1302,6 +1335,7 @@ export type FixtureCreateWithoutEnrichmentDecisionsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationCreateNestedManyWithoutFixtureInput
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutEnrichmentDecisionsInput = {
@@ -1326,6 +1360,7 @@ export type FixtureUncheckedCreateWithoutEnrichmentDecisionsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationUncheckedCreateNestedManyWithoutFixtureInput
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutEnrichmentDecisionsInput = {
@@ -1366,6 +1401,7 @@ export type FixtureUpdateWithoutEnrichmentDecisionsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationUpdateManyWithoutFixtureNestedInput
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutEnrichmentDecisionsInput = {
@@ -1390,6 +1426,7 @@ export type FixtureUncheckedUpdateWithoutEnrichmentDecisionsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationUncheckedUpdateManyWithoutFixtureNestedInput
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutLineupObservationsInput = {
@@ -1414,6 +1451,7 @@ export type FixtureCreateWithoutLineupObservationsInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutLineupObservationsInput = {
@@ -1438,6 +1476,7 @@ export type FixtureUncheckedCreateWithoutLineupObservationsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutLineupObservationsInput = {
@@ -1478,6 +1517,7 @@ export type FixtureUpdateWithoutLineupObservationsInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutLineupObservationsInput = {
@@ -1502,6 +1542,7 @@ export type FixtureUncheckedUpdateWithoutLineupObservationsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutForecastSnapshotsInput = {
@@ -1526,6 +1567,7 @@ export type FixtureCreateWithoutForecastSnapshotsInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutForecastSnapshotsInput = {
@@ -1550,6 +1592,7 @@ export type FixtureUncheckedCreateWithoutForecastSnapshotsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutForecastSnapshotsInput = {
@@ -1590,6 +1633,7 @@ export type FixtureUpdateWithoutForecastSnapshotsInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutForecastSnapshotsInput = {
@@ -1614,6 +1658,7 @@ export type FixtureUncheckedUpdateWithoutForecastSnapshotsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutManualOddsSnapshotsInput = {
@@ -1638,6 +1683,7 @@ export type FixtureCreateWithoutManualOddsSnapshotsInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutManualOddsSnapshotsInput = {
@@ -1662,6 +1708,7 @@ export type FixtureUncheckedCreateWithoutManualOddsSnapshotsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutManualOddsSnapshotsInput = {
@@ -1702,6 +1749,7 @@ export type FixtureUpdateWithoutManualOddsSnapshotsInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutManualOddsSnapshotsInput = {
@@ -1726,6 +1774,7 @@ export type FixtureUncheckedUpdateWithoutManualOddsSnapshotsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutValueReceiptsInput = {
@@ -1750,6 +1799,7 @@ export type FixtureCreateWithoutValueReceiptsInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutValueReceiptsInput = {
@@ -1774,6 +1824,7 @@ export type FixtureUncheckedCreateWithoutValueReceiptsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutValueReceiptsInput = {
@@ -1814,6 +1865,7 @@ export type FixtureUpdateWithoutValueReceiptsInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutValueReceiptsInput = {
@@ -1832,6 +1884,123 @@ export type FixtureUncheckedUpdateWithoutValueReceiptsInput = {
   lineupObservations?: Prisma.LineupObservationUncheckedUpdateManyWithoutFixtureNestedInput
   forecastSnapshots?: Prisma.ForecastSnapshotUncheckedUpdateManyWithoutFixtureNestedInput
   manualOddsSnapshots?: Prisma.ManualOddsSnapshotUncheckedUpdateManyWithoutFixtureNestedInput
+  settlementReceipts?: Prisma.SettlementReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  forecastScores?: Prisma.ForecastScoreUncheckedUpdateManyWithoutFixtureNestedInput
+  closingOddsObservations?: Prisma.ClosingOddsObservationUncheckedUpdateManyWithoutFixtureNestedInput
+  valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
+  backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
+  enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
+}
+
+export type FixtureCreateWithoutPaperTradesInput = {
+  id?: string
+  kickoffUtc: Date | string
+  status: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  league: Prisma.LeagueCreateNestedOneWithoutFixturesInput
+  season: Prisma.SeasonCreateNestedOneWithoutFixturesInput
+  homeTeam: Prisma.TeamCreateNestedOneWithoutHomeFixturesInput
+  awayTeam: Prisma.TeamCreateNestedOneWithoutAwayFixturesInput
+  externalRefs?: Prisma.FixtureExternalRefCreateNestedManyWithoutFixtureInput
+  provenance?: Prisma.FixtureProvenanceCreateNestedManyWithoutFixtureInput
+  resultVersions?: Prisma.ResultVersionCreateNestedManyWithoutFixtureInput
+  lineupObservations?: Prisma.LineupObservationCreateNestedManyWithoutFixtureInput
+  forecastSnapshots?: Prisma.ForecastSnapshotCreateNestedManyWithoutFixtureInput
+  manualOddsSnapshots?: Prisma.ManualOddsSnapshotCreateNestedManyWithoutFixtureInput
+  valueReceipts?: Prisma.ValueReceiptCreateNestedManyWithoutFixtureInput
+  settlementReceipts?: Prisma.SettlementReceiptCreateNestedManyWithoutFixtureInput
+  forecastScores?: Prisma.ForecastScoreCreateNestedManyWithoutFixtureInput
+  closingOddsObservations?: Prisma.ClosingOddsObservationCreateNestedManyWithoutFixtureInput
+  valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
+  backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
+  enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+}
+
+export type FixtureUncheckedCreateWithoutPaperTradesInput = {
+  id?: string
+  leagueId: string
+  seasonId: string
+  homeTeamId: string
+  awayTeamId: string
+  kickoffUtc: Date | string
+  status: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  externalRefs?: Prisma.FixtureExternalRefUncheckedCreateNestedManyWithoutFixtureInput
+  provenance?: Prisma.FixtureProvenanceUncheckedCreateNestedManyWithoutFixtureInput
+  resultVersions?: Prisma.ResultVersionUncheckedCreateNestedManyWithoutFixtureInput
+  lineupObservations?: Prisma.LineupObservationUncheckedCreateNestedManyWithoutFixtureInput
+  forecastSnapshots?: Prisma.ForecastSnapshotUncheckedCreateNestedManyWithoutFixtureInput
+  manualOddsSnapshots?: Prisma.ManualOddsSnapshotUncheckedCreateNestedManyWithoutFixtureInput
+  valueReceipts?: Prisma.ValueReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  settlementReceipts?: Prisma.SettlementReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  forecastScores?: Prisma.ForecastScoreUncheckedCreateNestedManyWithoutFixtureInput
+  closingOddsObservations?: Prisma.ClosingOddsObservationUncheckedCreateNestedManyWithoutFixtureInput
+  valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
+  backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
+  enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+}
+
+export type FixtureCreateOrConnectWithoutPaperTradesInput = {
+  where: Prisma.FixtureWhereUniqueInput
+  create: Prisma.XOR<Prisma.FixtureCreateWithoutPaperTradesInput, Prisma.FixtureUncheckedCreateWithoutPaperTradesInput>
+}
+
+export type FixtureUpsertWithoutPaperTradesInput = {
+  update: Prisma.XOR<Prisma.FixtureUpdateWithoutPaperTradesInput, Prisma.FixtureUncheckedUpdateWithoutPaperTradesInput>
+  create: Prisma.XOR<Prisma.FixtureCreateWithoutPaperTradesInput, Prisma.FixtureUncheckedCreateWithoutPaperTradesInput>
+  where?: Prisma.FixtureWhereInput
+}
+
+export type FixtureUpdateToOneWithWhereWithoutPaperTradesInput = {
+  where?: Prisma.FixtureWhereInput
+  data: Prisma.XOR<Prisma.FixtureUpdateWithoutPaperTradesInput, Prisma.FixtureUncheckedUpdateWithoutPaperTradesInput>
+}
+
+export type FixtureUpdateWithoutPaperTradesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  kickoffUtc?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  league?: Prisma.LeagueUpdateOneRequiredWithoutFixturesNestedInput
+  season?: Prisma.SeasonUpdateOneRequiredWithoutFixturesNestedInput
+  homeTeam?: Prisma.TeamUpdateOneRequiredWithoutHomeFixturesNestedInput
+  awayTeam?: Prisma.TeamUpdateOneRequiredWithoutAwayFixturesNestedInput
+  externalRefs?: Prisma.FixtureExternalRefUpdateManyWithoutFixtureNestedInput
+  provenance?: Prisma.FixtureProvenanceUpdateManyWithoutFixtureNestedInput
+  resultVersions?: Prisma.ResultVersionUpdateManyWithoutFixtureNestedInput
+  lineupObservations?: Prisma.LineupObservationUpdateManyWithoutFixtureNestedInput
+  forecastSnapshots?: Prisma.ForecastSnapshotUpdateManyWithoutFixtureNestedInput
+  manualOddsSnapshots?: Prisma.ManualOddsSnapshotUpdateManyWithoutFixtureNestedInput
+  valueReceipts?: Prisma.ValueReceiptUpdateManyWithoutFixtureNestedInput
+  settlementReceipts?: Prisma.SettlementReceiptUpdateManyWithoutFixtureNestedInput
+  forecastScores?: Prisma.ForecastScoreUpdateManyWithoutFixtureNestedInput
+  closingOddsObservations?: Prisma.ClosingOddsObservationUpdateManyWithoutFixtureNestedInput
+  valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
+  backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
+  enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+}
+
+export type FixtureUncheckedUpdateWithoutPaperTradesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  leagueId?: Prisma.StringFieldUpdateOperationsInput | string
+  seasonId?: Prisma.StringFieldUpdateOperationsInput | string
+  homeTeamId?: Prisma.StringFieldUpdateOperationsInput | string
+  awayTeamId?: Prisma.StringFieldUpdateOperationsInput | string
+  kickoffUtc?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  externalRefs?: Prisma.FixtureExternalRefUncheckedUpdateManyWithoutFixtureNestedInput
+  provenance?: Prisma.FixtureProvenanceUncheckedUpdateManyWithoutFixtureNestedInput
+  resultVersions?: Prisma.ResultVersionUncheckedUpdateManyWithoutFixtureNestedInput
+  lineupObservations?: Prisma.LineupObservationUncheckedUpdateManyWithoutFixtureNestedInput
+  forecastSnapshots?: Prisma.ForecastSnapshotUncheckedUpdateManyWithoutFixtureNestedInput
+  manualOddsSnapshots?: Prisma.ManualOddsSnapshotUncheckedUpdateManyWithoutFixtureNestedInput
+  valueReceipts?: Prisma.ValueReceiptUncheckedUpdateManyWithoutFixtureNestedInput
   settlementReceipts?: Prisma.SettlementReceiptUncheckedUpdateManyWithoutFixtureNestedInput
   forecastScores?: Prisma.ForecastScoreUncheckedUpdateManyWithoutFixtureNestedInput
   closingOddsObservations?: Prisma.ClosingOddsObservationUncheckedUpdateManyWithoutFixtureNestedInput
@@ -1862,6 +2031,7 @@ export type FixtureCreateWithoutResultVersionsInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutResultVersionsInput = {
@@ -1886,6 +2056,7 @@ export type FixtureUncheckedCreateWithoutResultVersionsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutResultVersionsInput = {
@@ -1926,6 +2097,7 @@ export type FixtureUpdateWithoutResultVersionsInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutResultVersionsInput = {
@@ -1950,6 +2122,7 @@ export type FixtureUncheckedUpdateWithoutResultVersionsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutSettlementReceiptsInput = {
@@ -1974,6 +2147,7 @@ export type FixtureCreateWithoutSettlementReceiptsInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutSettlementReceiptsInput = {
@@ -1998,6 +2172,7 @@ export type FixtureUncheckedCreateWithoutSettlementReceiptsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutSettlementReceiptsInput = {
@@ -2038,6 +2213,7 @@ export type FixtureUpdateWithoutSettlementReceiptsInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutSettlementReceiptsInput = {
@@ -2062,6 +2238,7 @@ export type FixtureUncheckedUpdateWithoutSettlementReceiptsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutForecastScoresInput = {
@@ -2086,6 +2263,7 @@ export type FixtureCreateWithoutForecastScoresInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutForecastScoresInput = {
@@ -2110,6 +2288,7 @@ export type FixtureUncheckedCreateWithoutForecastScoresInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutForecastScoresInput = {
@@ -2150,6 +2329,7 @@ export type FixtureUpdateWithoutForecastScoresInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutForecastScoresInput = {
@@ -2174,6 +2354,7 @@ export type FixtureUncheckedUpdateWithoutForecastScoresInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutClosingOddsObservationsInput = {
@@ -2198,6 +2379,7 @@ export type FixtureCreateWithoutClosingOddsObservationsInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutClosingOddsObservationsInput = {
@@ -2222,6 +2404,7 @@ export type FixtureUncheckedCreateWithoutClosingOddsObservationsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutClosingOddsObservationsInput = {
@@ -2262,6 +2445,7 @@ export type FixtureUpdateWithoutClosingOddsObservationsInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutClosingOddsObservationsInput = {
@@ -2286,6 +2470,7 @@ export type FixtureUncheckedUpdateWithoutClosingOddsObservationsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutValueSettlementsInput = {
@@ -2310,6 +2495,7 @@ export type FixtureCreateWithoutValueSettlementsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutValueSettlementsInput = {
@@ -2334,6 +2520,7 @@ export type FixtureUncheckedCreateWithoutValueSettlementsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutValueSettlementsInput = {
@@ -2374,6 +2561,7 @@ export type FixtureUpdateWithoutValueSettlementsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutValueSettlementsInput = {
@@ -2398,6 +2586,7 @@ export type FixtureUncheckedUpdateWithoutValueSettlementsInput = {
   closingOddsObservations?: Prisma.ClosingOddsObservationUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutExternalRefsInput = {
@@ -2422,6 +2611,7 @@ export type FixtureCreateWithoutExternalRefsInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutExternalRefsInput = {
@@ -2446,6 +2636,7 @@ export type FixtureUncheckedCreateWithoutExternalRefsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutExternalRefsInput = {
@@ -2486,6 +2677,7 @@ export type FixtureUpdateWithoutExternalRefsInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutExternalRefsInput = {
@@ -2510,6 +2702,7 @@ export type FixtureUncheckedUpdateWithoutExternalRefsInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateWithoutProvenanceInput = {
@@ -2534,6 +2727,7 @@ export type FixtureCreateWithoutProvenanceInput = {
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureUncheckedCreateWithoutProvenanceInput = {
@@ -2558,6 +2752,7 @@ export type FixtureUncheckedCreateWithoutProvenanceInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutFixtureInput
   backtestWindows?: Prisma.BacktestWindowUncheckedCreateNestedManyWithoutFixtureInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedCreateNestedManyWithoutFixtureInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutFixtureInput
 }
 
 export type FixtureCreateOrConnectWithoutProvenanceInput = {
@@ -2598,6 +2793,7 @@ export type FixtureUpdateWithoutProvenanceInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutProvenanceInput = {
@@ -2622,6 +2818,7 @@ export type FixtureUncheckedUpdateWithoutProvenanceInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureCreateManyLeagueInput = {
@@ -2657,6 +2854,7 @@ export type FixtureUpdateWithoutLeagueInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutLeagueInput = {
@@ -2681,6 +2879,7 @@ export type FixtureUncheckedUpdateWithoutLeagueInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateManyWithoutLeagueInput = {
@@ -2727,6 +2926,7 @@ export type FixtureUpdateWithoutSeasonInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutSeasonInput = {
@@ -2751,6 +2951,7 @@ export type FixtureUncheckedUpdateWithoutSeasonInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateManyWithoutSeasonInput = {
@@ -2808,6 +3009,7 @@ export type FixtureUpdateWithoutHomeTeamInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutHomeTeamInput = {
@@ -2832,6 +3034,7 @@ export type FixtureUncheckedUpdateWithoutHomeTeamInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateManyWithoutHomeTeamInput = {
@@ -2867,6 +3070,7 @@ export type FixtureUpdateWithoutAwayTeamInput = {
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateWithoutAwayTeamInput = {
@@ -2891,6 +3095,7 @@ export type FixtureUncheckedUpdateWithoutAwayTeamInput = {
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutFixtureNestedInput
   backtestWindows?: Prisma.BacktestWindowUncheckedUpdateManyWithoutFixtureNestedInput
   enrichmentDecisions?: Prisma.EnrichmentDecisionReceiptUncheckedUpdateManyWithoutFixtureNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutFixtureNestedInput
 }
 
 export type FixtureUncheckedUpdateManyWithoutAwayTeamInput = {
@@ -2923,6 +3128,7 @@ export type FixtureCountOutputType = {
   valueSettlements: number
   backtestWindows: number
   enrichmentDecisions: number
+  paperTrades: number
 }
 
 export type FixtureCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2939,6 +3145,7 @@ export type FixtureCountOutputTypeSelect<ExtArgs extends runtime.Types.Extension
   valueSettlements?: boolean | FixtureCountOutputTypeCountValueSettlementsArgs
   backtestWindows?: boolean | FixtureCountOutputTypeCountBacktestWindowsArgs
   enrichmentDecisions?: boolean | FixtureCountOutputTypeCountEnrichmentDecisionsArgs
+  paperTrades?: boolean | FixtureCountOutputTypeCountPaperTradesArgs
 }
 
 /**
@@ -3042,6 +3249,13 @@ export type FixtureCountOutputTypeCountEnrichmentDecisionsArgs<ExtArgs extends r
   where?: Prisma.EnrichmentDecisionReceiptWhereInput
 }
 
+/**
+ * FixtureCountOutputType without action
+ */
+export type FixtureCountOutputTypeCountPaperTradesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PaperTradeWhereInput
+}
+
 
 export type FixtureSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -3070,6 +3284,7 @@ export type FixtureSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   valueSettlements?: boolean | Prisma.Fixture$valueSettlementsArgs<ExtArgs>
   backtestWindows?: boolean | Prisma.Fixture$backtestWindowsArgs<ExtArgs>
   enrichmentDecisions?: boolean | Prisma.Fixture$enrichmentDecisionsArgs<ExtArgs>
+  paperTrades?: boolean | Prisma.Fixture$paperTradesArgs<ExtArgs>
   _count?: boolean | Prisma.FixtureCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["fixture"]>
 
@@ -3136,6 +3351,7 @@ export type FixtureInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs
   valueSettlements?: boolean | Prisma.Fixture$valueSettlementsArgs<ExtArgs>
   backtestWindows?: boolean | Prisma.Fixture$backtestWindowsArgs<ExtArgs>
   enrichmentDecisions?: boolean | Prisma.Fixture$enrichmentDecisionsArgs<ExtArgs>
+  paperTrades?: boolean | Prisma.Fixture$paperTradesArgs<ExtArgs>
   _count?: boolean | Prisma.FixtureCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type FixtureIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -3171,6 +3387,7 @@ export type $FixturePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     valueSettlements: Prisma.$ValueSettlementPayload<ExtArgs>[]
     backtestWindows: Prisma.$BacktestWindowPayload<ExtArgs>[]
     enrichmentDecisions: Prisma.$EnrichmentDecisionReceiptPayload<ExtArgs>[]
+    paperTrades: Prisma.$PaperTradePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -3593,6 +3810,7 @@ export interface Prisma__FixtureClient<T, Null = never, ExtArgs extends runtime.
   valueSettlements<T extends Prisma.Fixture$valueSettlementsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Fixture$valueSettlementsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ValueSettlementPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   backtestWindows<T extends Prisma.Fixture$backtestWindowsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Fixture$backtestWindowsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BacktestWindowPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   enrichmentDecisions<T extends Prisma.Fixture$enrichmentDecisionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Fixture$enrichmentDecisionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EnrichmentDecisionReceiptPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  paperTrades<T extends Prisma.Fixture$paperTradesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Fixture$paperTradesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PaperTradePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -4341,6 +4559,30 @@ export type Fixture$enrichmentDecisionsArgs<ExtArgs extends runtime.Types.Extens
   take?: number
   skip?: number
   distinct?: Prisma.EnrichmentDecisionReceiptScalarFieldEnum | Prisma.EnrichmentDecisionReceiptScalarFieldEnum[]
+}
+
+/**
+ * Fixture.paperTrades
+ */
+export type Fixture$paperTradesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PaperTrade
+   */
+  select?: Prisma.PaperTradeSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PaperTrade
+   */
+  omit?: Prisma.PaperTradeOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PaperTradeInclude<ExtArgs> | null
+  where?: Prisma.PaperTradeWhereInput
+  orderBy?: Prisma.PaperTradeOrderByWithRelationInput | Prisma.PaperTradeOrderByWithRelationInput[]
+  cursor?: Prisma.PaperTradeWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PaperTradeScalarFieldEnum | Prisma.PaperTradeScalarFieldEnum[]
 }
 
 /**

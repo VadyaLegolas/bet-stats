@@ -31,6 +31,8 @@ export * from "./value/contract.js";
 export * from "./value/decision.js";
 export * from "./value/extended-decision.js";
 export * from "./value/scanner.js";
+export * from "./journal/policy.js";
+export * from "./journal/contract.js";
 export * from "./evaluation/contract.js";
 export * from "./evaluation/settlement.js";
 export * from "./evaluation/scoring.js";

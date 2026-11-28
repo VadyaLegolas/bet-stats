@@ -245,8 +245,13 @@ describe("Prisma migration from an empty PostgreSQL 18 database", () => {
     expect(scoreCheck).toContain("BTTS");
     expect(scoreCheck).not.toContain("ASIAN_HANDICAP");
     const migrations = readdirSync(resolve(databaseRoot, "prisma/migrations"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-    expect(migrations.at(-1)).toBe("20261126_phase14_extended_markets");
+    expect(migrations.at(-1)).toBe("20261128_phase16_paper_trades");
     expect(sql(`SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL;`)).toEqual([String(migrations.length)]);
+  });
+
+  it("Phase 16: installs the guarded append-only trigger of the operator journal table", () => {
+    const triggers = sql(`SELECT event_object_table || ':' || trigger_name FROM information_schema.triggers WHERE event_object_schema = 'public' AND event_object_table = 'PaperTrade' ORDER BY 1;`);
+    expect(triggers).toContain("PaperTrade:PaperTrade_guarded_append_only");
   });
 
   it("installs append-only guards for provider route evidence", () => {

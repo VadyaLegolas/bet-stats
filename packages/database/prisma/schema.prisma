@@ -213,6 +213,7 @@ model Fixture {
   valueSettlements        ValueSettlement[]
   backtestWindows         BacktestWindow[]
   enrichmentDecisions     EnrichmentDecisionReceipt[]
+  paperTrades             PaperTrade[]
 
   // D-10: deliberately non-unique; this index finds ±36h candidates only.
   @@index([homeTeamId, awayTeamId, kickoffUtc])
@@ -847,9 +848,40 @@ model ValueReceipt {
   supersedesValueReceipt   ValueReceipt?      @relation("ValueSupersession", fields: [supersedesValueReceiptId], references: [id], onDelete: Restrict)
   supersededBy             ValueReceipt?      @relation("ValueSupersession")
   valueSettlements         ValueSettlement[]
+  paperTrades              PaperTrade[]
 
   @@unique([forecastSnapshotId, oddsSnapshotId, market, selection])
   @@index([fixtureId, market, createdAt])
+}
+
+/// Append-only simulated trade of the operator journal (Phase 16, D-07, D-20). A PostgreSQL trigger refuses UPDATE and
+/// DELETE and checks lineage, timing and the slot chain; only apps/api/src/modules/journal reads or writes it.
+model PaperTrade {
+  id                     String       @id
+  fixtureId              String
+  valueReceiptId         String
+  market                 String
+  selection              String
+  stakeMode              String
+  action                 String
+  slotRevision           Int
+  supersedesPaperTradeId String?      @unique
+  correctionReason       String?
+  policyVersion          String
+  kellyVersion           String?
+  kellyFraction          String?
+  kellyOptimalFraction   String?
+  bankrollBasisUnits     String?
+  stakeUnits             String?
+  receipt                Json
+  recordedAt             DateTime     @default(now()) @db.Timestamptz(3)
+  fixture                Fixture      @relation(fields: [fixtureId], references: [id], onDelete: Restrict)
+  valueReceipt           ValueReceipt @relation(fields: [valueReceiptId], references: [id], onDelete: Restrict)
+  supersedesPaperTrade   PaperTrade?  @relation("PaperTradeSupersession", fields: [supersedesPaperTradeId], references: [id], onDelete: Restrict)
+  supersededBy           PaperTrade?  @relation("PaperTradeSupersession")
+
+  @@unique([fixtureId, market, selection, stakeMode, slotRevision], map: "PaperTrade_slot_revision_key")
+  @@index([valueReceiptId])
 }
 
 model ResultVersion {

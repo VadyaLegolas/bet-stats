@@ -264,6 +264,7 @@ export type ValueReceiptWhereInput = {
   supersedesValueReceipt?: Prisma.XOR<Prisma.ValueReceiptNullableScalarRelationFilter, Prisma.ValueReceiptWhereInput> | null
   supersededBy?: Prisma.XOR<Prisma.ValueReceiptNullableScalarRelationFilter, Prisma.ValueReceiptWhereInput> | null
   valueSettlements?: Prisma.ValueSettlementListRelationFilter
+  paperTrades?: Prisma.PaperTradeListRelationFilter
 }
 
 export type ValueReceiptOrderByWithRelationInput = {
@@ -288,6 +289,7 @@ export type ValueReceiptOrderByWithRelationInput = {
   supersedesValueReceipt?: Prisma.ValueReceiptOrderByWithRelationInput
   supersededBy?: Prisma.ValueReceiptOrderByWithRelationInput
   valueSettlements?: Prisma.ValueSettlementOrderByRelationAggregateInput
+  paperTrades?: Prisma.PaperTradeOrderByRelationAggregateInput
 }
 
 export type ValueReceiptWhereUniqueInput = Prisma.AtLeast<{
@@ -316,6 +318,7 @@ export type ValueReceiptWhereUniqueInput = Prisma.AtLeast<{
   supersedesValueReceipt?: Prisma.XOR<Prisma.ValueReceiptNullableScalarRelationFilter, Prisma.ValueReceiptWhereInput> | null
   supersededBy?: Prisma.XOR<Prisma.ValueReceiptNullableScalarRelationFilter, Prisma.ValueReceiptWhereInput> | null
   valueSettlements?: Prisma.ValueSettlementListRelationFilter
+  paperTrades?: Prisma.PaperTradeListRelationFilter
 }, "id" | "supersedesValueReceiptId" | "forecastSnapshotId_oddsSnapshotId_market_selection">
 
 export type ValueReceiptOrderByWithAggregationInput = {
@@ -378,6 +381,7 @@ export type ValueReceiptCreateInput = {
   supersedesValueReceipt?: Prisma.ValueReceiptCreateNestedOneWithoutSupersededByInput
   supersededBy?: Prisma.ValueReceiptCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptUncheckedCreateInput = {
@@ -398,6 +402,7 @@ export type ValueReceiptUncheckedCreateInput = {
   createdAt?: Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptUpdateInput = {
@@ -418,6 +423,7 @@ export type ValueReceiptUpdateInput = {
   supersedesValueReceipt?: Prisma.ValueReceiptUpdateOneWithoutSupersededByNestedInput
   supersededBy?: Prisma.ValueReceiptUpdateOneWithoutSupersedesValueReceiptNestedInput
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateInput = {
@@ -438,6 +444,7 @@ export type ValueReceiptUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedUpdateOneWithoutSupersedesValueReceiptNestedInput
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptCreateManyInput = {
@@ -743,6 +750,20 @@ export type ValueReceiptUncheckedUpdateOneWithoutSupersedesValueReceiptNestedInp
   update?: Prisma.XOR<Prisma.XOR<Prisma.ValueReceiptUpdateToOneWithWhereWithoutSupersedesValueReceiptInput, Prisma.ValueReceiptUpdateWithoutSupersedesValueReceiptInput>, Prisma.ValueReceiptUncheckedUpdateWithoutSupersedesValueReceiptInput>
 }
 
+export type ValueReceiptCreateNestedOneWithoutPaperTradesInput = {
+  create?: Prisma.XOR<Prisma.ValueReceiptCreateWithoutPaperTradesInput, Prisma.ValueReceiptUncheckedCreateWithoutPaperTradesInput>
+  connectOrCreate?: Prisma.ValueReceiptCreateOrConnectWithoutPaperTradesInput
+  connect?: Prisma.ValueReceiptWhereUniqueInput
+}
+
+export type ValueReceiptUpdateOneRequiredWithoutPaperTradesNestedInput = {
+  create?: Prisma.XOR<Prisma.ValueReceiptCreateWithoutPaperTradesInput, Prisma.ValueReceiptUncheckedCreateWithoutPaperTradesInput>
+  connectOrCreate?: Prisma.ValueReceiptCreateOrConnectWithoutPaperTradesInput
+  upsert?: Prisma.ValueReceiptUpsertWithoutPaperTradesInput
+  connect?: Prisma.ValueReceiptWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ValueReceiptUpdateToOneWithWhereWithoutPaperTradesInput, Prisma.ValueReceiptUpdateWithoutPaperTradesInput>, Prisma.ValueReceiptUncheckedUpdateWithoutPaperTradesInput>
+}
+
 export type ValueReceiptCreateNestedOneWithoutValueSettlementsInput = {
   create?: Prisma.XOR<Prisma.ValueReceiptCreateWithoutValueSettlementsInput, Prisma.ValueReceiptUncheckedCreateWithoutValueSettlementsInput>
   connectOrCreate?: Prisma.ValueReceiptCreateOrConnectWithoutValueSettlementsInput
@@ -774,6 +795,7 @@ export type ValueReceiptCreateWithoutFixtureInput = {
   supersedesValueReceipt?: Prisma.ValueReceiptCreateNestedOneWithoutSupersededByInput
   supersededBy?: Prisma.ValueReceiptCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptUncheckedCreateWithoutFixtureInput = {
@@ -793,6 +815,7 @@ export type ValueReceiptUncheckedCreateWithoutFixtureInput = {
   createdAt?: Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptCreateOrConnectWithoutFixtureInput = {
@@ -859,6 +882,7 @@ export type ValueReceiptCreateWithoutForecastSnapshotInput = {
   supersedesValueReceipt?: Prisma.ValueReceiptCreateNestedOneWithoutSupersededByInput
   supersededBy?: Prisma.ValueReceiptCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptUncheckedCreateWithoutForecastSnapshotInput = {
@@ -878,6 +902,7 @@ export type ValueReceiptUncheckedCreateWithoutForecastSnapshotInput = {
   createdAt?: Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptCreateOrConnectWithoutForecastSnapshotInput = {
@@ -923,6 +948,7 @@ export type ValueReceiptCreateWithoutOddsSnapshotInput = {
   supersedesValueReceipt?: Prisma.ValueReceiptCreateNestedOneWithoutSupersededByInput
   supersededBy?: Prisma.ValueReceiptCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptUncheckedCreateWithoutOddsSnapshotInput = {
@@ -942,6 +968,7 @@ export type ValueReceiptUncheckedCreateWithoutOddsSnapshotInput = {
   createdAt?: Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptCreateOrConnectWithoutOddsSnapshotInput = {
@@ -987,6 +1014,7 @@ export type ValueReceiptCreateWithoutSupersededByInput = {
   oddsSnapshot: Prisma.ManualOddsSnapshotCreateNestedOneWithoutValueReceiptsInput
   supersedesValueReceipt?: Prisma.ValueReceiptCreateNestedOneWithoutSupersededByInput
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptUncheckedCreateWithoutSupersededByInput = {
@@ -1006,6 +1034,7 @@ export type ValueReceiptUncheckedCreateWithoutSupersededByInput = {
   receipt: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptCreateOrConnectWithoutSupersededByInput = {
@@ -1030,6 +1059,7 @@ export type ValueReceiptCreateWithoutSupersedesValueReceiptInput = {
   oddsSnapshot: Prisma.ManualOddsSnapshotCreateNestedOneWithoutValueReceiptsInput
   supersededBy?: Prisma.ValueReceiptCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptUncheckedCreateWithoutSupersedesValueReceiptInput = {
@@ -1049,6 +1079,7 @@ export type ValueReceiptUncheckedCreateWithoutSupersedesValueReceiptInput = {
   createdAt?: Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedCreateNestedOneWithoutSupersedesValueReceiptInput
   valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutValueReceiptInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptCreateOrConnectWithoutSupersedesValueReceiptInput = {
@@ -1084,6 +1115,7 @@ export type ValueReceiptUpdateWithoutSupersededByInput = {
   oddsSnapshot?: Prisma.ManualOddsSnapshotUpdateOneRequiredWithoutValueReceiptsNestedInput
   supersedesValueReceipt?: Prisma.ValueReceiptUpdateOneWithoutSupersededByNestedInput
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateWithoutSupersededByInput = {
@@ -1103,6 +1135,7 @@ export type ValueReceiptUncheckedUpdateWithoutSupersededByInput = {
   receipt?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUpsertWithoutSupersedesValueReceiptInput = {
@@ -1133,6 +1166,7 @@ export type ValueReceiptUpdateWithoutSupersedesValueReceiptInput = {
   oddsSnapshot?: Prisma.ManualOddsSnapshotUpdateOneRequiredWithoutValueReceiptsNestedInput
   supersededBy?: Prisma.ValueReceiptUpdateOneWithoutSupersedesValueReceiptNestedInput
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateWithoutSupersedesValueReceiptInput = {
@@ -1148,6 +1182,103 @@ export type ValueReceiptUncheckedUpdateWithoutSupersedesValueReceiptInput = {
   fairOdds?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   edge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expectedValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receipt?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  supersededBy?: Prisma.ValueReceiptUncheckedUpdateOneWithoutSupersedesValueReceiptNestedInput
+  valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutValueReceiptNestedInput
+}
+
+export type ValueReceiptCreateWithoutPaperTradesInput = {
+  id?: string
+  market: string
+  outcome: string
+  selection: string
+  modelProbability?: string | null
+  noVigProbability?: string | null
+  fairOdds?: string | null
+  edge?: string | null
+  expectedValue?: string | null
+  receipt: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  fixture: Prisma.FixtureCreateNestedOneWithoutValueReceiptsInput
+  forecastSnapshot: Prisma.ForecastSnapshotCreateNestedOneWithoutValueReceiptsInput
+  oddsSnapshot: Prisma.ManualOddsSnapshotCreateNestedOneWithoutValueReceiptsInput
+  supersedesValueReceipt?: Prisma.ValueReceiptCreateNestedOneWithoutSupersededByInput
+  supersededBy?: Prisma.ValueReceiptCreateNestedOneWithoutSupersedesValueReceiptInput
+  valueSettlements?: Prisma.ValueSettlementCreateNestedManyWithoutValueReceiptInput
+}
+
+export type ValueReceiptUncheckedCreateWithoutPaperTradesInput = {
+  id?: string
+  fixtureId: string
+  market: string
+  forecastSnapshotId: string
+  oddsSnapshotId: string
+  outcome: string
+  selection: string
+  modelProbability?: string | null
+  noVigProbability?: string | null
+  fairOdds?: string | null
+  edge?: string | null
+  expectedValue?: string | null
+  supersedesValueReceiptId?: string | null
+  receipt: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  supersededBy?: Prisma.ValueReceiptUncheckedCreateNestedOneWithoutSupersedesValueReceiptInput
+  valueSettlements?: Prisma.ValueSettlementUncheckedCreateNestedManyWithoutValueReceiptInput
+}
+
+export type ValueReceiptCreateOrConnectWithoutPaperTradesInput = {
+  where: Prisma.ValueReceiptWhereUniqueInput
+  create: Prisma.XOR<Prisma.ValueReceiptCreateWithoutPaperTradesInput, Prisma.ValueReceiptUncheckedCreateWithoutPaperTradesInput>
+}
+
+export type ValueReceiptUpsertWithoutPaperTradesInput = {
+  update: Prisma.XOR<Prisma.ValueReceiptUpdateWithoutPaperTradesInput, Prisma.ValueReceiptUncheckedUpdateWithoutPaperTradesInput>
+  create: Prisma.XOR<Prisma.ValueReceiptCreateWithoutPaperTradesInput, Prisma.ValueReceiptUncheckedCreateWithoutPaperTradesInput>
+  where?: Prisma.ValueReceiptWhereInput
+}
+
+export type ValueReceiptUpdateToOneWithWhereWithoutPaperTradesInput = {
+  where?: Prisma.ValueReceiptWhereInput
+  data: Prisma.XOR<Prisma.ValueReceiptUpdateWithoutPaperTradesInput, Prisma.ValueReceiptUncheckedUpdateWithoutPaperTradesInput>
+}
+
+export type ValueReceiptUpdateWithoutPaperTradesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  market?: Prisma.StringFieldUpdateOperationsInput | string
+  outcome?: Prisma.StringFieldUpdateOperationsInput | string
+  selection?: Prisma.StringFieldUpdateOperationsInput | string
+  modelProbability?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  noVigProbability?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fairOdds?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  edge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expectedValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  receipt?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  fixture?: Prisma.FixtureUpdateOneRequiredWithoutValueReceiptsNestedInput
+  forecastSnapshot?: Prisma.ForecastSnapshotUpdateOneRequiredWithoutValueReceiptsNestedInput
+  oddsSnapshot?: Prisma.ManualOddsSnapshotUpdateOneRequiredWithoutValueReceiptsNestedInput
+  supersedesValueReceipt?: Prisma.ValueReceiptUpdateOneWithoutSupersededByNestedInput
+  supersededBy?: Prisma.ValueReceiptUpdateOneWithoutSupersedesValueReceiptNestedInput
+  valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutValueReceiptNestedInput
+}
+
+export type ValueReceiptUncheckedUpdateWithoutPaperTradesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  fixtureId?: Prisma.StringFieldUpdateOperationsInput | string
+  market?: Prisma.StringFieldUpdateOperationsInput | string
+  forecastSnapshotId?: Prisma.StringFieldUpdateOperationsInput | string
+  oddsSnapshotId?: Prisma.StringFieldUpdateOperationsInput | string
+  outcome?: Prisma.StringFieldUpdateOperationsInput | string
+  selection?: Prisma.StringFieldUpdateOperationsInput | string
+  modelProbability?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  noVigProbability?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fairOdds?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  edge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expectedValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  supersedesValueReceiptId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receipt?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedUpdateOneWithoutSupersedesValueReceiptNestedInput
@@ -1171,6 +1302,7 @@ export type ValueReceiptCreateWithoutValueSettlementsInput = {
   oddsSnapshot: Prisma.ManualOddsSnapshotCreateNestedOneWithoutValueReceiptsInput
   supersedesValueReceipt?: Prisma.ValueReceiptCreateNestedOneWithoutSupersededByInput
   supersededBy?: Prisma.ValueReceiptCreateNestedOneWithoutSupersedesValueReceiptInput
+  paperTrades?: Prisma.PaperTradeCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptUncheckedCreateWithoutValueSettlementsInput = {
@@ -1190,6 +1322,7 @@ export type ValueReceiptUncheckedCreateWithoutValueSettlementsInput = {
   receipt: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedCreateNestedOneWithoutSupersedesValueReceiptInput
+  paperTrades?: Prisma.PaperTradeUncheckedCreateNestedManyWithoutValueReceiptInput
 }
 
 export type ValueReceiptCreateOrConnectWithoutValueSettlementsInput = {
@@ -1225,6 +1358,7 @@ export type ValueReceiptUpdateWithoutValueSettlementsInput = {
   oddsSnapshot?: Prisma.ManualOddsSnapshotUpdateOneRequiredWithoutValueReceiptsNestedInput
   supersedesValueReceipt?: Prisma.ValueReceiptUpdateOneWithoutSupersededByNestedInput
   supersededBy?: Prisma.ValueReceiptUpdateOneWithoutSupersedesValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateWithoutValueSettlementsInput = {
@@ -1244,6 +1378,7 @@ export type ValueReceiptUncheckedUpdateWithoutValueSettlementsInput = {
   receipt?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedUpdateOneWithoutSupersedesValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptCreateManyFixtureInput = {
@@ -1280,6 +1415,7 @@ export type ValueReceiptUpdateWithoutFixtureInput = {
   supersedesValueReceipt?: Prisma.ValueReceiptUpdateOneWithoutSupersededByNestedInput
   supersededBy?: Prisma.ValueReceiptUpdateOneWithoutSupersedesValueReceiptNestedInput
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateWithoutFixtureInput = {
@@ -1299,6 +1435,7 @@ export type ValueReceiptUncheckedUpdateWithoutFixtureInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedUpdateOneWithoutSupersedesValueReceiptNestedInput
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateManyWithoutFixtureInput = {
@@ -1352,6 +1489,7 @@ export type ValueReceiptUpdateWithoutForecastSnapshotInput = {
   supersedesValueReceipt?: Prisma.ValueReceiptUpdateOneWithoutSupersededByNestedInput
   supersededBy?: Prisma.ValueReceiptUpdateOneWithoutSupersedesValueReceiptNestedInput
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateWithoutForecastSnapshotInput = {
@@ -1371,6 +1509,7 @@ export type ValueReceiptUncheckedUpdateWithoutForecastSnapshotInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedUpdateOneWithoutSupersedesValueReceiptNestedInput
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateManyWithoutForecastSnapshotInput = {
@@ -1424,6 +1563,7 @@ export type ValueReceiptUpdateWithoutOddsSnapshotInput = {
   supersedesValueReceipt?: Prisma.ValueReceiptUpdateOneWithoutSupersededByNestedInput
   supersededBy?: Prisma.ValueReceiptUpdateOneWithoutSupersedesValueReceiptNestedInput
   valueSettlements?: Prisma.ValueSettlementUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateWithoutOddsSnapshotInput = {
@@ -1443,6 +1583,7 @@ export type ValueReceiptUncheckedUpdateWithoutOddsSnapshotInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   supersededBy?: Prisma.ValueReceiptUncheckedUpdateOneWithoutSupersedesValueReceiptNestedInput
   valueSettlements?: Prisma.ValueSettlementUncheckedUpdateManyWithoutValueReceiptNestedInput
+  paperTrades?: Prisma.PaperTradeUncheckedUpdateManyWithoutValueReceiptNestedInput
 }
 
 export type ValueReceiptUncheckedUpdateManyWithoutOddsSnapshotInput = {
@@ -1469,10 +1610,12 @@ export type ValueReceiptUncheckedUpdateManyWithoutOddsSnapshotInput = {
 
 export type ValueReceiptCountOutputType = {
   valueSettlements: number
+  paperTrades: number
 }
 
 export type ValueReceiptCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   valueSettlements?: boolean | ValueReceiptCountOutputTypeCountValueSettlementsArgs
+  paperTrades?: boolean | ValueReceiptCountOutputTypeCountPaperTradesArgs
 }
 
 /**
@@ -1490,6 +1633,13 @@ export type ValueReceiptCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types
  */
 export type ValueReceiptCountOutputTypeCountValueSettlementsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.ValueSettlementWhereInput
+}
+
+/**
+ * ValueReceiptCountOutputType without action
+ */
+export type ValueReceiptCountOutputTypeCountPaperTradesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PaperTradeWhereInput
 }
 
 
@@ -1515,6 +1665,7 @@ export type ValueReceiptSelect<ExtArgs extends runtime.Types.Extensions.Internal
   supersedesValueReceipt?: boolean | Prisma.ValueReceipt$supersedesValueReceiptArgs<ExtArgs>
   supersededBy?: boolean | Prisma.ValueReceipt$supersededByArgs<ExtArgs>
   valueSettlements?: boolean | Prisma.ValueReceipt$valueSettlementsArgs<ExtArgs>
+  paperTrades?: boolean | Prisma.ValueReceipt$paperTradesArgs<ExtArgs>
   _count?: boolean | Prisma.ValueReceiptCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["valueReceipt"]>
 
@@ -1588,6 +1739,7 @@ export type ValueReceiptInclude<ExtArgs extends runtime.Types.Extensions.Interna
   supersedesValueReceipt?: boolean | Prisma.ValueReceipt$supersedesValueReceiptArgs<ExtArgs>
   supersededBy?: boolean | Prisma.ValueReceipt$supersededByArgs<ExtArgs>
   valueSettlements?: boolean | Prisma.ValueReceipt$valueSettlementsArgs<ExtArgs>
+  paperTrades?: boolean | Prisma.ValueReceipt$paperTradesArgs<ExtArgs>
   _count?: boolean | Prisma.ValueReceiptCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ValueReceiptIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1612,6 +1764,7 @@ export type $ValueReceiptPayload<ExtArgs extends runtime.Types.Extensions.Intern
     supersedesValueReceipt: Prisma.$ValueReceiptPayload<ExtArgs> | null
     supersededBy: Prisma.$ValueReceiptPayload<ExtArgs> | null
     valueSettlements: Prisma.$ValueSettlementPayload<ExtArgs>[]
+    paperTrades: Prisma.$PaperTradePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -2029,6 +2182,7 @@ export interface Prisma__ValueReceiptClient<T, Null = never, ExtArgs extends run
   supersedesValueReceipt<T extends Prisma.ValueReceipt$supersedesValueReceiptArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ValueReceipt$supersedesValueReceiptArgs<ExtArgs>>): Prisma.Prisma__ValueReceiptClient<runtime.Types.Result.GetResult<Prisma.$ValueReceiptPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   supersededBy<T extends Prisma.ValueReceipt$supersededByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ValueReceipt$supersededByArgs<ExtArgs>>): Prisma.Prisma__ValueReceiptClient<runtime.Types.Result.GetResult<Prisma.$ValueReceiptPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   valueSettlements<T extends Prisma.ValueReceipt$valueSettlementsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ValueReceipt$valueSettlementsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ValueSettlementPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  paperTrades<T extends Prisma.ValueReceipt$paperTradesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ValueReceipt$paperTradesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PaperTradePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2533,6 +2687,30 @@ export type ValueReceipt$valueSettlementsArgs<ExtArgs extends runtime.Types.Exte
   take?: number
   skip?: number
   distinct?: Prisma.ValueSettlementScalarFieldEnum | Prisma.ValueSettlementScalarFieldEnum[]
+}
+
+/**
+ * ValueReceipt.paperTrades
+ */
+export type ValueReceipt$paperTradesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PaperTrade
+   */
+  select?: Prisma.PaperTradeSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PaperTrade
+   */
+  omit?: Prisma.PaperTradeOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PaperTradeInclude<ExtArgs> | null
+  where?: Prisma.PaperTradeWhereInput
+  orderBy?: Prisma.PaperTradeOrderByWithRelationInput | Prisma.PaperTradeOrderByWithRelationInput[]
+  cursor?: Prisma.PaperTradeWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PaperTradeScalarFieldEnum | Prisma.PaperTradeScalarFieldEnum[]
 }
 
 /**

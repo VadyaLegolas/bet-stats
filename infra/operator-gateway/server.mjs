@@ -16,7 +16,7 @@ const hopByHopHeaders = new Set([
   "transfer-encoding",
   "upgrade",
 ]);
-const operatorHeaders = new Set(["x-operator-subject", "x-operator-timestamp", "x-operator-signature", "x-operator-gateway-origin"]);
+const operatorHeaders = new Set(["x-operator-subject", "x-operator-timestamp", "x-operator-signature", "x-operator-gateway-origin", "x-operator-gateway-host"]);
 const wwwAuthenticateHeader = 'Basic realm="Bet Stats Operator", charset="UTF-8"';
 const subjectPattern = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/;
 const upstreamTimeoutMs = 10_000;
@@ -214,6 +214,8 @@ function createGateway(config) {
     // forwardHeaders already dropped any client-supplied value (the name is in
     // operatorHeaders), so this assignment can never produce a duplicate header.
     if (config.homeOrigin) headers["x-operator-gateway-origin"] = config.homeOrigin;
+    // The Host the browser used is visible only here. The web proxy compares a mutation's Origin with this stamp.
+    if (protectedPath && incoming.headers.host) headers["x-operator-gateway-host"] = incoming.headers.host;
     if (protectedPath) Object.assign(headers, signedOperatorHeaders({
       subject: config.subject,
       secret: config.signingSecret,

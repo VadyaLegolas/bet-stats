@@ -90,6 +90,7 @@ export const ModelName = {
   BackupVerificationReceipt: 'BackupVerificationReceipt',
   ManualOddsSelection: 'ManualOddsSelection',
   ValueReceipt: 'ValueReceipt',
+  PaperTrade: 'PaperTrade',
   ResultVersion: 'ResultVersion',
   SettlementReceipt: 'SettlementReceipt',
   ForecastScore: 'ForecastScore',
@@ -750,6 +751,30 @@ export const ValueReceiptScalarFieldEnum = {
 } as const
 
 export type ValueReceiptScalarFieldEnum = (typeof ValueReceiptScalarFieldEnum)[keyof typeof ValueReceiptScalarFieldEnum]
+
+
+export const PaperTradeScalarFieldEnum = {
+  id: 'id',
+  fixtureId: 'fixtureId',
+  valueReceiptId: 'valueReceiptId',
+  market: 'market',
+  selection: 'selection',
+  stakeMode: 'stakeMode',
+  action: 'action',
+  slotRevision: 'slotRevision',
+  supersedesPaperTradeId: 'supersedesPaperTradeId',
+  correctionReason: 'correctionReason',
+  policyVersion: 'policyVersion',
+  kellyVersion: 'kellyVersion',
+  kellyFraction: 'kellyFraction',
+  kellyOptimalFraction: 'kellyOptimalFraction',
+  bankrollBasisUnits: 'bankrollBasisUnits',
+  stakeUnits: 'stakeUnits',
+  receipt: 'receipt',
+  recordedAt: 'recordedAt'
+} as const
+
+export type PaperTradeScalarFieldEnum = (typeof PaperTradeScalarFieldEnum)[keyof typeof PaperTradeScalarFieldEnum]
 
 
 export const ResultVersionScalarFieldEnum = {

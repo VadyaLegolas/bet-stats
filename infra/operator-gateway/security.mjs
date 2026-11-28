@@ -5,8 +5,10 @@ const protectedPrefixes = [
   "/internal-api/pipeline/replay",
   "/internal/operations",
   "/internal-api/operations",
+  "/internal/journal",
+  "/internal-api/journal",
 ];
-const operatorHeaders = new Set(["x-operator-subject", "x-operator-timestamp", "x-operator-signature"]);
+const operatorHeaders = new Set(["x-operator-subject", "x-operator-timestamp", "x-operator-signature", "x-operator-gateway-host"]);
 
 export function isProtectedPath(pathname) {
   return protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

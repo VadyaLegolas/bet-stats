@@ -242,6 +242,12 @@ export type ManualOddsSelection = Prisma.ManualOddsSelectionModel
  */
 export type ValueReceipt = Prisma.ValueReceiptModel
 /**
+ * Model PaperTrade
+ * Append-only simulated trade of the operator journal (Phase 16, D-07, D-20). A PostgreSQL trigger refuses UPDATE and
+ * DELETE and checks lineage, timing and the slot chain; only apps/api/src/modules/journal reads or writes it.
+ */
+export type PaperTrade = Prisma.PaperTradeModel
+/**
  * Model ResultVersion
  * 
  */

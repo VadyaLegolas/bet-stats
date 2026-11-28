@@ -436,6 +436,7 @@ export const ModelName = {
   BackupVerificationReceipt: 'BackupVerificationReceipt',
   ManualOddsSelection: 'ManualOddsSelection',
   ValueReceipt: 'ValueReceipt',
+  PaperTrade: 'PaperTrade',
   ResultVersion: 'ResultVersion',
   SettlementReceipt: 'SettlementReceipt',
   ForecastScore: 'ForecastScore',
@@ -470,7 +471,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "league" | "season" | "providerCapability" | "providerRequestReservation" | "team" | "player" | "fixture" | "backtestPlan" | "backtestWindow" | "backtestEvaluation" | "sourceObservation" | "standingSnapshot" | "standingSnapshotRow" | "replayPlan" | "replayPreview" | "syncRun" | "replayDelivery" | "syncAttempt" | "providerCircuitState" | "providerRouteReceipt" | "providerRouteAttempt" | "enrichmentDecisionReceipt" | "providerQuotaObservation" | "providerThrottleReservation" | "evidenceBuild" | "evidenceComponent" | "lineupObservation" | "forecastSnapshot" | "forecastMarket" | "manualOddsSnapshot" | "retentionSubject" | "retentionConsent" | "retainedOddsHistory" | "retainedViewHistory" | "retentionPurgeAudit" | "backupRun" | "backupVerificationReceipt" | "manualOddsSelection" | "valueReceipt" | "resultVersion" | "settlementReceipt" | "forecastScore" | "closingOddsObservation" | "valueSettlement" | "leagueExternalRef" | "seasonExternalRef" | "teamExternalRef" | "playerExternalRef" | "fixtureExternalRef" | "fixtureProvenance" | "reconciliationCase" | "reconciliationCandidate" | "reconciliationDecision" | "opsAlert" | "opsAlertTransition" | "opsAlertDelivery" | "calibrator" | "calibratorEvent"
+    modelProps: "league" | "season" | "providerCapability" | "providerRequestReservation" | "team" | "player" | "fixture" | "backtestPlan" | "backtestWindow" | "backtestEvaluation" | "sourceObservation" | "standingSnapshot" | "standingSnapshotRow" | "replayPlan" | "replayPreview" | "syncRun" | "replayDelivery" | "syncAttempt" | "providerCircuitState" | "providerRouteReceipt" | "providerRouteAttempt" | "enrichmentDecisionReceipt" | "providerQuotaObservation" | "providerThrottleReservation" | "evidenceBuild" | "evidenceComponent" | "lineupObservation" | "forecastSnapshot" | "forecastMarket" | "manualOddsSnapshot" | "retentionSubject" | "retentionConsent" | "retainedOddsHistory" | "retainedViewHistory" | "retentionPurgeAudit" | "backupRun" | "backupVerificationReceipt" | "manualOddsSelection" | "valueReceipt" | "paperTrade" | "resultVersion" | "settlementReceipt" | "forecastScore" | "closingOddsObservation" | "valueSettlement" | "leagueExternalRef" | "seasonExternalRef" | "teamExternalRef" | "playerExternalRef" | "fixtureExternalRef" | "fixtureProvenance" | "reconciliationCase" | "reconciliationCandidate" | "reconciliationDecision" | "opsAlert" | "opsAlertTransition" | "opsAlertDelivery" | "calibrator" | "calibratorEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3360,6 +3361,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    PaperTrade: {
+      payload: Prisma.$PaperTradePayload<ExtArgs>
+      fields: Prisma.PaperTradeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PaperTradeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PaperTradeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload>
+        }
+        findFirst: {
+          args: Prisma.PaperTradeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PaperTradeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload>
+        }
+        findMany: {
+          args: Prisma.PaperTradeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload>[]
+        }
+        create: {
+          args: Prisma.PaperTradeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload>
+        }
+        createMany: {
+          args: Prisma.PaperTradeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PaperTradeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload>[]
+        }
+        delete: {
+          args: Prisma.PaperTradeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload>
+        }
+        update: {
+          args: Prisma.PaperTradeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload>
+        }
+        deleteMany: {
+          args: Prisma.PaperTradeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PaperTradeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PaperTradeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload>[]
+        }
+        upsert: {
+          args: Prisma.PaperTradeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradePayload>
+        }
+        aggregate: {
+          args: Prisma.PaperTradeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePaperTrade>
+        }
+        groupBy: {
+          args: Prisma.PaperTradeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperTradeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PaperTradeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperTradeCountAggregateOutputType> | number
+        }
+      }
+    }
     ResultVersion: {
       payload: Prisma.$ResultVersionPayload<ExtArgs>
       fields: Prisma.ResultVersionFieldRefs
@@ -5430,6 +5505,30 @@ export const ValueReceiptScalarFieldEnum = {
 export type ValueReceiptScalarFieldEnum = (typeof ValueReceiptScalarFieldEnum)[keyof typeof ValueReceiptScalarFieldEnum]
 
 
+export const PaperTradeScalarFieldEnum = {
+  id: 'id',
+  fixtureId: 'fixtureId',
+  valueReceiptId: 'valueReceiptId',
+  market: 'market',
+  selection: 'selection',
+  stakeMode: 'stakeMode',
+  action: 'action',
+  slotRevision: 'slotRevision',
+  supersedesPaperTradeId: 'supersedesPaperTradeId',
+  correctionReason: 'correctionReason',
+  policyVersion: 'policyVersion',
+  kellyVersion: 'kellyVersion',
+  kellyFraction: 'kellyFraction',
+  kellyOptimalFraction: 'kellyOptimalFraction',
+  bankrollBasisUnits: 'bankrollBasisUnits',
+  stakeUnits: 'stakeUnits',
+  receipt: 'receipt',
+  recordedAt: 'recordedAt'
+} as const
+
+export type PaperTradeScalarFieldEnum = (typeof PaperTradeScalarFieldEnum)[keyof typeof PaperTradeScalarFieldEnum]
+
+
 export const ResultVersionScalarFieldEnum = {
   id: 'id',
   fixtureId: 'fixtureId',
@@ -6297,6 +6396,7 @@ export type GlobalOmitConfig = {
   backupVerificationReceipt?: Prisma.BackupVerificationReceiptOmit
   manualOddsSelection?: Prisma.ManualOddsSelectionOmit
   valueReceipt?: Prisma.ValueReceiptOmit
+  paperTrade?: Prisma.PaperTradeOmit
   resultVersion?: Prisma.ResultVersionOmit
   settlementReceipt?: Prisma.SettlementReceiptOmit
   forecastScore?: Prisma.ForecastScoreOmit

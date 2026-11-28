@@ -29,7 +29,8 @@ function privateDisabledResponse(): null {
 
 export type VerifiedIngressOperator = Readonly<{ subject: string }>;
 
-export function verifyIngressReplayRequest(request: NextRequest, now = Date.now()): VerifiedIngressOperator | null {
+/** Verifies the gateway signature of a request under `pathPrefix`; every failure looks the same (null). */
+export function verifyIngressRequest(request: NextRequest, pathPrefix: string, now = Date.now()): VerifiedIngressOperator | null {
   const signingSecret = process.env.OPERATOR_PROXY_SIGNING_SECRET;
   const rawSubject = request.headers.get("x-operator-subject");
   const timestamp = request.headers.get("x-operator-timestamp");
@@ -41,10 +42,34 @@ export function verifyIngressReplayRequest(request: NextRequest, now = Date.now(
   if (!subject || !Number.isFinite(parsedTimestamp) || now - parsedTimestamp > MAX_INGRESS_AGE_MS || parsedTimestamp - now > MAX_FUTURE_SKEW_MS || !authorizedSubjects(process.env.OPERATOR_AUTHORIZED_SUBJECTS).has(subject)) return privateDisabledResponse();
 
   const pathname = request.nextUrl.pathname;
-  if (!pathname.startsWith(`${REPLAY_PATH_PREFIX}/`) && pathname !== REPLAY_PATH_PREFIX) return privateDisabledResponse();
+  if (!pathname.startsWith(`${pathPrefix}/`) && pathname !== pathPrefix) return privateDisabledResponse();
   const payload = `${subject}\n${timestamp}\n${request.method.toUpperCase()}\n${pathname}\n${canonicalQueryDigest(request.nextUrl.search)}`;
   const expected = Buffer.from(createHmac("sha256", signingSecret).update(payload, "utf8").digest("base64url"), "utf8");
   const presented = Buffer.from(signature, "utf8");
   if (expected.length !== presented.length || !timingSafeEqual(expected, presented)) return privateDisabledResponse();
   return { subject };
+}
+
+export function verifyIngressReplayRequest(request: NextRequest, now = Date.now()): VerifiedIngressOperator | null {
+  return verifyIngressRequest(request, REPLAY_PATH_PREFIX, now);
+}
+
+/**
+ * Same-origin check of a mutating request (D-03). The browser sends cached Basic credentials and the operator cookie on
+ * its own, and the gateway signs whatever it forwards, so the signature alone does not prove who initiated a write.
+ * Fails closed: Sec-Fetch-Site, when present, must be "same-origin" (browsers omit it over plain HTTP outside
+ * loopback), and the Origin host must equal the browser Host stamped by the gateway.
+ */
+export function isSameOriginMutation(headers: Headers): boolean {
+  const site = headers.get("sec-fetch-site");
+  if (site !== null && site !== "same-origin") return false;
+  const origin = headers.get("origin");
+  const host = headers.get("x-operator-gateway-host");
+  if (!origin || !host) return false;
+  try {
+    const parsed = new URL(origin); // the opaque origin "null" throws
+    return parsed.host === new URL(`${parsed.protocol}//${host}`).host;
+  } catch {
+    return false;
+  }
 }

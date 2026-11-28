@@ -34,6 +34,7 @@ export * from "./value/scanner.js";
 export * from "./journal/policy.js";
 export * from "./journal/contract.js";
 export * from "./journal/admission.js";
+export * from "./journal/kelly.js";
 export * from "./evaluation/contract.js";
 export * from "./evaluation/settlement.js";
 export * from "./evaluation/scoring.js";

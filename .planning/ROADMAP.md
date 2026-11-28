@@ -240,16 +240,24 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
 **Plans**: 9 plans in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07)
 
 Plans:
-
+**Wave 1**
 - [ ] 16-01-PLAN.md — Tracer: one flat trade through gateway, web proxy, API and PostgreSQL; append-only `PaperTrade` migration with guard trigger (decision checkpoint)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 16-02-PLAN.md — Domain rules: receipt admission, `kelly-v1`, statuses, series statistics, curves, drawdown, sample gates, correction chains
 - [ ] 16-03-PLAN.md — Boundaries: same-origin/CSRF matrix and `PaperTrade` isolation guard
-- [ ] 16-04-PLAN.md — API: full journal read model, flat and Kelly recording, idempotency and conflicts, cancel and mode-change corrections
-- [ ] 16-05-PLAN.md — Web: strict response parsing, page states, new-record form, journal styles, operations-centre link
-- [ ] 16-06-PLAN.md — Web: two series with gates, SVG curves with table duplicate, trade history and correction panels
-- [ ] 16-07-PLAN.md — Real-stack gateway e2e with visual and keyboard backstops, operator note, phase gate
 - [ ] 16-08-PLAN.md — Blocking schema apply: `PaperTrade` constraint proofs on real PostgreSQL, CI mutation rejection, Prisma client match
 - [ ] 16-09-PLAN.md — Texts: methodology journal section (`model-card-v1.5.0`) and simulation vocabulary gate
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 16-04-PLAN.md — API: full journal read model, flat and Kelly recording, idempotency and conflicts, cancel and mode-change corrections
+- [ ] 16-05-PLAN.md — Web: strict response parsing, page states, new-record form, journal styles, operations-centre link
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 16-06-PLAN.md — Web: two series with gates, SVG curves with table duplicate, trade history and correction panels
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 16-07-PLAN.md — Real-stack gateway e2e with visual and keyboard backstops, operator note, phase gate
 
 **UI hint**: yes
 

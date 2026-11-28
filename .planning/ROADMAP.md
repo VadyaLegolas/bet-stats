@@ -237,14 +237,14 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
   3. Trades are append-only with supersession corrections (a mutation-rejection test proves it in CI), the journal is clearly labeled as a simulation with Russian units/simulation vocabulary and no deposit or withdrawal verbs, and journal data never leaks into public read models or the privacy-sensitive contour.
 
 **Notes / research flags**: `PaperTrade` append-only DDL with FK Restrict to `valueReceiptId`; JournalModule behind the existing OperatorGuard contour; `/internal/journal` page. Kelly ≤ ¼ is descriptive, never advice. Extend the RG copy suite in this phase.
-**Plans**: 1/9 plans executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07)
+**Plans**: 2/9 plans executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07)
 
 Plans:
 **Wave 1**
 - [x] 16-01-PLAN.md — Tracer: one flat trade through gateway, web proxy, API and PostgreSQL; append-only `PaperTrade` migration with guard trigger (decision checkpoint)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 16-02-PLAN.md — Domain rules: receipt admission, `kelly-v1`, statuses, series statistics, curves, drawdown, sample gates, correction chains
+- [x] 16-02-PLAN.md — Domain rules: receipt admission, `kelly-v1`, statuses, series statistics, curves, drawdown, sample gates, correction chains
 - [ ] 16-03-PLAN.md — Boundaries: same-origin/CSRF matrix and `PaperTrade` isolation guard
 - [ ] 16-08-PLAN.md — Blocking schema apply: `PaperTrade` constraint proofs on real PostgreSQL, CI mutation rejection, Prisma client match
 - [ ] 16-09-PLAN.md — Texts: methodology journal section (`model-card-v1.5.0`) and simulation vocabulary gate
@@ -282,4 +282,4 @@ Plans:
 | 13. CLV Price Diary | 4/4 | Complete    | 2026-11-24 |
 | 14. Asian Handicap and Exact Score Markets | 9/9 | Complete    | 2026-11-25 |
 | 15. 7-Day Value Scanner | 6/6 | Complete    | 2026-11-28 |
-| 16. Paper-Trading Journal | 1/9 | In Progress | - |
+| 16. Paper-Trading Journal | 2/9 | In Progress | - |

@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 16-01-PLAN.md
-last_updated: "2026-11-28T23:10:25.917Z"
+stopped_at: Completed 16-02-PLAN.md
+last_updated: "2026-11-28T23:35:09.079Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 16 execution started
-state_head: 13c04f6ec697b414c1bf13974abb1df5354b49d3
+state_head: a356c3e3d82f41154ccbc66176dffef62c0260ef
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 64
-  completed_plans: 56
+  completed_plans: 57
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 ## Current Position
 
 Phase: 16 (Paper-Trading Journal) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 16 execution started
@@ -164,6 +164,7 @@ Progress: [████████░░] 80%
 | Phase 13 P04 | 23min | 3 tasks | 9 files |
 | Phase 14 P01 | 25min | 2 tasks | 17 files |
 | Phase 16 P01 | 18min | 2 tasks | 28 files |
+| Phase 16 P02 | 18min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -350,6 +351,9 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: 16-01: user approved append-only PaperTrade schema (approve-append-only, 2026-11-28, no amendments)
 - [Phase 16]: 16-01: JournalCurvePoint fixtureId, teams and kickoffAt are all null at the starting point
 - [Phase 16]: 16-01: admission is incomplete until 16-04 (superseded receipt and non-SCHEDULED fixture are not refused), so no real journal writes before it
+- [Phase 16]: 16-02: a CANCEL_RECORD row carries decimalOdds and modelProbability as empty strings; consumers decide by status
+- [Phase 16]: 16-02: journal statistics throw typed errors on unreadable stored values; the API must answer unavailable, never an empty journal
+- [Phase 16]: 16-02: a series with only cancelled trades is NOTHING_SETTLED, with only replaced rows NO_TRADES
 
 ### Pending Todos
 
@@ -468,6 +472,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-28T23:10:22.470Z
-Stopped at: Completed 16-01-PLAN.md
+Last session: 2026-11-28T23:35:05.529Z
+Stopped at: Completed 16-02-PLAN.md
 Resume file: None

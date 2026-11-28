@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 28
+open_count: 31
 waived_count: 0
 fixed_count: 0
-total_count: 28
-last_updated: 2026-10-20T21:16:28.599Z
+total_count: 31
+last_updated: 2026-11-28T23:08:24.053Z
 ---
 
 # Broken Windows Ledger
@@ -43,6 +43,9 @@ last_updated: 2026-10-20T21:16:28.599Z
 | 26 | 261017-pyp | deviation | tests/unit/results-sync-button-ui.test.tsx |  | Plan Task 3 case (2) expected 'опубликовано 3 результатов' but must-have truth 2 requires correct Russian plural via the existing plural helper (3 -> 'результата'); delivered helper-correct string (documented in 261017-pyp-SUMMARY.md) | open |  | 2026-10-17T17:16:41.630Z |  |
 | 27 | 07 | deviation | .planning/phases/07-ci-pipeline-quality-gates/deferred-items.md |  | Integration harness exits 1 from 12 pre-existing failures (replay clock-skew, stale English label tests after d44f65f, privacy RETENTION_DENIED masking) — A/B-baselined, deferred to a repair plan | open |  | 2026-10-20T17:03:38.625Z |  |
 | 28 | 07 | deviation | .gitattributes |  | Line-ending renormalization deferred by 07-02: 887 tracked files (390 under .planning/) would change under the new LF rule; zero staged, full list at TEMP/gsd-0702-renormalize.txt; separate follow-up decision | open |  | 2026-10-20T21:16:28.599Z |  |
+| 29 | 16 | stub | apps/api/src/modules/journal/journal.repository.ts |  | Journal read returns every row as a separate PENDING chain without settlement or corrections; resolved by plan 16-04 | open |  | 2026-11-28T23:08:21.924Z |  |
+| 30 | 16 | stub | apps/api/src/modules/journal/journal.service.ts |  | Only a flat record is accepted and admission (supersession, fixture status, forecast kind and kickoff codes) is incomplete; resolved by plan 16-04 | open |  | 2026-11-28T23:08:22.992Z |  |
+| 31 | 16 | stub | apps/web/app/internal/journal/journal-client.tsx |  | Minimal journal page body (chains and stake only); replaced by the full view in plan 16-05 | open |  | 2026-11-28T23:08:24.053Z |  |
 
 ````json
 [
@@ -381,6 +384,45 @@ last_updated: 2026-10-20T21:16:28.599Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-10-20T21:16:28.599Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 29,
+    "kind": "stub",
+    "phase": "16",
+    "file": "apps/api/src/modules/journal/journal.repository.ts",
+    "line": null,
+    "description": "Journal read returns every row as a separate PENDING chain without settlement or corrections; resolved by plan 16-04",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-28T23:08:21.924Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 30,
+    "kind": "stub",
+    "phase": "16",
+    "file": "apps/api/src/modules/journal/journal.service.ts",
+    "line": null,
+    "description": "Only a flat record is accepted and admission (supersession, fixture status, forecast kind and kickoff codes) is incomplete; resolved by plan 16-04",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-28T23:08:22.992Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 31,
+    "kind": "stub",
+    "phase": "16",
+    "file": "apps/web/app/internal/journal/journal-client.tsx",
+    "line": null,
+    "description": "Minimal journal page body (chains and stake only); replaced by the full view in plan 16-05",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-28T23:08:24.053Z",
     "resolved_at": null,
     "milestone": "v1.1"
   }

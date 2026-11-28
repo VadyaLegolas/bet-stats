@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
-current_plan: Not started
+current_plan: 2
 status: executing
-stopped_at: Phase 16 UI-SPEC approved
-last_updated: "2026-11-28T18:12:41.737Z"
+stopped_at: Completed 16-01-PLAN.md
+last_updated: "2026-11-28T23:10:25.917Z"
 last_activity: 2026-11-28
-last_activity_desc: Phase 15 complete, transitioned to Phase 16
-state_head: 9759849c2bb7bc2fb7df4bba3950459446451312
+last_activity_desc: Phase 16 execution started
+state_head: 13c04f6ec697b414c1bf13974abb1df5354b49d3
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 64
-  completed_plans: 55
+  completed_plans: 56
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -26,15 +26,15 @@ milestone_name: Reliability, Model Quality and Value Experience
 See: .planning/PROJECT.md (updated 2026-11-16)
 
 **Core value:** Produce honest, reproducible probability estimates whose quality can be measured after every completed match.
-**Current focus:** Phase 15 — 7-Day Value Scanner
+**Current focus:** Phase 16 — Paper-Trading Journal
 
 ## Current Position
 
-Phase: 16 (Paper-Trading Journal) — READY TO EXECUTE
-Current Plan: Not started
+Phase: 16 (Paper-Trading Journal) — EXECUTING
+Current Plan: 2
 Total Plans in Phase: 9
 Status: Ready to execute
-Last activity: 2026-11-28 — Phase 15 complete, transitioned to Phase 16
+Last activity: 2026-11-28 — Phase 16 execution started
 
 Progress: [████████░░] 80%
 
@@ -163,6 +163,7 @@ Progress: [████████░░] 80%
 | Phase 13 P03 | 22min | 3 tasks | 8 files |
 | Phase 13 P04 | 23min | 3 tasks | 9 files |
 | Phase 14 P01 | 25min | 2 tasks | 17 files |
+| Phase 16 P01 | 18min | 2 tasks | 28 files |
 
 ## Accumulated Context
 
@@ -346,6 +347,9 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 13]: 13-04: browser form for closing odds deferred; signed proxy does not forward a request body, entry stays API plus CLI (docs/closing-odds-operator.md)
 - [Phase 13]: 13-04: model-card-v1.3.0 adds the CLV block; reason copy is Record<NoVigClvUnavailableReason,string> so a new domain reason fails web compilation
 - [Phase 14]: 14-01: scoreMatrix is a top-level sibling key of the stored receipt envelope, stripped by splitStoredForecast on every reader; legacy rows re-derived within 1e-9 fail-closed, present-but-invalid key never falls back
+- [Phase 16]: 16-01: user approved append-only PaperTrade schema (approve-append-only, 2026-11-28, no amendments)
+- [Phase 16]: 16-01: JournalCurvePoint fixtureId, teams and kickoffAt are all null at the starting point
+- [Phase 16]: 16-01: admission is incomplete until 16-04 (superseded receipt and non-SCHEDULED fixture are not refused), so no real journal writes before it
 
 ### Pending Todos
 
@@ -464,6 +468,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-28T16:50:12.358Z
-Stopped at: Phase 16 UI-SPEC approved
-Resume file: .planning/phases/16-paper-trading-journal/16-UI-SPEC.md
+Last session: 2026-11-28T23:10:22.470Z
+Stopped at: Completed 16-01-PLAN.md
+Resume file: None

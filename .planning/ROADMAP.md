@@ -237,7 +237,18 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
   3. Trades are append-only with supersession corrections (a mutation-rejection test proves it in CI), the journal is clearly labeled as a simulation with Russian units/simulation vocabulary and no deposit or withdrawal verbs, and journal data never leaks into public read models or the privacy-sensitive contour.
 
 **Notes / research flags**: `PaperTrade` append-only DDL with FK Restrict to `valueReceiptId`; JournalModule behind the existing OperatorGuard contour; `/internal/journal` page. Kelly ≤ ¼ is descriptive, never advice. Extend the RG copy suite in this phase.
-**Plans**: TBD
+**Plans**: 7 plans in 5 waves
+
+Plans:
+
+- [ ] 16-01-PLAN.md — Tracer: one flat trade through gateway, web proxy, API and PostgreSQL; append-only `PaperTrade` migration with guard trigger (decision checkpoint, blocking schema apply)
+- [ ] 16-02-PLAN.md — Domain rules: receipt admission, `kelly-v1`, statuses, series statistics, curves, drawdown, sample gates, correction chains
+- [ ] 16-03-PLAN.md — Boundaries: same-origin/CSRF matrix, `PaperTrade` isolation guard, simulation vocabulary gate, methodology section
+- [ ] 16-04-PLAN.md — API: full journal read model, flat and Kelly recording, idempotency and conflicts, cancel and mode-change corrections
+- [ ] 16-05-PLAN.md — Web: strict response parsing, page states, new-record form, journal styles, operations-centre link
+- [ ] 16-06-PLAN.md — Web: two series with gates, SVG curves with table duplicate, trade history and correction panels
+- [ ] 16-07-PLAN.md — Real-stack gateway e2e with visual and keyboard backstops, operator note, phase gate
+
 **UI hint**: yes
 
 ## Parallelism and Dependency Notes

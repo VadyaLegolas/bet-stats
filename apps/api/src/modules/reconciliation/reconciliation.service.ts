@@ -8,6 +8,30 @@ const DECISION_KINDS = ["approve", "manual-link", "reject-create", "correction"]
 type DecisionKind = (typeof DECISION_KINDS)[number];
 const isDecisionKind = (value: string): value is DecisionKind => (DECISION_KINDS as readonly string[]).includes(value);
 type Command = { caseId: string; expectedVersion: number; idempotencyKey: string; note: string; candidateId?: string; canonicalEntityId?: string; canonicalName?: string; countryCode?: string; supersedesDecisionId?: string };
+// PostgreSQL stores no NUL in text or jsonb, so a string carrying one is malformed too.
+const isText = (value: unknown): value is string => typeof value === "string" && !value.includes("\0");
+const OPTIONAL_TEXT_FIELDS = ["candidateId", "canonicalEntityId", "canonicalName", "countryCode", "supersedesDecisionId"] as const;
+/** The request body is untrusted: the Command type holds only after this check. */
+function isCommand(body: Record<string, unknown>): body is Command {
+  return isText(body.caseId)
+    && Number.isSafeInteger(body.expectedVersion)
+    && isText(body.idempotencyKey) && body.idempotencyKey.length > 0 && body.idempotencyKey.length <= 100
+    && isText(body.note) && body.note.trim().length >= 10
+    && OPTIONAL_TEXT_FIELDS.every((field) => body[field] === undefined || isText(body[field]));
+}
+
+type ReconciliationEntityType = "LEAGUE" | "SEASON" | "TEAM" | "PLAYER" | "FIXTURE";
+type CanonicalTables = Pick<PrismaClient, "league" | "season" | "team" | "player" | "fixture">;
+async function canonicalEntityExists(database: CanonicalTables, entityType: ReconciliationEntityType, id: string): Promise<boolean> {
+  const query = { where: { id }, select: { id: true } } as const;
+  switch (entityType) {
+    case "LEAGUE": return (await database.league.findUnique(query)) !== null;
+    case "SEASON": return (await database.season.findUnique(query)) !== null;
+    case "TEAM": return (await database.team.findUnique(query)) !== null;
+    case "PLAYER": return (await database.player.findUnique(query)) !== null;
+    case "FIXTURE": return (await database.fixture.findUnique(query)) !== null;
+  }
+}
 
 function decisionId(command: Command, kind: DecisionKind): string {
   return `review_${createHash("sha256").update(`${command.caseId}\0${kind}\0${command.idempotencyKey}`).digest("hex").slice(0, 24)}`;
@@ -73,8 +97,8 @@ export class ReconciliationService implements OnModuleDestroy {
     return { items: (await this.suggestions.searchTeams(query)).map(({ logoCandidate, ...item }) => ({ ...item, logoRef: logoCandidate ? this.logos.issueReference(logoCandidate) : null })) };
   }
 
-  async decide(kind: string, command: Command, actor: string) {
-    if (!isDecisionKind(kind) || !command.note || command.note.trim().length < 10 || !command.idempotencyKey || command.idempotencyKey.length > 100) throw new NotFoundException("Invalid review command");
+  async decide(kind: string, command: Record<string, unknown>, actor: string) {
+    if (!isDecisionKind(kind) || !isCommand(command)) throw new NotFoundException("Invalid review command");
     const id = decisionId(command, kind);
     const database = this.db(); const prior = await database.reconciliationDecision.findUnique({ where: { id } });
     if (prior) return { decision: projectionDecision(prior), version: command.expectedVersion + 1 };
@@ -89,7 +113,9 @@ export class ReconciliationService implements OnModuleDestroy {
         canonicalEntityId = (await tx.team.create({ data: { name: command.canonicalName.trim(), normalizedName: command.canonicalName.trim().toLocaleLowerCase("en"), countryCode: command.countryCode } })).id;
       }
       if (!canonicalEntityId) throw new NotFoundException("Invalid review command");
-      if (kind === "correction" && (!command.supersedesDecisionId || !current.decisions.some((decision) => decision.id === command.supersedesDecisionId))) throw new NotFoundException("Invalid review command");
+      if ((kind === "manual-link" || kind === "correction") && !(await canonicalEntityExists(tx, current.entityType, canonicalEntityId))) throw new NotFoundException("Invalid review command");
+      if (kind === "correction" && command.supersedesDecisionId === undefined) throw new NotFoundException("Invalid review command");
+      if (command.supersedesDecisionId !== undefined && !current.decisions.some((decision) => decision.id === command.supersedesDecisionId)) throw new NotFoundException("Invalid review command");
       const updated = await tx.reconciliationCase.updateMany({ where: { id: command.caseId, version: command.expectedVersion }, data: { version: { increment: 1 }, status: "RESOLVED", resolvedAt: new Date() } });
       if (updated.count !== 1) throw new ConflictException("Review case changed");
       const decision = await tx.reconciliationDecision.create({ data: { id, caseId: command.caseId, action: kind === "reject-create" ? "CREATE" : "LINK", method: "OPERATOR_CONFIRMED", canonicalEntityId, evidence: { note: command.note.trim(), kind, target: canonicalEntityId }, confidence: 1, actor, ...(command.supersedesDecisionId ? { supersedesDecisionId: command.supersedesDecisionId } : {}) } });

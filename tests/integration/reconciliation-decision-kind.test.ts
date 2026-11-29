@@ -39,6 +39,8 @@ beforeAll(async () => {
   const databaseUrl = `postgresql://postgres:postgres@127.0.0.1:${port}/bet_stats`;
   execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], { cwd: databaseRoot, env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: "pipe" });
   database = createPrismaClient(databaseUrl);
+  // manual-link and correction accept only an entity that exists.
+  await database.team.create({ data: { id: "team-other", name: "Other FC", normalizedName: "other fc", countryCode: "GB" } });
 
   class TestReconciliationApp {}
   Module({

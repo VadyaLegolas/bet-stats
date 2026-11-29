@@ -9,5 +9,5 @@ export class ReconciliationController {
   @Get() list(@Query("cursor") cursor?: string, @Query("limit") limit?: string) { return this.reviews.listOpen({ ...(cursor ? { cursor } : {}), ...(limit ? { limit: Number(limit) } : {}) }); }
   @Get(":caseId") get(@Param("caseId") caseId: string) { return this.reviews.get(caseId); }
   @Get(":caseId/suggestions") suggestions(@Param("caseId") caseId: string) { return this.reviews.getSuggestions(caseId); }
-  @Post(":caseId/:kind") decide(@Param("caseId") caseId: string, @Param("kind") kind: string, @Body() body: Record<string, unknown>, @Req() request: { operator?: { actor: string } }) { return this.reviews.decide(kind, { ...body, caseId } as never, request.operator?.actor ?? "operator"); }
+  @Post(":caseId/:kind") decide(@Param("caseId") caseId: string, @Param("kind") kind: string, @Body() body: Record<string, unknown>, @Req() request: { operator?: { actor: string } }) { return this.reviews.decide(kind, { ...body, caseId }, request.operator?.actor ?? "operator"); }
 }

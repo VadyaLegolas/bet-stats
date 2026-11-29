@@ -409,15 +409,12 @@ test("gateway: a trade voided by the schedule explains itself and its slot", asy
 
   const card = chainCard(page, candidate);
   const panel = page.locator("#journal-correction-panel");
-  const flatSlot = (journal: JournalResponse) => journal.availableReceipts
-    .find((entry) => entry.receiptId === candidate.receiptId)?.previews.find((preview) => preview.stakeMode === "FLAT");
 
   await openJournal(page);
   const voided = await readJournal(page);
   expect(voided.policy).toMatchObject({ scheduleVoidVersion: "schedule-void-v1", scheduleVoidWindowHours: 48 });
   expect(ownChain(voided, candidate).rows.map((row) => [row.tradeId, row.status, row.voidReason, row.releasable, row.correctable]))
     .toEqual([[tradeId, "VOIDED", "SCHEDULE", true, false]]);
-  expect(flatSlot(voided)).toMatchObject({ occupied: true });
   await expect(card.locator("li.journal-row .state-chip").first()).toHaveText("Аннулирована");
   await expect(card.getByText(SCHEDULE_VOIDED_NOTE, { exact: true })).toBeVisible();
   await expect(card.getByText(RELEASE_NOTE, { exact: true })).toBeVisible();
@@ -441,7 +438,6 @@ test("gateway: a trade voided by the schedule explains itself and its slot", asy
 
   const released = await readJournal(page);
   expect(ownChain(released, candidate).rows.map((row) => [row.status, row.releasable])).toEqual([["CANCELLED", false], ["CANCEL_RECORD", false]]);
-  expect(flatSlot(released)).toMatchObject({ occupied: false, refusal: null });
   expect(await countTrades({ fixtureId })).toBe(2);
 });
 

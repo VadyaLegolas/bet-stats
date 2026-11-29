@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { isCrossOriginBrowserRequest } from "../../../../src/security/operator-proxy-authorization";
+
+/** Server-side proxy for the operator-guarded review queue. Who may call it is enforced in front: the gateway asks for
+ * the operator password, and the direct web port stays local. Here only other sites' browser writes are refused. */
 async function proxy(request: NextRequest, context: { params: Promise<{ path?: string[] }> }) {
+  if (request.method === "POST" && isCrossOriginBrowserRequest(request.headers)) return NextResponse.json({ code: "SAME_ORIGIN_REQUIRED" }, { status: 403 });
   const credential = process.env.OPERATOR_CREDENTIAL;
   if (!credential) return NextResponse.json({ message: "Not found" }, { status: 404 });
   const { path = [] } = await context.params; const upstream = new URL(`/internal/reconciliation/${path.map(encodeURIComponent).join("/")}`, process.env.API_ORIGIN ?? "http://127.0.0.1:3001"); upstream.search = request.nextUrl.search;

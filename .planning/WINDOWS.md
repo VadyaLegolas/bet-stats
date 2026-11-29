@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 30
+open_count: 28
 waived_count: 0
-fixed_count: 4
+fixed_count: 6
 total_count: 34
-last_updated: 2026-11-29T10:39:56.453Z
+last_updated: 2026-11-29T11:24:38.298Z
 ---
 
 # Broken Windows Ledger
@@ -47,8 +47,8 @@ last_updated: 2026-11-29T10:39:56.453Z
 | 30 | 16 | stub | apps/api/src/modules/journal/journal.service.ts |  | Only a flat record is accepted and admission (supersession, fixture status, forecast kind and kickoff codes) is incomplete; resolved by plan 16-04 | fixed |  | 2026-11-28T23:08:22.992Z | 2026-11-29T01:02:56.234Z |
 | 31 | 16 | stub | apps/web/app/internal/journal/journal-client.tsx |  | Minimal journal page body (chains and stake only); replaced by the full view in plan 16-05 | fixed |  | 2026-11-28T23:08:24.053Z | 2026-11-29T01:31:06.716Z |
 | 32 | 16 | stub | apps/web/app/internal/journal/journal-view.tsx |  | Journal page does not render the two series or the trade history yet; plan 16-06 adds them after the entry form | fixed |  | 2026-11-29T01:31:08.003Z | 2026-11-29T03:20:21.995Z |
-| 33 | 16 | unmet-truth | tests/integration/calibration-schema.test.ts | 220 | pnpm test:integration:docker is not green: 4 calibration tests time out at 5000 ms (reproduced on d5939dd) and the run exceeds the 20 minute limit | open |  | 2026-11-29T05:10:44.326Z |  |
-| 34 | 16 | unmet-truth | tests/integration/calibration-runtime.test.ts | 106 | pnpm test:integration:docker is not green after plan 16-11: calibration-runtime reads a job snapshot before its state and gets a null returnvalue (1 failed, 895 passed) | open |  | 2026-11-29T10:39:56.453Z |  |
+| 33 | 16 | unmet-truth | tests/integration/calibration-schema.test.ts | 220 | pnpm test:integration:docker is not green: 4 calibration tests time out at 5000 ms (reproduced on d5939dd) and the run exceeds the 20 minute limit | fixed |  | 2026-11-29T05:10:44.326Z | 2026-11-29T11:24:37.337Z |
+| 34 | 16 | unmet-truth | tests/integration/calibration-runtime.test.ts | 106 | pnpm test:integration:docker is not green after plan 16-11: calibration-runtime reads a job snapshot before its state and gets a null returnvalue (1 failed, 895 passed) | fixed |  | 2026-11-29T10:39:56.453Z | 2026-11-29T11:24:38.298Z |
 
 ````json
 [
@@ -449,10 +449,10 @@ last_updated: 2026-11-29T10:39:56.453Z
     "file": "tests/integration/calibration-schema.test.ts",
     "line": 220,
     "description": "pnpm test:integration:docker is not green: 4 calibration tests time out at 5000 ms (reproduced on d5939dd) and the run exceeds the 20 minute limit",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-11-29T05:10:44.326Z",
-    "resolved_at": null,
+    "resolved_at": "2026-11-29T11:24:37.337Z",
     "milestone": "v1.1"
   },
   {
@@ -462,10 +462,10 @@ last_updated: 2026-11-29T10:39:56.453Z
     "file": "tests/integration/calibration-runtime.test.ts",
     "line": 106,
     "description": "pnpm test:integration:docker is not green after plan 16-11: calibration-runtime reads a job snapshot before its state and gets a null returnvalue (1 failed, 895 passed)",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-11-29T10:39:56.453Z",
-    "resolved_at": null,
+    "resolved_at": "2026-11-29T11:24:38.298Z",
     "milestone": "v1.1"
   }
 ]

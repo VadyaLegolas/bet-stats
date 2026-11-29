@@ -4,17 +4,17 @@ milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
 current_plan: 10
-status: executing
-stopped_at: Completed 16-10-PLAN.md
-last_updated: "2026-11-29T10:04:45.895Z"
+status: verifying
+stopped_at: Completed 16-11-PLAN.md
+last_updated: "2026-11-29T11:26:04.277Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 16 execution started
-state_head: 9557eb2999d831653417b1e3ac4701727c00dc11
+state_head: 98446eb8058b3889b3b69c41509b3b08fc74a793
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 66
-  completed_plans: 65
+  completed_plans: 66
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -33,7 +33,7 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 Phase: 16 (Paper-Trading Journal) — EXECUTING
 Current Plan: 10
 Total Plans in Phase: 2
-Status: Executing Phase 16
+Status: Phase complete — ready for verification
 Last activity: 2026-11-29 — Phase 16 execution started
 
 Progress: [████████░░] 80%
@@ -173,6 +173,7 @@ Progress: [████████░░] 80%
 | Phase 16 P06 | 104min | 2 tasks | 9 files |
 | Phase 16 P07 | 93min | 3 tasks | 4 files |
 | Phase 16 P10 | 25min | 3 tasks | 11 files |
+| Phase 16 P11 | 64min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -385,6 +386,7 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: 16-10 P-03 (ждёт подтверждения пользователя): сделка без kickoffAtRecord судится по текущему времени начала и истории расписания
 - [Phase 16]: 16-10 P-04 (ждёт подтверждения пользователя): триггер читает только текущее время начала; часть truth 08-3 о триггере открыта, override не записан
 - [Phase 16]: 16-11: интеграционный гейт записан красным; calibration-runtime вне объёма плана не менялся, повторный полный прогон не делался
+- [Phase 16]: 16-11: повторный полный гейт на 3d6a60c зелёный (896/896) после quick-задачи 261129-gee; первый, красный прогон сохранён в SUMMARY
 
 ### Pending Todos
 
@@ -421,7 +423,6 @@ None yet.
   `POST /internal/fixtures/results-sync` (operator headers via curl.exe). Verified: two full
   /fixtures reloads left the quota unchanged at 75/100; enrichment queue stayed empty across sweep
   ticks. Do NOT re-enable FIXTURES_AUTO_SYNC without user consent.
-- Phase 16 gate (16-11 blocked): pnpm test:integration:docker на a52ee3e не зелёный (895 passed, 1 failed: calibration-runtime.test.ts, гонка getJob/getState в самом тесте; 1230 с). Четыре прежних тайм-аута калибровки устранены. Нужно решение пользователя: исправить тест, разрешить повторный прогон или записать override (16-11-SUMMARY.md)
 - Phase 16: миграция 20261128_phase16_paper_trades не применялась агентом к постоянной базе; перед запуском стека с новым кодом нужна свежая резервная копия (docs/journal-operator.md)
 
 ### Quick Tasks Completed
@@ -506,6 +507,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T10:41:00.000Z
-Stopped at: Blocked at 16-11-PLAN.md Task 2 (integration gate red: calibration-runtime)
+Last session: 2026-11-29T11:26:01.178Z
+Stopped at: Completed 16-11-PLAN.md
 Resume file: None

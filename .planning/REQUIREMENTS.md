@@ -66,10 +66,10 @@
 
 ### Paper-Trading Journal (JRN)
 
-- [ ] **JRN-01**: An operator can record a paper (simulated) trade linked to an immutable value receipt with flat-unit and fractional-Kelly stake sizing capped at one quarter.
-- [ ] **JRN-02**: The operator can see bankroll and unit curves, drawdown, ROI, and yield with push-aware denominators, sample gates, and explicit exclusion of pending and void trades.
-- [ ] **JRN-03**: Trades are append-only with supersession corrections; the journal is clearly labeled as a simulation with Russian units/simulation vocabulary and no deposit or withdrawal verbs.
-- [ ] **JRN-04**: Journal data never leaks into public read models or the privacy-sensitive contour.
+- [x] **JRN-01**: An operator can record a paper (simulated) trade linked to an immutable value receipt with flat-unit and fractional-Kelly stake sizing capped at one quarter.
+- [x] **JRN-02**: The operator can see bankroll and unit curves, drawdown, ROI, and yield with push-aware denominators, sample gates, and explicit exclusion of pending and void trades.
+- [x] **JRN-03**: Trades are append-only with supersession corrections; the journal is clearly labeled as a simulation with Russian units/simulation vocabulary and no deposit or withdrawal verbs.
+- [x] **JRN-04**: Journal data never leaks into public read models or the privacy-sensitive contour.
 
 ## Future Requirements (deferred)
 
@@ -126,9 +126,9 @@ _Milestone v1.1 roadmap (2026-10-19): every requirement maps to exactly one phas
 | SCAN-01 | Phase 15 | Complete |
 | SCAN-02 | Phase 15 | Complete |
 | SCAN-03 | Phase 15 | Complete |
-| JRN-01 | Phase 16 | Gaps Found |
-| JRN-02 | Phase 16 | Gaps Found |
-| JRN-03 | Phase 16 | Gaps Found |
-| JRN-04 | Phase 16 | Gaps Found |
+| JRN-01 | Phase 16 | Complete |
+| JRN-02 | Phase 16 | Complete |
+| JRN-03 | Phase 16 | Complete |
+| JRN-04 | Phase 16 | Complete |
 
 **Coverage: 35/35 v1.1 requirements mapped — no orphans, no duplicates.**

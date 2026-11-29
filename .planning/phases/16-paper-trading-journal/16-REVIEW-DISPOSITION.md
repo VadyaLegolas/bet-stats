@@ -3,14 +3,14 @@ phase: 16
 review: 16-REVIEW.md
 titles: json
 findings:
-  - id: WR-01
-    severity: warning
-    disposition: open
-    title: "После переноса начала матча начавшаяся сделка снова становится изменяемой"
   - id: WR-02
     severity: warning
     disposition: open
     title: "Проверка источника обходится кликджекингом, страницы оператора можно встроить во фрейм"
+  - id: WR-03
+    severity: warning
+    disposition: open
+    title: "Инструкция называет действующим уже исправленный дефект шлюза"
   - id: IN-01
     severity: info
     disposition: open
@@ -47,17 +47,33 @@ findings:
     severity: info
     disposition: open
     title: "Журнал отдаёт беттинговую аналитику без регионального и возрастного гейта"
-open: 11
-total: 11
-recorded: 2026-11-29T05:35:42.432Z
+  - id: IN-10
+    severity: info
+    disposition: open
+    title: "Порядок действий при переносе в инструкции неполон"
+  - id: IN-11
+    severity: info
+    disposition: open
+    title: "Тексты интерфейса и методологии не отражают правило переноса"
+  - id: IN-12
+    severity: info
+    disposition: open
+    title: "Неточный комментарий об отмене и дублированный SQL истории расписания"
+  - id: WR-01
+    severity: warning
+    disposition: open
+    title: "После переноса начала матча начавшаяся сделка снова становится изменяемой"
+open: 15
+total: 15
+recorded: 2026-11-29T11:34:33.088Z
 ---
 
 # Phase 16: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
 | WR-02 | warning | open | - |
+| WR-03 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
@@ -67,6 +83,10 @@ recorded: 2026-11-29T05:35:42.432Z
 | IN-07 | info | open | - |
 | IN-08 | info | open | - |
 | IN-09 | info | open | - |
+| IN-10 | info | open | - |
+| IN-11 | info | open | - |
+| IN-12 | info | open | - |
+| WR-01 | warning | open | - (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

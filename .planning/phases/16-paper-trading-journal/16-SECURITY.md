@@ -1,0 +1,89 @@
+---
+phase: "16"
+slug: "paper-trading-journal"
+status: verified
+# threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
+threats_open: 0
+asvs_level: 1
+created: "2026-11-29"
+---
+
+# Phase 16 — Security
+
+> Контракт по угрозам фазы. Реестр составлен во время планирования; проверка уровня L1 (наличие защитных мер в коде поиском по тексту), без отдельного аудитора.
+
+---
+
+## Trust Boundaries
+
+| Boundary | Description | Data Crossing |
+|----------|-------------|---------------|
+| Браузер → операторский шлюз | Basic-аутентификация, подпись запроса, штамп хоста | команды записи и исправления |
+| Web-прокси → API | HMAC-подпись и `OperatorGuard` | журнал сделок (только оператору) |
+| API → PostgreSQL | триггеры append-only и ограничения таблицы `PaperTrade` | неизменяемые записи |
+
+---
+
+## Threat Register
+
+| Threat ID | Category | Component | Severity | Disposition | Mitigation | Status |
+|-----------|----------|-----------|----------|-------------|------------|--------|
+| T-16-01 | Spoofing | POST журнала, CSRF | high | mitigate | `isSameOriginMutation` в `route.ts` | closed |
+| T-16-02 | Spoofing | `x-operator-gateway-host` | high | mitigate | `security.mjs`, `server.mjs` срезают и заменяют | closed |
+| T-16-03 | Information disclosure | чтение мимо шлюза | high | mitigate | 404 в прокси, в `page.tsx` нет серверного чтения | closed |
+| T-16-04 | Elevation of privilege | `/internal/journal` в API | high | mitigate | `OperatorGuard` на контроллере | closed |
+| T-16-05 | Tampering | изменение или удаление сделки | high | mitigate | триггер, `RESTRICT`, `mutation-rejection.test.ts` | closed |
+| T-16-06 | Repudiation | запись задним числом | high | mitigate | триггер по `clock_timestamp`, `recordedAt` ставит база | closed |
+| T-16-07 | Tampering | подмена коэффициента и ставки | high | mitigate | `parseJournalCommand` | closed |
+| T-16-08 | Tampering | гонка за слот | medium | mitigate | advisory lock, уникальный индекс | closed |
+| T-16-09 | Tampering | SQL-инъекция | high | mitigate | `JOURNAL_ID_PATTERN`; единственный `$executeRawUnsafe` — постоянный SQL блокировки со связанным параметром | closed |
+| T-16-10 | Tampering | повреждённая квитанция | medium | mitigate | `RECEIPT_DATA_UNAVAILABLE` | closed |
+| T-16-11 | Tampering | завышенная ставка | medium | mitigate | клон Decimal с `ROUND_DOWN` | closed |
+| T-16-12 | Repudiation | устаревший расчёт | high | mitigate | статус от головной квитанции расчёта, тесты `NON_SCORED` | closed |
+| T-16-13 | Spoofing | регрессия same-origin | high | mitigate | `route.test.ts`, тест настоящего шлюза | closed |
+| T-16-14 | Information disclosure | доступ к `PaperTrade` извне | high | mitigate | `journal-isolation.test.ts` | closed |
+| T-16-15 | Repudiation | тексты о деньгах и советах | medium | mitigate | копирайт-гард | closed |
+| T-16-16 | Spoofing | CSRF на прежних операторских POST | medium | accept | вне объёма фазы, `deferred-items.md` | closed |
+| T-16-17 | Tampering | повтор подписанного запроса | medium | mitigate | идемпотентность по слоту; **после отмены или смены режима повтор исходного запроса в пятиминутном окне добавляет новую сделку** | open — below high threshold (non-blocking) |
+| T-16-18 | Repudiation | исправление после начала матча | high | mitigate | `evaluateJournalCorrection` и триггер | closed |
+| T-16-19 | Information disclosure | внутренние ошибки и CLV | medium | mitigate | типизированные коды, явные колонки | closed |
+| T-16-20 | Denial of service | чтение без постраничности | low | accept | один оператор, таймаут прокси | closed |
+| T-16-21 | Tampering | названия в разметке | medium | mitigate | экранирование React, `encodeURIComponent` | closed |
+| T-16-22 | Spoofing | ссылка с `?receipt=` | low | mitigate | предвыбор не отправляет запись | closed |
+| T-16-23 | Information disclosure | недоступность как пустой журнал | medium | mitigate | состояние «Недоступно» | closed |
+| T-16-24 | Repudiation | скрытые исправления | medium | mitigate | полная история, тесты статусов | closed |
+| T-16-25 | Tampering | исправление из старой вкладки | medium | mitigate | `correctable` с сервера и триггер | closed |
+| T-16-26 | Elevation of privilege | старый образ шлюза | high | mitigate | `docs/journal-operator.md`, отказ прокси без подписи | closed |
+| T-16-27 | Spoofing | CSRF на настоящем стеке | high | mitigate | `journal-gateway.spec.ts`, 403 | closed |
+| T-16-28 | Tampering | дефект замороженной миграции | high | mitigate | `journal-schema.test.ts` | closed |
+| T-16-SC | Tampering | установка пакетов | high | mitigate | зависимости не менялись (в `package.json` одна строка списка спецификаций) | closed |
+
+---
+
+## Accepted Risks Log
+
+| Risk ID | Threat Ref | Rationale | Accepted By | Date |
+|---------|------------|-----------|-------------|------|
+| R-16-01 | T-16-16 | CSRF на прежних операторских POST решается отдельной задачей | план фазы; пользователь отдельно не подтверждал | 2026-11-28 |
+| R-16-02 | T-16-20 | постраничность не нужна одному оператору | план фазы; пользователь отдельно не подтверждал | 2026-11-28 |
+
+T-16-17 не принят: он остаётся открытым ниже порога и ждёт решения пользователя.
+
+---
+
+## Security Audit Trail
+
+| Audit Date | Threats Total | Closed | Open | Run By |
+|------------|---------------|--------|------|--------|
+| 2026-11-29 | 29 | 28 | 1 | оркестратор execute-phase (L1) |
+
+---
+
+## Sign-Off
+
+- [x] All threats have a disposition (mitigate / accept / transfer)
+- [x] Accepted risks documented in Accepted Risks Log
+- [x] `threats_open: 0` confirmed
+- [x] `status: verified` set in frontmatter
+
+**Approval:** verified 2026-11-29 (блокирующих угроз нет; T-16-17 открыт ниже порога)

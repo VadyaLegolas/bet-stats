@@ -3,14 +3,26 @@ phase: 16
 review: 16-REVIEW.md
 titles: json
 findings:
-  - id: WR-02
-    severity: warning
+  - id: CR-01
+    severity: critical
     disposition: open
-    title: "Проверка источника обходится кликджекингом, страницы оператора можно встроить во фрейм"
+    title: "Пункты меню «Журнал» и «Операции» перенаправляют на адрес прослушивания Next вместо адреса браузера"
   - id: WR-03
     severity: warning
     disposition: open
     title: "Инструкция называет действующим уже исправленный дефект шлюза"
+  - id: WR-04
+    severity: warning
+    disposition: open
+    title: "Защита порта web от чужих сайтов обходится фреймом и подменой DNS"
+  - id: WR-05
+    severity: warning
+    disposition: open
+    title: "Подсказка освобождения слота обещает новую запись, которую сервер обычно отклонит"
+  - id: WR-06
+    severity: warning
+    disposition: open
+    title: "Обещание об аннулировании присуждённых и приостановленных матчей не выполняется, а синхронизация окна может падать целиком"
   - id: IN-01
     severity: info
     disposition: open
@@ -54,26 +66,41 @@ findings:
   - id: IN-11
     severity: info
     disposition: open
-    title: "Тексты интерфейса и методологии не отражают правило переноса"
+    title: "Тексты интерфейса не отражают прежнее время начала"
   - id: IN-12
     severity: info
     disposition: open
     title: "Неточный комментарий об отмене и дублированный SQL истории расписания"
+  - id: IN-13
+    severity: info
+    disposition: open
+    title: "Проверка решений сверки не учитывает уже заменённые решения и закрытые случаи"
+  - id: IN-14
+    severity: info
+    disposition: open
+    title: "Список «остановленных» статусов в web расходится с доменным"
+  - id: WR-02
+    severity: warning
+    disposition: open
+    title: "Проверка источника обходится кликджекингом, страницы оператора можно встроить во фрейм"
   - id: WR-01
     severity: warning
     disposition: open
     title: "После переноса начала матча начавшаяся сделка снова становится изменяемой"
-open: 15
-total: 15
-recorded: 2026-11-29T11:34:33.088Z
+open: 21
+total: 21
+recorded: 2026-11-29T19:00:57.854Z
 ---
 
 # Phase 16: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-02 | warning | open | - |
+| CR-01 | critical | open | - |
 | WR-03 | warning | open | - |
+| WR-04 | warning | open | - |
+| WR-05 | warning | open | - |
+| WR-06 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
@@ -86,6 +113,9 @@ recorded: 2026-11-29T11:34:33.088Z
 | IN-10 | info | open | - |
 | IN-11 | info | open | - |
 | IN-12 | info | open | - |
+| IN-13 | info | open | - |
+| IN-14 | info | open | - |
+| WR-02 | warning | open | - (not in the current review) |
 | WR-01 | warning | open | - (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.

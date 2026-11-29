@@ -4,17 +4,17 @@ milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
 current_plan: 9
-status: executing
-stopped_at: Completed 16-06-PLAN.md
-last_updated: "2026-11-29T03:23:02.920Z"
+status: verifying
+stopped_at: Completed 16-07-PLAN.md
+last_updated: "2026-11-29T05:10:41.741Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 16 execution started
-state_head: 8702f6ac8228c3cfbe449007ebac09a3030aba1f
+state_head: 345ca1b6e6605a0f0b47935c274360fb10c737aa
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 64
-  completed_plans: 63
+  completed_plans: 64
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -33,7 +33,7 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 Phase: 16 (Paper-Trading Journal) — EXECUTING
 Current Plan: 9
 Total Plans in Phase: 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-28 — Phase 16 execution started
 
 Progress: [████████░░] 80%
@@ -171,6 +171,7 @@ Progress: [████████░░] 80%
 | Phase 16 P04 | 19min | 3 tasks | 6 files |
 | Phase 16 P05 | 25min | 3 tasks | 9 files |
 | Phase 16 P06 | 104min | 2 tasks | 9 files |
+| Phase 16 P07 | 93min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -375,6 +376,9 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: 16-06: Yield и ROI показываются только при gateReached и settledCount не ниже sampleGate из ответа; нулевой пунктир банкролла рисуется при минимуме не выше нуля
 - [Phase 16]: 16-06: панель исправления закрывается после успеха и после 409 или 422, когда свежие данные больше не дают correctable; фокус переходит на сообщение в цепочке
 - [Phase 16]: 16-06: отменённая запись подписана «Причина отмены: …», исправляющая «Причина: …»
+- [Phase 16]: 16-07: журнал доказан e2e через настоящий шлюз на release-стеке; journal-gateway.spec.ts входит в verify:release
+- [Phase 16]: 16-07: e2e-прогоны release-стека запускаются с NEXT_DIST_DIR=.next-e2e, чтобы не перезаписывать apps/web/.next
+- [Phase 16]: 16-07: интеграционный гейт записан красным без изменения тестов и тайм-аутов; 4 тайм-аута калибровки воспроизведены на d5939dd
 
 ### Pending Todos
 
@@ -411,6 +415,8 @@ None yet.
   `POST /internal/fixtures/results-sync` (operator headers via curl.exe). Verified: two full
   /fixtures reloads left the quota unchanged at 75/100; enrichment queue stayed empty across sweep
   ticks. Do NOT re-enable FIXTURES_AUTO_SYNC without user consent.
+- Phase 16 gate: pnpm test:integration:docker не зелёный (866 passed, 4 failed по тайм-ауту 5000 мс в тестах калибровки, 29.6 мин при лимите 20 мин; воспроизводится на d5939dd)
+- Phase 16: миграция 20261128_phase16_paper_trades не применялась агентом к постоянной базе; перед запуском стека с новым кодом нужна свежая резервная копия (docs/journal-operator.md)
 
 ### Quick Tasks Completed
 
@@ -493,6 +499,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T03:22:55.905Z
-Stopped at: Completed 16-06-PLAN.md
+Last session: 2026-11-29T05:10:35.708Z
+Stopped at: Completed 16-07-PLAN.md
 Resume file: None

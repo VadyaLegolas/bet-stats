@@ -237,7 +237,7 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
   3. Trades are append-only with supersession corrections (a mutation-rejection test proves it in CI), the journal is clearly labeled as a simulation with Russian units/simulation vocabulary and no deposit or withdrawal verbs, and journal data never leaks into public read models or the privacy-sensitive contour.
 
 **Notes / research flags**: `PaperTrade` append-only DDL with FK Restrict to `valueReceiptId`; JournalModule behind the existing OperatorGuard contour; `/internal/journal` page. Kelly ≤ ¼ is descriptive, never advice. Extend the RG copy suite in this phase.
-**Plans**: 8/9 plans executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07)
+**Plans**: 9/9 plans executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07)
 
 Plans:
 **Wave 1**
@@ -257,7 +257,7 @@ Plans:
 - [x] 16-06-PLAN.md — Web: two series with gates, SVG curves with table duplicate, trade history and correction panels
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 16-07-PLAN.md — Real-stack gateway e2e with visual and keyboard backstops, operator note, phase gate
+- [x] 16-07-PLAN.md — Real-stack gateway e2e with visual and keyboard backstops, operator note, phase gate
 
 **UI hint**: yes
 
@@ -282,4 +282,4 @@ Plans:
 | 13. CLV Price Diary | 4/4 | Complete    | 2026-11-24 |
 | 14. Asian Handicap and Exact Score Markets | 9/9 | Complete    | 2026-11-25 |
 | 15. 7-Day Value Scanner | 6/6 | Complete    | 2026-11-28 |
-| 16. Paper-Trading Journal | 8/9 | In Progress | - |
+| 16. Paper-Trading Journal | 9/9 | In Progress | - |

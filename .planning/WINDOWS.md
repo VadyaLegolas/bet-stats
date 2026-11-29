@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 28
+open_count: 29
 waived_count: 0
 fixed_count: 4
-total_count: 32
-last_updated: 2026-11-29T03:20:21.995Z
+total_count: 33
+last_updated: 2026-11-29T05:10:44.326Z
 ---
 
 # Broken Windows Ledger
@@ -47,6 +47,7 @@ last_updated: 2026-11-29T03:20:21.995Z
 | 30 | 16 | stub | apps/api/src/modules/journal/journal.service.ts |  | Only a flat record is accepted and admission (supersession, fixture status, forecast kind and kickoff codes) is incomplete; resolved by plan 16-04 | fixed |  | 2026-11-28T23:08:22.992Z | 2026-11-29T01:02:56.234Z |
 | 31 | 16 | stub | apps/web/app/internal/journal/journal-client.tsx |  | Minimal journal page body (chains and stake only); replaced by the full view in plan 16-05 | fixed |  | 2026-11-28T23:08:24.053Z | 2026-11-29T01:31:06.716Z |
 | 32 | 16 | stub | apps/web/app/internal/journal/journal-view.tsx |  | Journal page does not render the two series or the trade history yet; plan 16-06 adds them after the entry form | fixed |  | 2026-11-29T01:31:08.003Z | 2026-11-29T03:20:21.995Z |
+| 33 | 16 | unmet-truth | tests/integration/calibration-schema.test.ts | 220 | pnpm test:integration:docker is not green: 4 calibration tests time out at 5000 ms (reproduced on d5939dd) and the run exceeds the 20 minute limit | open |  | 2026-11-29T05:10:44.326Z |  |
 
 ````json
 [
@@ -438,6 +439,19 @@ last_updated: 2026-11-29T03:20:21.995Z
     "reason": "",
     "recorded_at": "2026-11-29T01:31:08.003Z",
     "resolved_at": "2026-11-29T03:20:21.995Z",
+    "milestone": "v1.1"
+  },
+  {
+    "id": 33,
+    "kind": "unmet-truth",
+    "phase": "16",
+    "file": "tests/integration/calibration-schema.test.ts",
+    "line": 220,
+    "description": "pnpm test:integration:docker is not green: 4 calibration tests time out at 5000 ms (reproduced on d5939dd) and the run exceeds the 20 minute limit",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-29T05:10:44.326Z",
+    "resolved_at": null,
     "milestone": "v1.1"
   }
 ]

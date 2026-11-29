@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
-import type { JournalResponse, JournalTradeRow } from "@bet-stats/domain";
+import { decideJournalStake, type AhResult, type JournalResponse, type JournalTradeRow } from "@bet-stats/domain";
 import { PrismaPg } from "../../packages/database/node_modules/@prisma/adapter-pg/dist/index.mjs";
 import { PrismaClient as CountingPrismaClient } from "../../packages/database/src/generated/prisma/client.js";
 import { NestFactory } from "../../apps/api/node_modules/@nestjs/core/index.js";
@@ -20,7 +20,15 @@ import {
   type JournalSeedOptions,
   type PaperTradeRowInput,
 } from "../helpers/journal-seed.js";
-import { buildCoreValueReceipt, exactScoreSelections, insertScannerReceipt, seedScannerOdds } from "../helpers/scanner-seed.js";
+import {
+  buildCoreValueReceipt,
+  buildExtendedValueReceipt,
+  exactScoreSelections,
+  insertScannerReceipt,
+  insertScannerReceiptUnguarded,
+  seedScannerFixture,
+  seedScannerOdds,
+} from "../helpers/scanner-seed.js";
 
 /**
  * Phase 16: the journal API over HTTP on real PostgreSQL (D-05..D-19, D-21, D-22). One disposable container owned by this
@@ -36,6 +44,8 @@ const CREDENTIAL = "test-only-operator-credential";
 const PRIVATE_NO_STORE = "private, no-store, max-age=0";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+const CORE_BOOK: ReadonlyArray<readonly [string, string]> = [["HOME", "2.4"], ["DRAW", "3.3"], ["AWAY", "3.1"]];
+const HANDICAP_BOOK: ReadonlyArray<readonly [string, string]> = [["HOME", "2.5"], ["AWAY", "1.55"]];
 
 function docker(...args: string[]): string {
   return execFileSync("docker", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -94,6 +104,13 @@ const post = (stack: Stack, params: Readonly<Record<string, string>>): Promise<R
   call(stack, `/internal/journal/trades?${new URLSearchParams(params).toString()}`, { method: "POST" });
 
 const flat = (receiptId: string): Record<string, string> => ({ action: "RECORD", valueReceiptId: receiptId, stakeMode: "FLAT" });
+
+const kelly = (receiptId: string, kellyFraction: string): Record<string, string> => ({ action: "RECORD", valueReceiptId: receiptId, stakeMode: "KELLY", kellyFraction });
+
+/** Fixture is the one table of these seeds that may change. kickoffUtc holds the UTC wall clock. */
+async function moveKickoff(stack: Stack, fixtureId: string, kickoff: Date): Promise<void> {
+  await stack.db.$executeRawUnsafe(`UPDATE "Fixture" SET "kickoffUtc"=($2::timestamptz AT TIME ZONE 'UTC') WHERE id=$1`, fixtureId, kickoff.toISOString());
+}
 
 /** Records a trade through the API and returns its id; the test fails on any other answer than a new row. */
 async function recorded(stack: Stack, params: Readonly<Record<string, string>>): Promise<string> {
@@ -395,5 +412,202 @@ describe("journal API on real PostgreSQL", () => {
       expect(failure!.getStatus()).toBe(503);
       expect(failure!.getResponse()).toEqual({ code: "JOURNAL_UNAVAILABLE" });
     });
+  });
+
+  describe("recording (D-05..D-07, D-09, D-11, D-12)", () => {
+    it("record: every admission rule answers with its own status and code and writes nothing", async () => {
+      const stack = await startStack();
+      const noValue = await candidate(stack, "no-value", { outcome: "NO_VALUE" });
+      const building = await seedScannerFixture(stack.db, { prefix: "building", kickoff: new Date(Date.now() + 2 * HOUR), forecast: { state: "BUILDING" } });
+      const buildingOdds = await seedScannerOdds(stack.db, building, { market: "ONE_X_TWO", selections: CORE_BOOK, tag: "journal", submittedAt: new Date(Date.now() - 90 * MINUTE) });
+      const buildingReceipt = await insertScannerReceiptUnguarded(stack.db, building, buildCoreValueReceipt(building, buildingOdds, "ONE_X_TWO", "HOME"));
+      const backtest = await candidate(stack, "backtest", { origin: "BACKTEST" });
+      const initial = await candidate(stack, "initial", { kind: "INITIAL" });
+      const outbid = await candidate(stack, "outbid");
+      await secondReceipt(stack, outbid, "newer", { outcome: "NO_VALUE" });
+      const postponed = await candidate(stack, "postponed");
+      await stack.db.fixture.update({ where: { id: postponed.seed.fixtureId }, data: { status: "POSTPONED" } });
+      const started = await candidate(stack, "started", { kickoff: new Date(Date.now() - 10 * MINUTE) });
+      const settled = await candidate(stack, "settled");
+      await insertResultVersion(stack, settled);
+      // Odds stamped after kickoff: the settlement triggers would refuse such a receipt for ever.
+      const late = await seedScannerFixture(stack.db, { prefix: "late", kickoff: new Date(Date.now() + 2 * HOUR) });
+      const lateOdds = await seedScannerOdds(stack.db, late, { market: "ONE_X_TWO", selections: CORE_BOOK, tag: "journal", submittedAt: new Date(Date.now() + 3 * HOUR) });
+      const lateReceipt = await insertScannerReceipt(stack.db, late, buildCoreValueReceipt(late, lateOdds, "ONE_X_TWO", "HOME"));
+      // A handicap receipt without its stored breakdown cannot be priced.
+      const bare = await seedScannerFixture(stack.db, { prefix: "bare", kickoff: new Date(Date.now() + 2 * HOUR) });
+      const bareOdds = await seedScannerOdds(stack.db, bare, { market: "ASIAN_HANDICAP:-0.25", selections: HANDICAP_BOOK, tag: "journal", submittedAt: new Date(Date.now() - 90 * MINUTE) });
+      const bareRow = buildExtendedValueReceipt(bare, bareOdds, "ASIAN_HANDICAP:-0.25", "HOME", { outcome: "VALUE_CANDIDATE" });
+      const bareReceipt = await insertScannerReceiptUnguarded(stack.db, bare, { ...bareRow, receipt: { ...bareRow.receipt, extended: null } });
+
+      const refusals: ReadonlyArray<readonly [string, number, string]> = [
+        ["missing-receipt", 404, "RECEIPT_NOT_FOUND"],
+        [noValue.receiptId, 422, "NOT_VALUE_CANDIDATE"],
+        [buildingReceipt, 422, "FORECAST_NOT_ISSUED"],
+        [backtest.receiptId, 422, "FORECAST_NOT_PRODUCTION"],
+        [initial.receiptId, 422, "FORECAST_KIND_NOT_SETTLEABLE"],
+        [outbid.receiptId, 422, "RECEIPT_SUPERSEDED"],
+        [postponed.receiptId, 422, "FIXTURE_NOT_SCHEDULED"],
+        [started.receiptId, 422, "FIXTURE_STARTED"],
+        [settled.receiptId, 422, "FIXTURE_SETTLED"],
+        [lateReceipt, 422, "RECEIPT_NOT_SETTLEABLE"],
+        [bareReceipt, 422, "RECEIPT_DATA_UNAVAILABLE"],
+      ];
+      for (const [receiptId, status, code] of refusals) {
+        for (const params of [flat(receiptId), kelly(receiptId, "QUARTER")]) {
+          const reply = await post(stack, params);
+          expect(reply, `${code} ${params.stakeMode}`).toMatchObject({ status, cacheControl: PRIVATE_NO_STORE, body: { code } });
+          expect(Object.keys(reply.body)).toEqual(["code"]);
+        }
+      }
+      expect(await stack.db.paperTrade.count()).toBe(0);
+    }, 120_000);
+
+    it("record: a client supplies identifiers and enumeration values only", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "strict");
+      const invalid: ReadonlyArray<Record<string, string>> = [
+        { ...flat(from.receiptId), decimalOdds: "9" },
+        { ...flat(from.receiptId), stakeUnits: "50" },
+        { ...flat(from.receiptId), kellyFraction: "QUARTER" },
+        { action: "RECORD", valueReceiptId: from.receiptId, stakeMode: "KELLY" },
+        kelly(from.receiptId, "HALF"),
+      ];
+      for (const params of invalid) {
+        expect(await post(stack, params), JSON.stringify(params)).toMatchObject({ status: 400, body: { code: "INVALID_JOURNAL_COMMAND" } });
+      }
+      expect(await stack.db.paperTrade.count()).toBe(0);
+    }, 60_000);
+
+    it("record: Kelly quarter and eighth store the domain decision for 1X2 and for a handicap", async () => {
+      const stack = await startStack();
+      const cases = [
+        { from: await candidate(stack, "core-quarter"), fraction: "QUARTER" },
+        { from: await candidate(stack, "core-eighth"), fraction: "EIGHTH" },
+        { from: await seedJournalExtendedCandidate(stack.db, { prefix: "ah-quarter", market: "ASIAN_HANDICAP:-0.25", selection: "HOME", book: HANDICAP_BOOK }), fraction: "QUARTER" },
+        { from: await seedJournalExtendedCandidate(stack.db, { prefix: "ah-eighth", market: "ASIAN_HANDICAP:-0.25", selection: "HOME", book: HANDICAP_BOOK }), fraction: "EIGHTH" },
+      ] as const;
+      for (const { from, fraction } of cases) {
+        const receipt = await stack.db.valueReceipt.findUniqueOrThrow({ where: { id: from.receiptId } });
+        const breakdown = (receipt.receipt as { receipt: { extended?: { breakdown: Record<AhResult, string> } } }).receipt.extended?.breakdown;
+        const decimalOdds = (await stack.db.manualOddsSelection.findUniqueOrThrow({ where: { oddsSnapshotId_selection: { oddsSnapshotId: receipt.oddsSnapshotId, selection: receipt.selection } } })).decimalOdds;
+        const expected = decideJournalStake({
+          stakeMode: "KELLY", kellyFraction: fraction, bankrollUnits: "100",
+          pricing: breakdown ? { kind: "ASIAN_HANDICAP", breakdown, decimalOdds } : { kind: "BINARY", probability: receipt.modelProbability!, decimalOdds },
+        });
+        if (!expected.ok) throw new Error(`the seeded candidate ${from.seed.prefix} must have a positive Kelly stake`);
+
+        const reply = await post(stack, kelly(from.receiptId, fraction));
+        expect(reply.status, JSON.stringify(reply.body)).toBe(201);
+        expect(reply.body).toEqual({ created: true, tradeId: reply.body.tradeId, action: "RECORD", stakeMode: "KELLY", stakeUnits: expected.stakeUnits });
+        const row = await stack.db.paperTrade.findUniqueOrThrow({ where: { id: reply.body.tradeId as string } });
+        const stored = { stakeUnits: expected.stakeUnits, kellyVersion: "kelly-v1", kellyFraction: fraction, kellyOptimalFraction: expected.kellyOptimalFraction, bankrollBasisUnits: "100" };
+        expect(row).toMatchObject({ ...stored, stakeMode: "KELLY", action: "RECORD", slotRevision: 1, policyVersion: "journal-policy-v1" });
+        expect(row.receipt).toMatchObject({ ...stored, decimalOdds, modelProbability: receipt.modelProbability, valueReceiptId: from.receiptId });
+        expect((row.receipt as { ahBreakdown?: unknown }).ahBreakdown).toEqual(breakdown);
+      }
+      const journal = await read(stack);
+      expect(rowsOf(journal).map((row) => row.status)).toEqual(["PENDING", "PENDING", "PENDING", "PENDING"]);
+    }, 90_000);
+
+    it("record: the Kelly basis is the realized Kelly bankroll, and a corrected result leaves stored stakes alone", async () => {
+      const stack = await startStack();
+      const first = await candidate(stack, "basis-first");
+      const firstKelly = await recorded(stack, kelly(first.receiptId, "QUARTER"));
+      await recorded(stack, flat(first.receiptId));
+      await recordResultAndSettle(stack.db, first.seed, { homeGoals: 1, awayGoals: 0 });
+      const stake = Number((await stack.db.paperTrade.findUniqueOrThrow({ where: { id: firstKelly } })).stakeUnits);
+
+      const second = await candidate(stack, "basis-second");
+      const secondKelly = await recorded(stack, kelly(second.receiptId, "QUARTER"));
+      const row = await stack.db.paperTrade.findUniqueOrThrow({ where: { id: secondKelly } });
+      // Only the Kelly win moves the basis: the settled flat trade belongs to the other series (D-10, D-11).
+      expect(row.bankrollBasisUnits).not.toBe("100");
+      expect(Number(row.bankrollBasisUnits)).toBeCloseTo(100 + stake * 1.4, 8);
+      const receipt = await stack.db.valueReceipt.findUniqueOrThrow({ where: { id: second.receiptId } });
+      expect(decideJournalStake({ stakeMode: "KELLY", kellyFraction: "QUARTER", bankrollUnits: row.bankrollBasisUnits!, pricing: { kind: "BINARY", probability: receipt.modelProbability!, decimalOdds: "2.4" } }))
+        .toMatchObject({ ok: true, stakeUnits: row.stakeUnits });
+
+      const before = await stack.db.paperTrade.findMany({ orderBy: { id: "asc" } });
+      await recordResultAndSettle(stack.db, first.seed, { homeGoals: 0, awayGoals: 1 });
+      expect(rowById(await read(stack), firstKelly)).toMatchObject({ outcome: "LOSS" });
+      expect(await stack.db.paperTrade.findMany({ orderBy: { id: "asc" } })).toEqual(before);
+      // A replay after the correction still answers with the stake stored then.
+      expect(await post(stack, kelly(second.receiptId, "QUARTER"))).toMatchObject({ status: 200, body: { created: false, tradeId: secondKelly, stakeUnits: row.stakeUnits } });
+    }, 90_000);
+
+    it("record: a Kelly stake that is not positive is refused while the flat trade is accepted", async () => {
+      const stack = await startStack();
+      const poor = await candidate(stack, "poor-price", { decimalOdds: "1.2" });
+      expect(await post(stack, kelly(poor.receiptId, "QUARTER"))).toMatchObject({ status: 422, body: { code: "KELLY_NOT_POSITIVE" } });
+      expect(await post(stack, flat(poor.receiptId))).toMatchObject({ status: 201, body: { stakeUnits: "1" } });
+      expect(await stack.db.paperTrade.count()).toBe(1);
+    }, 60_000);
+
+    it.each([
+      { name: "negative", stake: "250", bankroll: "-150.0000", code: "BANKROLL_EXHAUSTED" },
+      { name: "almost empty", stake: "99.99999", bankroll: "0.0000", code: "STAKE_ROUNDS_TO_ZERO" },
+    ])("record: a $name Kelly bankroll refuses Kelly with $code and still accepts a flat trade", async ({ stake, bankroll, code }) => {
+      const stack = await startStack();
+      const lost = await candidate(stack, "exhaust");
+      await insertPaperTradeRow(stack.db, kellyRow(lost, "exhaust-kelly", { stakeUnits: stake }));
+      await recordResultAndSettle(stack.db, lost.seed, { homeGoals: 0, awayGoals: 1 });
+      const next = await candidate(stack, "after");
+
+      const journal = await read(stack);
+      expect(seriesOf(journal, "KELLY").realizedBankrollUnits).toBe(bankroll);
+      expect(journal.availableReceipts[0]!.previews.map((preview) => preview.refusal)).toEqual([null, code, code]);
+      expect(await post(stack, kelly(next.receiptId, "QUARTER"))).toMatchObject({ status: 422, body: { code } });
+      expect(await post(stack, flat(next.receiptId))).toMatchObject({ status: 201, body: { stakeUnits: "1" } });
+      expect(await stack.db.paperTrade.count()).toBe(2);
+    }, 90_000);
+
+    it("record: a repeated request answers 200 without a new row and another trade in the slot answers 409", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "replay");
+      const created = await post(stack, flat(from.receiptId));
+      expect(created.status).toBe(201);
+      const replay = await post(stack, flat(from.receiptId));
+      expect(replay.status).toBe(200);
+      expect(replay.body).toEqual({ ...created.body, created: false });
+      // FLAT and KELLY are separate slots of one receipt; another fraction competes for the Kelly slot (D-07).
+      expect((await post(stack, kelly(from.receiptId, "QUARTER"))).status).toBe(201);
+      expect(await post(stack, kelly(from.receiptId, "EIGHTH"))).toMatchObject({ status: 409, body: { code: "SLOT_OCCUPIED" } });
+
+      const newer = await secondReceipt(stack, from, "newer");
+      expect(await post(stack, flat(newer))).toMatchObject({ status: 409, body: { code: "SLOT_OCCUPIED" } });
+      // The stored trade is answered even when the receipt would no longer be admitted.
+      await moveKickoff(stack, from.seed.fixtureId, new Date(Date.now() - MINUTE));
+      expect(await post(stack, flat(from.receiptId))).toMatchObject({ status: 200, body: { created: false, tradeId: created.body.tradeId } });
+      expect(await stack.db.paperTrade.count()).toBe(2);
+    }, 60_000);
+
+    it("record: concurrent requests into one slot add exactly one row", async () => {
+      const stack = await startStack();
+      for (let round = 0; round < 4; round += 1) {
+        const same = await candidate(stack, `race-same-${round}`);
+        const identical = await Promise.all([post(stack, flat(same.receiptId)), post(stack, flat(same.receiptId))]);
+        expect(identical.map((reply) => reply.status).sort(), `identical round ${round}`).toEqual([200, 201]);
+        expect(identical[0]!.body.tradeId).toBe(identical[1]!.body.tradeId);
+        expect(await stack.db.paperTrade.count({ where: { fixtureId: same.seed.fixtureId } })).toBe(1);
+
+        const differing = await candidate(stack, `race-different-${round}`);
+        const different = await Promise.all([post(stack, kelly(differing.receiptId, "QUARTER")), post(stack, kelly(differing.receiptId, "EIGHTH"))]);
+        expect(different.map((reply) => reply.status).sort(), `different round ${round}`).toEqual([201, 409]);
+        expect(different.find((reply) => reply.status === 409)!.body).toEqual({ code: "SLOT_OCCUPIED" });
+        expect(await stack.db.paperTrade.count({ where: { fixtureId: differing.seed.fixtureId } })).toBe(1);
+      }
+    }, 90_000);
+
+    it("record: an insert the database refuses is answered by the rule it broke, never by its message", async () => {
+      const stack = await startStack();
+      // The application clock runs an hour behind: admission passes and only the table trigger sees the kickoff.
+      const started = await candidate(stack, "behind", { kickoff: new Date(Date.now() - 10 * MINUTE) });
+      const slow = new JournalService(createPrismaJournalRepository({ database: stack.db, clock: () => new Date(Date.now() - HOUR) }));
+      const failure = await slow.record(flat(started.receiptId)).then(() => null, (error: unknown) => error as { getStatus(): number; getResponse(): unknown });
+      expect(failure!.getStatus()).toBe(422);
+      expect(failure!.getResponse()).toEqual({ code: "FIXTURE_STARTED" });
+      expect(await stack.db.paperTrade.count()).toBe(0);
+    }, 60_000);
   });
 });

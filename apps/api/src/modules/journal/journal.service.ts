@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException, UnprocessableEntityException, type OnModuleDestroy } from "@nestjs/common";
+import { BadRequestException, ConflictException, HttpException, Injectable,Logger, NotFoundException, Optional, ServiceUnavailableException, UnprocessableEntityException, type OnModuleDestroy } from "@nestjs/common";
 import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
 import {
   JOURNAL_ID_PATTERN, JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, JOURNAL_REFUSAL_CODES, JOURNAL_STAKE_MODES,
@@ -12,6 +12,13 @@ import { createPrismaJournalRepository, type JournalRepository } from "./journal
 function refusalCode(error: unknown): JournalRefusalCode | null {
   const code = (error as { code?: unknown } | null)?.code;
   return JOURNAL_REFUSAL_CODES.find((known) => known === code) ?? null;
+}
+
+/** A rule refusal as HTTP: an unknown identifier is 404, a taken slot or a replaced row 409, every other rule 422. */
+function refused(code: JournalRefusalCode): HttpException {
+  if (code === "RECEIPT_NOT_FOUND" || code === "TRADE_NOT_FOUND") return new NotFoundException({ code });
+  if (code === "SLOT_OCCUPIED" || code === "TRADE_ALREADY_SUPERSEDED") return new ConflictException({ code });
+  return new UnprocessableEntityException({ code });
 }
 
 /** Clients only ever see typed codes; the internal reason goes to the operator log. */
@@ -145,8 +152,8 @@ export class JournalService implements OnModuleDestroy {
 
   async record(query: unknown): Promise<JournalMutationResult> {
     const command = parseJournalCommand(query);
-    // Only a flat record without a predecessor is accepted so far; Kelly stakes and corrections are not written yet.
-    if (!command || command.action !== "RECORD" || command.stakeMode !== "FLAT" || command.supersedesPaperTradeId !== null) {
+    // Only a record without a predecessor is accepted so far; corrections are not written yet.
+    if (!command || command.action !== "RECORD" || command.supersedesPaperTradeId !== null) {
       throw new BadRequestException({ code: "INVALID_JOURNAL_COMMAND" });
     }
     if (!this.repository) throw new ServiceUnavailableException({ code: "JOURNAL_UNAVAILABLE" });
@@ -154,10 +161,7 @@ export class JournalService implements OnModuleDestroy {
       return await this.repository.record(command);
     } catch (error) {
       const code = refusalCode(error);
-      if (code === "RECEIPT_NOT_FOUND") throw new NotFoundException({ code });
-      if (code === "SLOT_OCCUPIED") throw new ConflictException({ code });
-      if (code !== null) throw new UnprocessableEntityException({ code });
-      throw unavailable("record", error);
+      throw code === null ? unavailable("record", error) : refused(code);
     }
   }
 }

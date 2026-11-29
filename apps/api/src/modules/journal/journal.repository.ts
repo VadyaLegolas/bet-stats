@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { PrismaClient } from "@bet-stats/database";
 import {
-  JOURNAL_POLICY_V1, SCANNER_MARKET_ORDER, SCANNER_SELECTION_ORDER,
+  JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, SCANNER_MARKET_ORDER, SCANNER_SELECTION_ORDER, decideJournalStake, evaluateJournalAdmission, realizedBankrollUnits,
   type JournalCommand, type JournalMutationResult, type JournalReceiptFacts, type JournalRefusalCode, type JournalStakeMode, type JournalTradeFact,
 } from "@bet-stats/domain";
 
@@ -19,7 +19,7 @@ export interface JournalRepository {
   loadTrades(): Promise<readonly JournalTradeFact[]>;
   /** The facts of the receipts in `ids` and of every receipt that may still be recorded, in display order, in one statement. */
   loadReceiptFacts(input: { readonly ids: readonly string[]; readonly now: Date }): Promise<readonly JournalReceiptFacts[]>;
-  /** Records one flat trade without a predecessor. Throws an error with a typed `code` on a refusal. */
+  /** Records one flat or Kelly trade without a predecessor. Throws an error with a typed `code` on a refusal. */
   record(command: JournalCommand): Promise<JournalMutationResult>;
 }
 
@@ -43,13 +43,18 @@ const TRANSACTION_TIMEOUT_MS = 8_000;
 function activeRecord(reader: SlotReader, slot: Slot) {
   return reader.paperTrade.findFirst({
     where: { ...slot, action: "RECORD", supersededBy: { is: null } },
-    select: { id: true, valueReceiptId: true, stakeUnits: true },
+    select: { id: true, valueReceiptId: true, kellyFraction: true, stakeUnits: true },
   });
 }
 
-/** The same receipt in an occupied slot is a replay of the stored trade; another receipt is a conflict. */
-function replayOrOccupied(existing: { id: string; valueReceiptId: string; stakeUnits: string | null }, command: JournalCommand): JournalMutationResult {
-  if (existing.valueReceiptId !== command.valueReceiptId) throw refusal("SLOT_OCCUPIED");
+/**
+ * The answer the stored rows already give to a command, or null when the slot is free: the same receipt and Kelly fraction
+ * in the slot is a replay of the stored trade, anything else is a conflict (D-07).
+ */
+async function storedAnswer(reader: SlotReader, command: JournalCommand, slot: Slot): Promise<JournalMutationResult | null> {
+  const existing = await activeRecord(reader, slot);
+  if (existing === null) return null;
+  if (existing.valueReceiptId !== command.valueReceiptId || existing.kellyFraction !== command.kellyFraction) throw refusal("SLOT_OCCUPIED");
   return { created: false, tradeId: existing.id, action: "RECORD", stakeMode: command.stakeMode, stakeUnits: existing.stakeUnits };
 }
 
@@ -167,6 +172,20 @@ ORDER BY fx."kickoffUtc", vr."fixtureId", array_position(${marketOrder}::text[],
          array_position(${selectionOrder}::text[], vr.selection), vr.selection, vr.id`;
 }
 
+async function receiptFactsOf(reader: Reader, receiptId: string): Promise<JournalReceiptFacts | null> {
+  const [facts] = await queryReceiptFacts(reader, [receiptId], null);
+  return facts ?? null;
+}
+
+/** What the table trigger refuses by time, judged by the database clock: the kickoff has passed or an outcome exists. */
+async function timingRefusal(reader: Reader, receiptId: string): Promise<"FIXTURE_STARTED" | "FIXTURE_SETTLED" | null> {
+  const [clockRow] = await reader.$queryRaw<Array<{ now: Date }>>`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now`;
+  const facts = await receiptFactsOf(reader, receiptId);
+  if (!clockRow || facts === null) return null;
+  if (clockRow.now.getTime() >= facts.kickoffAt.getTime()) return "FIXTURE_STARTED";
+  return facts.fixtureSettled ? "FIXTURE_SETTLED" : null;
+}
+
 export function createPrismaJournalRepository(options: { database: PrismaClient; clock?: () => Date }): JournalRepository {
   const { database } = options;
   const clock = options.clock ?? (() => new Date());
@@ -179,56 +198,64 @@ export function createPrismaJournalRepository(options: { database: PrismaClient;
     loadReceiptFacts: ({ ids, now }) => queryReceiptFacts(database, ids, now),
 
     async record(command) {
-      // Remembered outside the transaction: a failed insert aborts it, and the slot is then read again.
+      // Remembered outside the transaction: a failed insert aborts it, and the facts are then read again.
       let attempted: Slot | null = null;
       try {
         // Default isolation (READ COMMITTED): every statement after the lock sees the rows committed by the previous holder.
         return await database.$transaction(async (transaction) => {
-          const receipt = await transaction.valueReceipt.findUnique({
-            where: { id: command.valueReceiptId },
-            select: { fixtureId: true, market: true, selection: true, outcome: true, modelProbability: true, oddsSnapshotId: true },
-          });
-          if (!receipt) throw refusal("RECEIPT_NOT_FOUND");
-          if (receipt.outcome !== "VALUE_CANDIDATE") throw refusal("NOT_VALUE_CANDIDATE");
-
-          const slot: Slot = { fixtureId: receipt.fixtureId, market: receipt.market, selection: receipt.selection, stakeMode: command.stakeMode };
+          const located = await receiptFactsOf(transaction, command.valueReceiptId);
+          if (located === null) throw refusal("RECEIPT_NOT_FOUND");
+          const slot: Slot = { fixtureId: located.fixtureId, market: located.market, selection: located.selection, stakeMode: command.stakeMode };
           // The same key as the table trigger: one lock per (fixture, market, selection) for both stake modes.
           await transaction.$executeRawUnsafe("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", `${slot.fixtureId}:${slot.market}:${slot.selection}:paper-trade`);
 
-          const existing = await activeRecord(transaction, slot);
-          if (existing) return replayOrOccupied(existing, command);
+          // Idempotency comes before any rule or stake: a repeated request answers with the stored trade.
+          const stored = await storedAnswer(transaction, command, slot);
+          if (stored !== null) return stored;
 
-          const odds = await transaction.manualOddsSelection.findUnique({
-            where: { oddsSnapshotId_selection: { oddsSnapshotId: receipt.oddsSnapshotId, selection: receipt.selection } },
-            select: { decimalOdds: true },
-          });
-          if (!odds || receipt.modelProbability === null) throw refusal("RECEIPT_DATA_UNAVAILABLE");
+          // The facts are read again under the lock and judged by the server clock (D-05).
+          const facts = await receiptFactsOf(transaction, command.valueReceiptId);
+          const admission = evaluateJournalAdmission(facts, clock());
+          if (facts === null || !admission.ok) throw refusal(admission.ok ? "RECEIPT_NOT_FOUND" : admission.code);
+
+          // D-11: the basis is the realized bankroll of the Kelly series at this moment; a flat stake ignores it.
+          const bankrollUnits = command.stakeMode === "KELLY" ? realizedBankrollUnits(await queryTrades(transaction), "KELLY") : "0";
+          const decision = decideJournalStake({ stakeMode: command.stakeMode, kellyFraction: command.kellyFraction, pricing: admission.pricing, bankrollUnits });
+          if (!decision.ok) throw refusal(decision.code);
 
           const latest = await transaction.paperTrade.aggregate({ where: { ...slot }, _max: { slotRevision: true } });
           const slotRevision = (latest._max.slotRevision ?? 0) + 1;
-          const stakeUnits = JOURNAL_POLICY_V1.flatStakeUnits;
           const id = tradeIdOf(command, slotRevision);
+          // Everything a later read must never recompute (D-09, D-11, D-12).
+          const stake = {
+            stakeUnits: decision.stakeUnits,
+            kellyVersion: command.stakeMode === "KELLY" ? JOURNAL_KELLY_VERSION : null,
+            kellyFraction: command.kellyFraction,
+            kellyOptimalFraction: decision.kellyOptimalFraction,
+            bankrollBasisUnits: decision.bankrollBasisUnits,
+          };
           attempted = slot;
           await transaction.paperTrade.create({
             data: {
-              id, ...slot, valueReceiptId: command.valueReceiptId, action: command.action, slotRevision,
-              policyVersion: JOURNAL_POLICY_V1.version, stakeUnits,
+              id, ...slot, valueReceiptId: command.valueReceiptId, action: command.action, slotRevision, policyVersion: JOURNAL_POLICY_V1.version, ...stake,
               receipt: {
-                policyVersion: JOURNAL_POLICY_V1.version, action: command.action, valueReceiptId: command.valueReceiptId, ...slot, stakeUnits,
-                decimalOdds: odds.decimalOdds, modelProbability: receipt.modelProbability,
-                kellyVersion: null, kellyFraction: null, kellyOptimalFraction: null, bankrollBasisUnits: null,
+                policyVersion: JOURNAL_POLICY_V1.version, action: command.action, valueReceiptId: command.valueReceiptId, ...slot, ...stake,
+                decimalOdds: admission.pricing.decimalOdds, modelProbability: facts.modelProbability,
+                ...(admission.pricing.kind === "ASIAN_HANDICAP" ? { ahBreakdown: { ...admission.pricing.breakdown } } : {}),
                 supersedesPaperTradeId: null, correctionReason: null,
               },
             },
           });
-          return { created: true, tradeId: id, action: command.action, stakeMode: command.stakeMode, stakeUnits };
+          return { created: true, tradeId: id, action: command.action, stakeMode: command.stakeMode, stakeUnits: decision.stakeUnits };
         }, { maxWait: TRANSACTION_MAX_WAIT_MS, timeout: TRANSACTION_TIMEOUT_MS });
       } catch (error) {
-        // The error text is never parsed: if the slot is now taken, the answer is the replay or the conflict.
+        // The error text is never parsed. The facts are asked again: the slot first, then what the trigger refuses.
         const slot = attempted as Slot | null;
         if (slot === null) throw error;
-        const collision = await activeRecord(database, slot);
-        if (collision) return replayOrOccupied(collision, command);
+        const stored = await storedAnswer(database, command, slot);
+        if (stored !== null) return stored;
+        const late = await timingRefusal(database, command.valueReceiptId);
+        if (late !== null) throw refusal(late);
         throw error;
       }
     },

@@ -13,7 +13,7 @@ function trade(tradeId: string, overrides: Partial<JournalTradeFact> = {}): Jour
   return {
     tradeId, receiptId: `value_${tradeId}`, action: "RECORD", stakeMode: "FLAT", kellyFraction: null, supersedesPaperTradeId: null, correctionReason: null,
     stakeUnits: "1", kellyOptimalFraction: null, bankrollBasisUnits: null, policyVersion: "journal-policy-v1", kellyVersion: null, recordedAt: RECORDED,
-    fixtureId: `fixture_${tradeId}`, homeTeam: "Home", awayTeam: "Away", competition: "League", kickoffAt: KICKOFF, recordedKickoffAt: null, fixtureStatus: "SCHEDULED", fixtureSettled: false,
+    fixtureId: `fixture_${tradeId}`, homeTeam: "Home", awayTeam: "Away", competition: "League", kickoffAt: KICKOFF, recordedKickoffAt: null, scheduleSightings: [], fixtureStatus: "SCHEDULED", fixtureSettled: false,
     market: "ONE_X_TWO", selection: "HOME", decimalOdds: "2.4", modelProbability: "0.6", scoreability: null, settlement: null,
     ...overrides,
   };
@@ -330,6 +330,14 @@ describe("journal chains (D-21, D-22)", () => {
     expect(correctable({ kickoffAt: moved, recordedKickoffAt: new Date(BEFORE_KICKOFF.getTime() + 1) })).toBe(true);
     expect(correctable({ kickoffAt: moved, recordedKickoffAt: KICKOFF })).toBe(true);
     expect(correctable({ recordedKickoffAt: null })).toBe(true);
+  });
+
+  it("offers no correction after a passed kickoff of the schedule history, unless the move was seen before it", () => {
+    const correctable = (overrides: Partial<JournalTradeFact>) => buildJournalChains([trade("a", overrides)], BEFORE_KICKOFF)[0]!.rows[0]!.correctable;
+    const passed = hours(BEFORE_KICKOFF, -1);
+    const previous = { kickoffAt: passed, seenAt: hours(BEFORE_KICKOFF, -48) };
+    expect(correctable({ scheduleSightings: [previous] })).toBe(false);
+    expect(correctable({ scheduleSightings: [previous, { kickoffAt: KICKOFF, seenAt: hours(BEFORE_KICKOFF, -24) }] })).toBe(true);
   });
 
   it("returns nothing for an empty journal and is exported from the domain barrel", () => {

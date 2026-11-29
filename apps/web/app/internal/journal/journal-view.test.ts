@@ -29,7 +29,7 @@ function receiptFacts(receiptId: string, overrides: Partial<JournalReceiptFacts>
     receiptId, fixtureId: "fixture_a", homeTeam: "Arsenal", awayTeam: "Chelsea", competition: "Premier League", outcome: "VALUE_CANDIDATE",
     forecastState: "ISSUED", forecastOrigin: "PRODUCTION", forecastKind: "PRE_MATCH", superseded: false, fixtureStatus: "SCHEDULED",
     kickoffAt: KICKOFF, forecastCutoff: RECORDED, oddsSubmittedAt: RECORDED, fixtureSettled: false, market: "ONE_X_TWO", selection: "HOME",
-    decimalOdds: "2.4", modelProbability: "0.6", ahBreakdown: null,
+    decimalOdds: "2.4", modelProbability: "0.6", ahBreakdown: null, scheduleSightings: [],
     ...overrides,
   };
 }
@@ -47,7 +47,7 @@ function trade(tradeId: string, overrides: Partial<JournalTradeFact> = {}): Jour
   return {
     tradeId, receiptId: `value_${tradeId}`, action: "RECORD", stakeMode: "FLAT", kellyFraction: null, supersedesPaperTradeId: null, correctionReason: null,
     stakeUnits: "1", kellyOptimalFraction: null, bankrollBasisUnits: null, policyVersion: "journal-policy-v1", kellyVersion: null, recordedAt: RECORDED,
-    fixtureId: `fixture_${tradeId}`, homeTeam: "Home", awayTeam: "Away", competition: "League", kickoffAt: KICKOFF, recordedKickoffAt: null, fixtureStatus: "SCHEDULED", fixtureSettled: false,
+    fixtureId: `fixture_${tradeId}`, homeTeam: "Home", awayTeam: "Away", competition: "League", kickoffAt: KICKOFF, recordedKickoffAt: null, scheduleSightings: [], fixtureStatus: "SCHEDULED", fixtureSettled: false,
     market: "ONE_X_TWO", selection: "HOME", decimalOdds: "2.4", modelProbability: "0.6", scoreability: null, settlement: null,
     ...overrides,
   };

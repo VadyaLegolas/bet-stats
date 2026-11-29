@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import * as domain from "../../packages/domain/src/index.js";
-import { evaluateJournalAdmission, evaluateJournalCorrection, isJournalTradeFrozen, type JournalCorrectionTarget, type JournalReceiptFacts } from "../../packages/domain/src/journal/admission.js";
+import {
+  evaluateJournalAdmission, evaluateJournalCorrection, isJournalTradeFrozen, journalKickoffReached,
+  type JournalCorrectionTarget, type JournalReceiptFacts, type JournalScheduleSighting,
+} from "../../packages/domain/src/journal/admission.js";
 import { JOURNAL_REFUSAL_CODES, type JournalCommand } from "../../packages/domain/src/journal/contract.js";
 
 const NOW = new Date("2026-12-01T12:00:00.000Z");
@@ -13,7 +16,7 @@ function facts(overrides: Partial<JournalReceiptFacts> = {}): JournalReceiptFact
     outcome: "VALUE_CANDIDATE", forecastState: "ISSUED", forecastOrigin: "PRODUCTION", forecastKind: "PRE_MATCH", superseded: false,
     fixtureStatus: "SCHEDULED", kickoffAt: KICKOFF, forecastCutoff: new Date("2026-12-01T09:00:00.000Z"),
     oddsSubmittedAt: new Date("2026-12-01T10:00:00.000Z"), fixtureSettled: false,
-    market: "ONE_X_TWO", selection: "HOME", decimalOdds: "2.4", modelProbability: "0.6", ahBreakdown: null,
+    market: "ONE_X_TWO", selection: "HOME", decimalOdds: "2.4", modelProbability: "0.6", ahBreakdown: null, scheduleSightings: [],
     ...overrides,
   };
 }
@@ -137,7 +140,7 @@ describe("journal admission (D-05)", () => {
 });
 
 function target(overrides: Partial<JournalCorrectionTarget> = {}): JournalCorrectionTarget {
-  return { tradeId: "paper_1", valueReceiptId: "value_1", action: "RECORD", stakeMode: "FLAT", kellyFraction: null, superseded: false, kickoffAt: KICKOFF, recordedKickoffAt: null, fixtureSettled: false, ...overrides };
+  return { tradeId: "paper_1", valueReceiptId: "value_1", action: "RECORD", stakeMode: "FLAT", kellyFraction: null, superseded: false, kickoffAt: KICKOFF, recordedKickoffAt: null, scheduleSightings: [], fixtureSettled: false, ...overrides };
 }
 
 function cancel(overrides: Partial<JournalCommand> = {}): JournalCommand {
@@ -224,5 +227,88 @@ describe("journal frozen trade after a reschedule (D-21)", () => {
   it("is exported from the domain barrel", () => {
     expect(typeof domain.isJournalTradeFrozen).toBe("function");
     expect(domain.isJournalTradeFrozen).toBe(isJournalTradeFrozen);
+  });
+});
+
+describe("journal schedule history (D-05, D-21)", () => {
+  /** Reached at NOW; the current kickoff of every case is MOVED, a week after KICKOFF. */
+  const PREVIOUS = new Date("2026-12-01T11:00:00.000Z");
+  const MOVED = new Date("2026-12-09T18:00:00.000Z");
+  const OTHER = new Date("2026-12-05T18:00:00.000Z");
+  const UNREADABLE = new Date("nonsense");
+  const LONG_AGO = new Date("2026-11-20T09:00:00.000Z");
+  const EARLIER = new Date("2026-11-25T09:00:00.000Z");
+  const AFTER_PREVIOUS = new Date("2026-12-01T11:30:00.000Z");
+
+  const seen = (kickoffAt: Date, seenAt: Date): JournalScheduleSighting => ({ kickoffAt, seenAt });
+  const reached = (scheduleSightings: readonly JournalScheduleSighting[], now: Date = NOW, kickoffAt: Date = MOVED) => journalKickoffReached({ kickoffAt, scheduleSightings }, now);
+
+  it("without sightings counts the match as started only from the current kickoff", () => {
+    expect(reached([], new Date(MOVED.getTime() - 1))).toBe(false);
+    expect(reached([], MOVED)).toBe(true);
+    expect(reached([], new Date("nonsense"))).toBe(true);
+    expect(reached([], NOW, UNREADABLE)).toBe(true);
+  });
+
+  const closed: readonly (readonly [string, readonly JournalScheduleSighting[]])[] = [
+    ["the previous time passed and the current schedule was seen only after it", [seen(PREVIOUS, LONG_AGO), seen(MOVED, AFTER_PREVIOUS)]],
+    ["the previous time passed and the current schedule was never seen", [seen(PREVIOUS, LONG_AGO)]],
+    ["the current schedule was seen long ago, then another time was announced, passed and was withdrawn", [seen(MOVED, LONG_AGO), seen(PREVIOUS, EARLIER)]],
+    ["the current schedule of two postponements was announced after the first previous time", [seen(PREVIOUS, LONG_AGO), seen(OTHER, EARLIER), seen(MOVED, AFTER_PREVIOUS)]],
+    ["the current schedule was seen exactly at the previous time", [seen(PREVIOUS, LONG_AGO), seen(MOVED, PREVIOUS)]],
+    ["a sighted kickoff is unreadable", [seen(UNREADABLE, LONG_AGO), seen(MOVED, EARLIER)]],
+    ["the instant of the current sighting is unreadable", [seen(PREVIOUS, LONG_AGO), seen(MOVED, UNREADABLE)]],
+    ["two times share the latest instant before the previous one", [seen(PREVIOUS, LONG_AGO), seen(MOVED, EARLIER), seen(OTHER, EARLIER)]],
+  ];
+
+  it.each(closed)("closes the match when %s", (_label, sightings) => {
+    expect(reached(sightings)).toBe(true);
+    // The order of the sightings carries no meaning.
+    expect(reached([...sightings].reverse())).toBe(true);
+  });
+
+  const open: readonly (readonly [string, readonly JournalScheduleSighting[]])[] = [
+    ["the current schedule was the last one seen before the previous time", [seen(PREVIOUS, LONG_AGO), seen(MOVED, EARLIER)]],
+    ["a later sighting after the previous time repeats the earlier knowledge", [seen(PREVIOUS, LONG_AGO), seen(MOVED, EARLIER), seen(MOVED, AFTER_PREVIOUS)]],
+    ["every sighting sharing the latest instant carries the current time", [seen(PREVIOUS, LONG_AGO), seen(MOVED, EARLIER), seen(new Date(MOVED), new Date(EARLIER))]],
+    ["an unreadable sighting instant stands beside a readable proof", [seen(PREVIOUS, LONG_AGO), seen(MOVED, EARLIER), seen(OTHER, UNREADABLE)]],
+    ["the other time is still ahead", [seen(OTHER, LONG_AGO)]],
+  ];
+
+  it.each(open)("keeps the match open when %s", (_label, sightings) => {
+    expect(reached(sightings)).toBe(false);
+    expect(reached([...sightings].reverse())).toBe(false);
+  });
+
+  it("treats the previous instant itself as reached and one millisecond before it as open", () => {
+    expect(reached([seen(PREVIOUS, LONG_AGO)], PREVIOUS)).toBe(true);
+    expect(reached([seen(PREVIOUS, LONG_AGO)], new Date(PREVIOUS.getTime() - 1))).toBe(false);
+  });
+
+  it("refuses a new record as FIXTURE_STARTED in the place of the kickoff check", () => {
+    const rescheduled = facts({ kickoffAt: MOVED, scheduleSightings: [seen(PREVIOUS, LONG_AGO)] });
+    expect(evaluateJournalAdmission(rescheduled, NOW)).toEqual({ ok: false, code: "FIXTURE_STARTED" });
+    expect(evaluateJournalAdmission({ ...rescheduled, fixtureStatus: "POSTPONED" }, NOW)).toEqual({ ok: false, code: "FIXTURE_NOT_SCHEDULED" });
+    expect(evaluateJournalAdmission({ ...rescheduled, fixtureSettled: true }, NOW)).toEqual({ ok: false, code: "FIXTURE_STARTED" });
+    expect(evaluateJournalAdmission(facts({ kickoffAt: MOVED, scheduleSightings: [seen(PREVIOUS, LONG_AGO), seen(MOVED, EARLIER)] }), NOW)).toMatchObject({ ok: true });
+  });
+
+  it("freezes a trade without a stored kickoff, or with one still ahead, by an unforgiven passed time", () => {
+    for (const recordedKickoffAt of [null, MOVED]) {
+      const rescheduled = target({ kickoffAt: MOVED, recordedKickoffAt, scheduleSightings: [seen(PREVIOUS, LONG_AGO)] });
+      expect(isJournalTradeFrozen(rescheduled, NOW)).toBe(true);
+      expect(evaluateJournalCorrection(rescheduled, cancel(), NOW)).toEqual({ ok: false, code: "FIXTURE_STARTED" });
+    }
+  });
+
+  it("forgives nothing for the kickoff stored with the trade itself", () => {
+    const announced = target({ kickoffAt: MOVED, recordedKickoffAt: PREVIOUS, scheduleSightings: [seen(PREVIOUS, LONG_AGO), seen(MOVED, EARLIER)] });
+    expect(journalKickoffReached(announced, NOW)).toBe(false);
+    expect(evaluateJournalCorrection(announced, cancel(), NOW)).toEqual({ ok: false, code: "FIXTURE_STARTED" });
+  });
+
+  it("is exported from the domain barrel", () => {
+    expect(typeof domain.journalKickoffReached).toBe("function");
+    expect(domain.journalKickoffReached).toBe(journalKickoffReached);
   });
 });

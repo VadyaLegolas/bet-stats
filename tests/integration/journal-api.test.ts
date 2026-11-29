@@ -137,6 +137,43 @@ const serviceAhead = (stack: Stack, ahead: number): JournalService =>
 const refusalOf = (service: JournalService, params: Readonly<Record<string, string>>) =>
   service.record(params).then(() => null, (error: unknown) => error as { getStatus(): number; getResponse(): unknown });
 
+type ScheduleProvider = "football-data.org" | "api-football";
+
+let scheduleRows = 0;
+
+/**
+ * One stored provider payload of a fixture's schedule, shaped like the provider that wrote it. `announced` is when that
+ * schedule appeared: football-data.org reports it itself (sourceUpdatedAt), api-football leaves only the moment of the
+ * observation. `observed` is a later observation of the same payload by a repeated synchronisation.
+ */
+async function scheduleRow(stack: Stack, fixtureId: string, input: { provider?: ScheduleProvider; kickoff: Date | string; announced: Date; observed?: Date }): Promise<void> {
+  scheduleRows += 1;
+  const provider = input.provider ?? "football-data.org";
+  const kickoff = typeof input.kickoff === "string" ? input.kickoff : input.kickoff.toISOString();
+  const footballData = provider === "football-data.org";
+  await stack.db.fixtureProvenance.create({
+    data: {
+      fixtureId, provider, payloadHash: `journal-schedule-${scheduleRows}`,
+      observedAt: input.observed ?? input.announced,
+      sourceUpdatedAt: footballData ? input.announced : null,
+      rawPayload: footballData ? { utcDate: kickoff } : { fixture: { date: kickoff.replace("Z", "+00:00") } },
+    },
+  });
+}
+
+const ago = (milliseconds: number): Date => new Date(Date.now() - milliseconds);
+const ahead = (milliseconds: number): Date => new Date(Date.now() + milliseconds);
+
+/** The journal refuses to record the receipt as a started match everywhere: the form list, `?receipt=` and the write. */
+async function expectClosedForRecording(stack: Stack, receiptId: string): Promise<void> {
+  const journal = await read(stack, `?receipt=${receiptId}`);
+  expect(journal.availableReceipts.map((option) => option.receiptId)).not.toContain(receiptId);
+  expect(journal.requestedReceipt).toEqual({ receiptId, refusal: "FIXTURE_STARTED" });
+  for (const params of [flat(receiptId), kelly(receiptId, "QUARTER")]) {
+    expect(await post(stack, params), params.stakeMode).toMatchObject({ status: 422, body: { code: "FIXTURE_STARTED" } });
+  }
+}
+
 /** Records a trade through the API and returns its id; the test fails on any other answer than a new row. */
 async function recorded(stack: Stack, params: Readonly<Record<string, string>>): Promise<string> {
   const reply = await post(stack, params);
@@ -887,6 +924,123 @@ describe("journal API on real PostgreSQL", () => {
       expect(await receiptKickoff(stack, tradeId)).toBeUndefined();
       expect(rowById(await read(stack), tradeId)).toMatchObject({ status: "PENDING", correctable: true });
       expect((await post(stack, cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR"))).status).toBe(201);
+    }, 60_000);
+  });
+
+  describe("schedule history of a rescheduled fixture (D-05, D-21)", () => {
+    it.each<{ provider: ScheduleProvider }>([{ provider: "football-data.org" }, { provider: "api-football" }])(
+      "reschedule: a started match moved into the future takes no new trade without any earlier one ($provider)",
+      async ({ provider }) => {
+        const stack = await startStack();
+        const from = await candidate(stack, "started-moved");
+        const movedTo = ahead(7 * DAY);
+        await scheduleRow(stack, from.seed.fixtureId, { provider, kickoff: ago(30 * MINUTE), announced: ago(2 * DAY) });
+        await scheduleRow(stack, from.seed.fixtureId, { provider, kickoff: movedTo, announced: ago(10 * MINUTE) });
+        await moveKickoff(stack, from.seed.fixtureId, movedTo);
+
+        await expectClosedForRecording(stack, from.receiptId);
+        // The odds intake accepts a book again once the kickoff is ahead; the receipt priced from it is closed as well.
+        const odds = await seedScannerOdds(stack.db, from.seed, { market: "ONE_X_TWO", selections: CORE_BOOK, tag: "after-move", submittedAt: new Date() });
+        const late = await insertScannerReceipt(stack.db, from.seed, buildCoreValueReceipt(from.seed, odds, "ONE_X_TWO", "HOME", { outcome: "VALUE_CANDIDATE" }), { createdAt: ahead(1_000) });
+        await expectClosedForRecording(stack, late);
+        expect(await stack.db.paperTrade.count()).toBe(0);
+      },
+      90_000,
+    );
+
+    it("reschedule: a move seen before the previous time keeps the fixture open, also after a repeated synchronisation", async () => {
+      const stack = await startStack();
+      const cases: ReadonlyArray<{ provider: ScheduleProvider; observed?: Date }> = [
+        // The repeated synchronisation moved observedAt past the previous time; sourceUpdatedAt still precedes it.
+        { provider: "football-data.org", observed: ago(5 * MINUTE) },
+        { provider: "api-football" },
+      ];
+      for (const [index, { provider, observed }] of cases.entries()) {
+        const from = await candidate(stack, `announced-${index}`);
+        const movedTo = ahead(7 * DAY);
+        await scheduleRow(stack, from.seed.fixtureId, { provider, kickoff: ago(30 * MINUTE), announced: ago(2 * DAY) });
+        await scheduleRow(stack, from.seed.fixtureId, { provider, kickoff: movedTo, announced: ago(DAY), ...(observed ? { observed } : {}) });
+        await moveKickoff(stack, from.seed.fixtureId, movedTo);
+
+        expect((await read(stack)).availableReceipts.map((option) => option.receiptId), provider).toContain(from.receiptId);
+        const tradeId = await recorded(stack, flat(from.receiptId));
+        expect(await receiptKickoff(stack, tradeId), provider).toBe(movedTo.toISOString());
+        expect(rowById(await read(stack), tradeId), provider).toMatchObject({ correctable: true });
+      }
+    }, 90_000);
+
+    it("reschedule: after the previous time the stored trade stays frozen and a free slot opens only if the move was seen before it", async () => {
+      const stack = await startStack();
+      const announced = await candidate(stack, "seen-ahead");
+      const silent = await candidate(stack, "seen-never");
+      const announcedId = await recorded(stack, flat(announced.receiptId));
+      const silentId = await recorded(stack, flat(silent.receiptId));
+      const movedTo = ahead(7 * DAY);
+      // After the stored trade and before the previous kickoff, two hours from the seed.
+      await scheduleRow(stack, announced.seed.fixtureId, { kickoff: movedTo, announced: ahead(30 * MINUTE) });
+      for (const { seed } of [announced, silent]) await moveKickoff(stack, seed.fixtureId, movedTo);
+
+      const later = serviceAhead(stack, 3 * HOUR);
+      const journal = await later.read({});
+      for (const tradeId of [announcedId, silentId]) expect(rowById(journal, tradeId)).toMatchObject({ correctable: false, correctionPreviews: null });
+      expect(journal.availableReceipts.map((option) => option.receiptId)).toEqual([announced.receiptId]);
+      expect((await refusalOf(later, cancel(announced.receiptId, "FLAT", announcedId, "INPUT_ERROR")))!.getResponse()).toEqual({ code: "FIXTURE_STARTED" });
+      expect((await refusalOf(later, kelly(silent.receiptId, "QUARTER")))!.getResponse()).toEqual({ code: "FIXTURE_STARTED" });
+      await expect(later.record(kelly(announced.receiptId, "QUARTER"))).resolves.toMatchObject({ created: true, stakeMode: "KELLY" });
+      expect(await stack.db.paperTrade.count()).toBe(3);
+    }, 90_000);
+
+    it("reschedule: another time announced after the current one closes the fixture once it has passed", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "withdrawn");
+      const current = ahead(7 * DAY);
+      await scheduleRow(stack, from.seed.fixtureId, { kickoff: current, announced: ago(3 * DAY) });
+      await scheduleRow(stack, from.seed.fixtureId, { kickoff: ago(30 * MINUTE), announced: ago(2 * DAY) });
+      await moveKickoff(stack, from.seed.fixtureId, current);
+
+      await expectClosedForRecording(stack, from.receiptId);
+      expect(await stack.db.paperTrade.count()).toBe(0);
+    }, 60_000);
+
+    it("reschedule: a row without a stored kickoff is frozen by a passed time of the history", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "unkeyed-moved");
+      const tradeId = "unkeyed-moved-trade";
+      await insertPaperTradeRow(stack.db, { id: tradeId, fixtureId: from.seed.fixtureId, valueReceiptId: from.receiptId });
+      const movedTo = ahead(7 * DAY);
+      await scheduleRow(stack, from.seed.fixtureId, { kickoff: ago(30 * MINUTE), announced: ago(2 * DAY) });
+      await scheduleRow(stack, from.seed.fixtureId, { kickoff: movedTo, announced: ago(10 * MINUTE) });
+      await moveKickoff(stack, from.seed.fixtureId, movedTo);
+
+      expect(rowById(await read(stack), tradeId)).toMatchObject({ status: "PENDING", correctable: false, correctionPreviews: null });
+      expect(await post(stack, cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR"))).toMatchObject({ status: 422, body: { code: "FIXTURE_STARTED" } });
+      expect(await stack.db.paperTrade.count()).toBe(1);
+    }, 60_000);
+
+    it("reschedule: a passed kickoff stored with another trade of the fixture closes it without provider history", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "trade-history");
+      await insertPaperTradeRow(stack.db, kellyRow(from, "earlier-kelly", {
+        receipt: { valueReceiptId: from.receiptId, action: "RECORD", stakeMode: "KELLY", stakeUnits: "7.75", kickoffAtRecord: ago(HOUR).toISOString() },
+      }));
+
+      expect(await stack.db.fixtureProvenance.count()).toBe(0);
+      expect(await post(stack, flat(from.receiptId))).toMatchObject({ status: 422, body: { code: "FIXTURE_STARTED" } });
+      expect((await read(stack, `?receipt=${from.receiptId}`)).requestedReceipt).toEqual({ receiptId: from.receiptId, refusal: "FIXTURE_STARTED" });
+      expect(await stack.db.paperTrade.count()).toBe(1);
+    }, 60_000);
+
+    it("reschedule: an unreadable provider kickoff closes its fixture and a payload without one is ignored", async () => {
+      const stack = await startStack();
+      const unreadable = await candidate(stack, "unreadable-history");
+      const unrelated = await candidate(stack, "unrelated-history");
+      await scheduleRow(stack, unreadable.seed.fixtureId, { kickoff: "to be confirmed", announced: ago(DAY) });
+      await stack.db.fixtureProvenance.create({ data: { fixtureId: unrelated.seed.fixtureId, provider: "football-data.org", payloadHash: "journal-no-kickoff", rawPayload: { id: 1 } } });
+
+      // The read stays available and only the unreadable fixture is closed.
+      expect((await read(stack)).availableReceipts.map((option) => option.receiptId)).toEqual([unrelated.receiptId]);
+      await expectClosedForRecording(stack, unreadable.receiptId);
+      expect((await post(stack, flat(unrelated.receiptId))).status).toBe(201);
     }, 60_000);
   });
 });

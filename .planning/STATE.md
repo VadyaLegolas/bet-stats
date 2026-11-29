@@ -5,16 +5,16 @@ current_phase: 16
 current_phase_name: Paper-Trading Journal
 current_plan: 12
 status: executing
-stopped_at: Completed 16-13-PLAN.md
-last_updated: "2026-11-29T15:53:41.253Z"
+stopped_at: 16-14 halted at the end-to-end gate (see 16-14-SUMMARY.md)
+last_updated: "2026-11-29T18:24:20.236Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 16 execution started
-state_head: 6b0b77ecfdd55e3c7e7e3006cce849bc99914551
+state_head: f0c33628cf037b11c1c8668a726d13a0e31674d5
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 69
-  completed_plans: 68
+  completed_plans: 69
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -176,6 +176,7 @@ Progress: [████████░░] 80%
 | Phase 16 P11 | 64min | 2 tasks | 5 files |
 | Phase 16 P12 | 10min | 2 tasks | 5 files |
 | Phase 16 P13 | 17min | 3 tasks | 12 files |
+| Phase 16 P14 | 150min | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -393,6 +394,8 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: 16-12 P-06: no second framing layer in Next headers(): direct web access without the gateway signature yields neither journal data nor writes
 - [Phase 16]: Контрольная точка 16-13 (2026-11-29): void-final-release, 48 часов; сделка по несыгранному в срок матчу аннулируется при чтении (schedule-void-v1), слот освобождается только отменой
 - [Phase 16]: 16-13 P-07..P-09: срок считается от kickoffAtRecord (без него от текущего начала), статус не хранится, запланированный матч без результата остаётся в ожидании
+- [Phase 16]: 16-14: isCorrectable учитывает releasable только для отмены
+- [Phase 16]: 16-14: гейт не отмечен пройденным, план halted до e2e 18 из 18 за один прогон
 
 ### Pending Todos
 
@@ -430,6 +433,7 @@ None yet.
   /fixtures reloads left the quota unchanged at 75/100; enrichment queue stayed empty across sweep
   ticks. Do NOT re-enable FIXTURES_AUTO_SYNC without user consent.
 - Phase 16: миграция 20261128_phase16_paper_trades не применялась агентом к постоянной базе; перед запуском стека с новым кодом нужна свежая резервная копия (docs/journal-operator.md)
+- 16-14 halted: e2e журнала и методологии на f0c3362 трижды красный при нехватке памяти машины (17/18 лучший результат); остальные пять команд гейта зелёные. Отдельно требует решения: /internal/operations/gateway на порту web выдаёт operator_token без проверки (по коду)
 
 ### Quick Tasks Completed
 
@@ -514,6 +518,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T15:53:36.785Z
-Stopped at: Completed 16-13-PLAN.md
-Resume file: None
+Last session: 2026-11-29T18:24:14.844Z
+Stopped at: 16-14 halted at the end-to-end gate (see 16-14-SUMMARY.md)
+Resume file: .planning/phases/16-paper-trading-journal/16-14-SUMMARY.md

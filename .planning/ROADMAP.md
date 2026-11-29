@@ -294,3 +294,13 @@ Plans:
 | 14. Asian Handicap and Exact Score Markets | 9/9 | Complete    | 2026-11-25 |
 | 15. 7-Day Value Scanner | 6/6 | Complete    | 2026-11-28 |
 | 16. Paper-Trading Journal | 14/14 | In Progress | - |
+
+## Backlog
+
+### Phase 999.1: Follow-up — Phase 16 deferred UAT follow-up: Test 2 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 16 verification
+**Source phase:** 16
+**Deferred at:** 2026-11-29 during /gsd-verify-work 16 session completion
+**Follow-ups:**
+- [ ] Test 2: не проверяем на телефоне, пока достаточно на пк (deferred 2026-11-29)

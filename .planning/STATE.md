@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 16-03-PLAN.md
-last_updated: "2026-11-28T23:50:19.963Z"
+stopped_at: Completed 16-08-PLAN.md
+last_updated: "2026-11-29T00:12:24.444Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 16 execution started
-state_head: e93075d086d47fe321082996d6cd56040d62747e
+state_head: c9b98bca9a94960a616ea005e94e599d9599ab78
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 64
-  completed_plans: 58
+  completed_plans: 59
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 ## Current Position
 
 Phase: 16 (Paper-Trading Journal) — EXECUTING
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 16 execution started
@@ -166,6 +166,7 @@ Progress: [████████░░] 80%
 | Phase 16 P01 | 18min | 2 tasks | 28 files |
 | Phase 16 P02 | 18min | 3 tasks | 7 files |
 | Phase 16 P03 | 12min | 2 tasks | 4 files |
+| Phase 16 P08 | 14min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -357,6 +358,7 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: 16-02: a series with only cancelled trades is NOTHING_SETTLED, with only replaced rows NO_TRADES
 - [Phase 16]: journal-isolation also flags the quoted delegate name paperTrade (bracket access); a destructured delegate is not caught (16-03)
 - [Phase 16]: journal proxy route.ts left unchanged: the signature and same-origin matrix found no defect (16-03)
+- [Phase 16]: 16-08: migration 20261128_phase16_paper_trades passed every direct-SQL proof unchanged and is frozen; a fix is a new migration (D-20)
 
 ### Pending Todos
 
@@ -475,6 +477,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-28T23:50:14.328Z
-Stopped at: Completed 16-03-PLAN.md
+Last session: 2026-11-29T00:12:20.748Z
+Stopped at: Completed 16-08-PLAN.md
 Resume file: None

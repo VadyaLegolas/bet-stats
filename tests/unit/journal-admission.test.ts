@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import * as domain from "../../packages/domain/src/index.js";
-import { evaluateJournalAdmission, evaluateJournalCorrection, type JournalCorrectionTarget, type JournalReceiptFacts } from "../../packages/domain/src/journal/admission.js";
+import { evaluateJournalAdmission, evaluateJournalCorrection, isJournalTradeFrozen, type JournalCorrectionTarget, type JournalReceiptFacts } from "../../packages/domain/src/journal/admission.js";
 import { JOURNAL_REFUSAL_CODES, type JournalCommand } from "../../packages/domain/src/journal/contract.js";
 
 const NOW = new Date("2026-12-01T12:00:00.000Z");
@@ -137,7 +137,7 @@ describe("journal admission (D-05)", () => {
 });
 
 function target(overrides: Partial<JournalCorrectionTarget> = {}): JournalCorrectionTarget {
-  return { tradeId: "paper_1", valueReceiptId: "value_1", action: "RECORD", stakeMode: "FLAT", kellyFraction: null, superseded: false, kickoffAt: KICKOFF, fixtureSettled: false, ...overrides };
+  return { tradeId: "paper_1", valueReceiptId: "value_1", action: "RECORD", stakeMode: "FLAT", kellyFraction: null, superseded: false, kickoffAt: KICKOFF, recordedKickoffAt: null, fixtureSettled: false, ...overrides };
 }
 
 function cancel(overrides: Partial<JournalCommand> = {}): JournalCommand {
@@ -191,5 +191,38 @@ describe("journal correction rules (D-21)", () => {
   it("does not ask for a fixture status: a postponed fixture that has not started can still be cancelled", () => {
     expect(Object.keys(target())).not.toContain("fixtureStatus");
     expect(evaluateJournalCorrection(target({ kickoffAt: new Date("2027-03-01T18:00:00.000Z") }), cancel(), NOW)).toEqual({ ok: true });
+  });
+});
+
+describe("journal frozen trade after a reschedule (D-21)", () => {
+  const PASSED = new Date("2026-12-01T11:00:00.000Z");
+  const MOVED = new Date("2026-12-09T18:00:00.000Z");
+
+  it.each([
+    ["the stored kickoff has passed although the current one is in the future", { kickoffAt: MOVED, recordedKickoffAt: PASSED }],
+    ["the current kickoff has passed although the stored one is in the future", { kickoffAt: PASSED, recordedKickoffAt: MOVED }],
+    ["now is exactly the stored instant", { kickoffAt: MOVED, recordedKickoffAt: NOW }],
+    ["the stored instant is unreadable", { kickoffAt: MOVED, recordedKickoffAt: new Date("nonsense") }],
+  ])("refuses both actions when %s", (_label, overrides) => {
+    for (const command of [cancel(), replace()]) expect(evaluateJournalCorrection(target(overrides), command, NOW)).toEqual({ ok: false, code: "FIXTURE_STARTED" });
+    expect(isJournalTradeFrozen(target(overrides), NOW)).toBe(true);
+  });
+
+  it.each([
+    ["a row stored without a kickoff is judged by the current one", { recordedKickoffAt: null }],
+    ["both instants are in the future", { kickoffAt: MOVED, recordedKickoffAt: KICKOFF }],
+    ["now is one millisecond before the stored instant", { kickoffAt: MOVED, recordedKickoffAt: new Date(NOW.getTime() + 1) }],
+  ])("stays open when %s", (_label, overrides) => {
+    for (const command of [cancel(), replace()]) expect(evaluateJournalCorrection(target(overrides), command, NOW)).toEqual({ ok: true });
+    expect(isJournalTradeFrozen(target(overrides), NOW)).toBe(false);
+  });
+
+  it("reports a frozen trade as started before it reports a result", () => {
+    expect(evaluateJournalCorrection(target({ kickoffAt: MOVED, recordedKickoffAt: PASSED, fixtureSettled: true }), cancel(), NOW)).toEqual({ ok: false, code: "FIXTURE_STARTED" });
+  });
+
+  it("is exported from the domain barrel", () => {
+    expect(typeof domain.isJournalTradeFrozen).toBe("function");
+    expect(domain.isJournalTradeFrozen).toBe(isJournalTradeFrozen);
   });
 });

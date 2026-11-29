@@ -44,6 +44,7 @@ const CREDENTIAL = "test-only-operator-credential";
 const PRIVATE_NO_STORE = "private, no-store, max-age=0";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 const CORE_BOOK: ReadonlyArray<readonly [string, string]> = [["HOME", "2.4"], ["DRAW", "3.3"], ["AWAY", "3.1"]];
 const HANDICAP_BOOK: ReadonlyArray<readonly [string, string]> = [["HOME", "2.5"], ["AWAY", "1.55"]];
 
@@ -118,6 +119,23 @@ const replacement = (receiptId: string, kellyFraction: string, supersedesPaperTr
 async function moveKickoff(stack: Stack, fixtureId: string, kickoff: Date): Promise<void> {
   await stack.db.$executeRawUnsafe(`UPDATE "Fixture" SET "kickoffUtc"=($2::timestamptz AT TIME ZONE 'UTC') WHERE id=$1`, fixtureId, kickoff.toISOString());
 }
+
+async function storedKickoff(stack: Stack, fixtureId: string): Promise<Date> {
+  return (await stack.db.fixture.findUniqueOrThrow({ where: { id: fixtureId } })).kickoffUtc;
+}
+
+/** The kickoff a trade was decided by, as its receipt keeps it. */
+async function receiptKickoff(stack: Stack, tradeId: string): Promise<unknown> {
+  return ((await stack.db.paperTrade.findUniqueOrThrow({ where: { id: tradeId } })).receipt as { kickoffAtRecord?: unknown }).kickoffAtRecord;
+}
+
+/** The journal as it answers once the server clock is `ahead` milliseconds past now; the database clock is not moved. */
+const serviceAhead = (stack: Stack, ahead: number): JournalService =>
+  new JournalService(createPrismaJournalRepository({ database: stack.db, clock: () => new Date(Date.now() + ahead) }));
+
+/** The HTTP refusal of a record made through a service, or null when it was accepted. */
+const refusalOf = (service: JournalService, params: Readonly<Record<string, string>>) =>
+  service.record(params).then(() => null, (error: unknown) => error as { getStatus(): number; getResponse(): unknown });
 
 /** Records a trade through the API and returns its id; the test fails on any other answer than a new row. */
 async function recorded(stack: Stack, params: Readonly<Record<string, string>>): Promise<string> {
@@ -804,5 +822,71 @@ describe("journal API on real PostgreSQL", () => {
         for (const { seed } of [same, rival]) expect(await stack.db.paperTrade.count({ where: { fixtureId: seed.fixtureId } })).toBe(2);
       }
     }, 90_000);
+
+    it("reschedule: a trade whose stored kickoff has passed stays frozen after the match is moved into the future", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "moved");
+      const tradeId = await recorded(stack, flat(from.receiptId));
+      const previous = await storedKickoff(stack, from.seed.fixtureId);
+      expect(await receiptKickoff(stack, tradeId)).toBe(previous.toISOString());
+      await moveKickoff(stack, from.seed.fixtureId, new Date(previous.getTime() + 7 * DAY));
+
+      // Past the previous kickoff (two hours from the seed) and a week before the new one: the table trigger sees only the latter.
+      const later = serviceAhead(stack, 3 * HOUR);
+      expect(rowById(await later.read({}), tradeId)).toMatchObject({ status: "PENDING", correctable: false, correctionPreviews: null });
+      for (const params of [cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR"), replacement(from.receiptId, "QUARTER", tradeId)]) {
+        const failure = await refusalOf(later, params);
+        expect(failure?.getStatus(), params.action).toBe(422);
+        expect(failure!.getResponse()).toEqual({ code: "FIXTURE_STARTED" });
+      }
+      expect(await stack.db.paperTrade.count()).toBe(1);
+    }, 60_000);
+
+    it.each([
+      { name: "an instant an hour ago", stored: () => new Date(Date.now() - HOUR).toISOString() },
+      { name: "unreadable text", stored: () => "not-an-instant" },
+    ])("reschedule: over HTTP a trade whose stored kickoff is $name cannot be corrected although the match is ahead", async ({ stored }) => {
+      const stack = await startStack();
+      const from = await candidate(stack, "stored");
+      const tradeId = "stored-kickoff-trade";
+      await insertPaperTradeRow(stack.db, {
+        id: tradeId, fixtureId: from.seed.fixtureId, valueReceiptId: from.receiptId,
+        receipt: { valueReceiptId: from.receiptId, action: "RECORD", stakeMode: "FLAT", stakeUnits: "1", kickoffAtRecord: stored() },
+      });
+
+      expect(rowById(await read(stack), tradeId)).toMatchObject({ status: "PENDING", correctable: false, correctionPreviews: null });
+      for (const params of [cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR"), replacement(from.receiptId, "QUARTER", tradeId)]) {
+        expect(await post(stack, params), params.action).toMatchObject({ status: 422, body: { code: "FIXTURE_STARTED" } });
+      }
+      expect(await stack.db.paperTrade.count()).toBe(1);
+    }, 60_000);
+
+    it("reschedule: a postponement before the previous kickoff leaves cancel and replacement open and stores the new time", async () => {
+      const stack = await startStack();
+      const dropped = await candidate(stack, "early-cancel");
+      const changed = await candidate(stack, "early-change");
+      const droppedId = await recorded(stack, flat(dropped.receiptId));
+      const changedId = await recorded(stack, flat(changed.receiptId));
+      const postponedTo = new Date(Date.now() + 7 * DAY);
+      for (const { seed } of [dropped, changed]) await moveKickoff(stack, seed.fixtureId, postponedTo);
+
+      const open = await read(stack);
+      for (const tradeId of [droppedId, changedId]) expect(rowById(open, tradeId)).toMatchObject({ correctable: true });
+      const cancelId = await recorded(stack, cancel(dropped.receiptId, "FLAT", droppedId, "INPUT_ERROR"));
+      const successorId = await recorded(stack, replacement(changed.receiptId, "QUARTER", changedId));
+      for (const tradeId of [cancelId, successorId]) expect(await receiptKickoff(stack, tradeId)).toBe(postponedTo.toISOString());
+      // The successor was decided by the new time, so the previous one no longer closes it.
+      expect(rowById(await serviceAhead(stack, 3 * HOUR).read({}), successorId)).toMatchObject({ correctable: true });
+    }, 90_000);
+
+    it("reschedule: a row stored without a kickoff is judged by the current schedule and can be cancelled", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "unkeyed");
+      const tradeId = "unkeyed-trade";
+      await insertPaperTradeRow(stack.db, { id: tradeId, fixtureId: from.seed.fixtureId, valueReceiptId: from.receiptId });
+      expect(await receiptKickoff(stack, tradeId)).toBeUndefined();
+      expect(rowById(await read(stack), tradeId)).toMatchObject({ status: "PENDING", correctable: true });
+      expect((await post(stack, cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR"))).status).toBe(201);
+    }, 60_000);
   });
 });

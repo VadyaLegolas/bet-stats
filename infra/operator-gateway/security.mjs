@@ -7,6 +7,9 @@ const protectedPrefixes = [
   "/internal-api/operations",
   "/internal/journal",
   "/internal-api/journal",
+  // These spend the provider allowance, and the web proxy attaches the operator credential to whatever reaches it.
+  "/internal-api/fixtures/sync",
+  "/internal-api/fixtures/results-sync",
 ];
 const operatorHeaders = new Set(["x-operator-subject", "x-operator-timestamp", "x-operator-signature", "x-operator-gateway-host"]);
 

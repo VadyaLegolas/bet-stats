@@ -21,6 +21,9 @@ describe("operator gateway security", () => {
     "/internal/journal",
     "/internal-api/journal",
     "/internal-api/journal/trades",
+    "/internal-api/fixtures/sync",
+    "/internal-api/fixtures/sync/",
+    "/internal-api/fixtures/results-sync",
   ])("protects %s", (path) => expect(isProtectedPath(path)).toBe(true));
 
   it.each([
@@ -34,6 +37,9 @@ describe("operator gateway security", () => {
     "/internal-api/operations-backup",
     "/internal/journals",
     "/internal-api/journal-export",
+    "/internal-api/fixtures/quota",
+    "/internal-api/fixtures/synchronize",
+    "/internal-api/fixtures/fixture-1/odds",
   ])(
     "leaves %s public",
     (path) => expect(isProtectedPath(path)).toBe(false),

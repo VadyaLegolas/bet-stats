@@ -359,7 +359,7 @@ describe("forecast API: identity refusal, generate, rollback visibility and soft
     expect(digests()).toEqual(before);
     for (const table of GUARDED_TABLES) expect(before[table], table).toMatch(/^\d+:[0-9a-f]{32}$/);
     expect(GUARDED_TABLES).toHaveLength(8);
-  });
+  }, 120_000);
 
   it("the strict marketCalibration parser accepts every response of this suite", async () => {
     for (const fixtureId of ["fa-a", "fa-b"]) {

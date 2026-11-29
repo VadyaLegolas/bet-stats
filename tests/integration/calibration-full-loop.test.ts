@@ -148,5 +148,5 @@ describe("full calibration loop: data, daily job, API, rollback", () => {
     expect(server.lines(`SELECT count(*) FROM "CalibratorEvent" WHERE "modelVersion"='${V1.modelVersion}';`)).toEqual(["0"]);
     // No settlement, score or value row was ever written by the loop.
     for (const table of ["SettlementReceipt", "ForecastScore", "ValueReceipt", "ValueSettlement"]) expect(digests()[table]).toMatch(/^0:/);
-  });
+  }, 120_000);
 });

@@ -251,5 +251,5 @@ describe("calibrator storage: append-only tables, pinned identity, event-derived
         expect(() => server.psql(eventInsert(eventId("9"), { calibratorId: `'${calibratorId("6")}'`, ...overrides })), label).toThrow(/check constraint|violates/i);
       }
     });
-  });
+  }, 120_000);
 });

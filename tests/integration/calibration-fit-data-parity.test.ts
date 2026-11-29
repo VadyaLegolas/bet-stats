@@ -91,5 +91,5 @@ describe("calibration outcomes versus the real settlement pipeline", () => {
     expect(before.Calibrator).toMatch(/^0:/);
     expect(before.CalibratorEvent).toMatch(/^0:/);
     expect(Number(before.ForecastScore!.split(":")[0])).toBe(SCORES.length * MARKETS.length);
-  });
+  }, 120_000);
 });

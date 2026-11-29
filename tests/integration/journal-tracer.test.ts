@@ -202,7 +202,7 @@ describe("paper-trading journal on real PostgreSQL behind the operator gateway",
     expect(read.body.chains).toHaveLength(1);
     expect(read.body.chains[0]).toMatchObject({ fixtureId: seed.fixtureId, homeTeam: "Tracer Home", awayTeam: "Tracer Away", market: "ONE_X_TWO", selection: "HOME" });
     expect(read.body.chains[0].rows).toHaveLength(1);
-    expect(read.body.chains[0].rows[0]).toMatchObject({ tradeId: created.body.tradeId, receiptId, status: "PENDING", stakeUnits: "1.0000", decimalOdds: "2.4", correctable: false, recordedAt: rows[0]!.recordedAt.toISOString() });
+    expect(read.body.chains[0].rows[0]).toMatchObject({ tradeId: created.body.tradeId, receiptId, status: "PENDING", stakeUnits: "1.0000", decimalOdds: "2.4", correctable: true, recordedAt: rows[0]!.recordedAt.toISOString() });
 
     // A free slot of another fixture: any request that slipped through would add a row.
     const other = await seedJournalCandidate(database, { prefix: "foreign" });

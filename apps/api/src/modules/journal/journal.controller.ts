@@ -16,9 +16,9 @@ export class JournalController {
   constructor(private readonly journal: JournalService) {}
 
   @Get()
-  async read(@Res() response: HttpResponse): Promise<unknown> {
+  async read(@Query() query: Record<string, unknown>, @Res() response: HttpResponse): Promise<unknown> {
     response.setHeader("Cache-Control", PRIVATE_NO_STORE);
-    return response.status(200).json(await this.journal.read());
+    return response.status(200).json(await this.journal.read(query));
   }
 
   @Post("trades")

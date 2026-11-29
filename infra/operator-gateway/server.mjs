@@ -67,6 +67,18 @@ function requiredConfig(environment) {
   };
 }
 
+// The web port of the same address the browser used for the gateway, so a page opened from another device does not
+// send that device to its own loopback. Only the host name comes from the request; protocol and port are configured.
+function homeOriginFor(homeOrigin, host) {
+  const home = new URL(homeOrigin);
+  try {
+    if (host) return `${home.protocol}//${new URL(`http://${host}`).hostname}${home.port ? `:${home.port}` : ""}`;
+  } catch {
+    // An unusable Host falls back to the configured origin.
+  }
+  return home.origin;
+}
+
 function requestTarget(rawTarget, webOrigin) {
   if (!rawTarget?.startsWith("/") || rawTarget.startsWith("//") || rawTarget.includes("\\")) return undefined;
   const target = new URL(rawTarget, webOrigin);
@@ -222,7 +234,7 @@ function createGateway(config) {
     const headers = forwardHeaders(incoming.headers, ["host", "authorization"]);
     // forwardHeaders already dropped any client-supplied value (the name is in
     // operatorHeaders), so this assignment can never produce a duplicate header.
-    if (config.homeOrigin) headers["x-operator-gateway-origin"] = config.homeOrigin;
+    if (config.homeOrigin) headers["x-operator-gateway-origin"] = homeOriginFor(config.homeOrigin, incoming.headers.host);
     // The Host the browser used is visible only here. The web proxy compares a mutation's Origin with this stamp.
     if (protectedPath && incoming.headers.host) headers["x-operator-gateway-host"] = incoming.headers.host;
     if (protectedPath) Object.assign(headers, signedOperatorHeaders({

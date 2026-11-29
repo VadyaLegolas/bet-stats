@@ -349,6 +349,36 @@ describe("operator gateway HTTP boundary", () => {
     }
   });
 
+  it.each([
+    ["another device on the network", "192.168.1.4:8080", "192.168.1.4"],
+    ["the localhost name", "localhost:8080", "localhost"],
+    ["an IPv6 address", "[fd00::4]:8080", "[fd00::4]"],
+    ["an unusable Host", "bad host", "127.0.0.1"],
+  ])("stamps the home origin on the address used by %s", async (_label, host, homeHost) => {
+    const requests: Array<{ path: string; headers: IncomingHttpHeaders }> = [];
+    const upstream = createServer((request, response) => {
+      requests.push({ path: request.url ?? "", headers: request.headers });
+      request.resume();
+      response.end("ok");
+    });
+    const upstreamOrigin = await listen(upstream);
+    const gateway = await startGateway(upstreamOrigin);
+
+    try {
+      await new Promise<void>((resolveResponse, rejectResponse) => {
+        getHttp(`${gateway.origin}/fixtures`, { headers: { host } }, (response) => {
+          response.resume();
+          response.once("end", () => resolveResponse());
+        }).once("error", rejectResponse);
+      });
+      const forwarded = requests.filter((request) => request.path !== "/health");
+      expect(forwarded[0]?.headers["x-operator-gateway-origin"]).toBe(`http://${homeHost}:${new URL(upstreamOrigin).port}`);
+    } finally {
+      await stop(gateway.process);
+      await new Promise<void>((resolveClose, rejectClose) => upstream.close((error) => error ? rejectClose(error) : resolveClose()));
+    }
+  });
+
   it("omits the gateway-origin stamp when WEB_ORIGIN is outside the loopback allowlist", async () => {
     // The locked example origin http://web:3000 cannot be used here: the
     // hostname "web" does not resolve in the test environment, so no request

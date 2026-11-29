@@ -161,7 +161,11 @@ function parseCookies(header) {
     const trimmed = part.trim();
     const eqIdx = trimmed.indexOf("=");
     if (eqIdx !== -1) {
-      cookies[trimmed.slice(0, eqIdx).trim()] = decodeURIComponent(trimmed.slice(eqIdx + 1).trim());
+      try {
+        cookies[trimmed.slice(0, eqIdx).trim()] = decodeURIComponent(trimmed.slice(eqIdx + 1).trim());
+      } catch {
+        // Invalid percent-encoding in unauthenticated input: drop this cookie only, so it can never grant access.
+      }
     }
   }
   return cookies;

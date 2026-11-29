@@ -1,0 +1,155 @@
+/**
+ * Все тексты страницы журнала симуляции и словари кодов (16-UI-SPEC.md, D-19, D-24). Словари типизированы `Record` по
+ * union домена: новый код без русской подписи ломает сборку, а неизвестный код из ответа никогда не показывается как есть.
+ * Из домена берутся только типы.
+ */
+import type { JournalCommand, JournalRefusalCode, JournalRequestErrorCode } from "@bet-stats/domain";
+
+import { STATUS_LABELS } from "../../fixtures/status-labels";
+import type { JournalSubmitOutcome } from "./journal-types";
+
+export const JOURNAL_COPY = {
+  /* Шапка и постоянные пометки */
+  title: "Журнал симуляции",
+  deck: "Записи симулированных сделок по сохранённым квитанциям value. Суммы указаны в условных юнитах, время по Europe/Warsaw.",
+  simulationNotice: "Симуляция: реальные ставки не делаются и деньги не участвуют.",
+  refresh: "Обновить журнал",
+  refreshing: "Обновление…",
+
+  /* Состояния страницы */
+  loading: "Загрузка журнала…",
+  unavailableHeading: "Журнал сейчас недоступен",
+  unavailableChip: "Недоступно",
+  unavailableText: "Не удалось получить данные журнала. Это не значит, что записей нет.",
+  unavailableHint: "Откройте страницу через операторский шлюз и повторите запрос.",
+  retry: "Повторить запрос",
+  staleBeforeTime: "Не удалось обновить журнал. Показаны данные на ",
+  staleAfterTime: ". Запись и исправления отключены до успешного обновления.",
+  emptyHeading: "В журнале пока нет записей",
+  emptyChip: "Пусто",
+  emptyText: "Выберите квитанцию в блоке «Новая запись» и запишите первую сделку симуляции.",
+  emptyWithoutReceiptsText:
+    "Записать пока нечего: квитанций, доступных для записи, нет. Они появляются после ручного ввода коэффициентов на странице матча.",
+  openFixtures: "Открыть матчи",
+
+  /* Новая запись */
+  newHeading: "Новая запись",
+  availableCount: "Квитанций, доступных для записи: ",
+  noReceiptsText: "Сейчас нет квитанций, доступных для записи.",
+  noReceiptsHint: "Квитанции кандидатов value появляются после ручного ввода коэффициентов на странице матча. Записать можно только до начала матча.",
+  addressRefusedPrefix: "Квитанция из адреса недоступна для записи. ",
+  receiptField: "Квитанция",
+  receiptPlaceholder: "Выберите квитанцию",
+  oddsOption: "коэффициент",
+  factFixture: "Матч",
+  factKickoff: "Начало",
+  factPick: "Рынок и выбор",
+  factOdds: "Коэффициент из квитанции",
+  factProbability: "Вероятность модели",
+  factProbabilityAsianHandicap: "Эффективная вероятность выигрыша",
+  factForecastKind: "Вид прогноза",
+  factReceipt: "Квитанция",
+  matchLink: "Страница матча",
+  receiptLink: "Квитанция (JSON)",
+  stakeModeLegend: "Режим ставки",
+  stakeModeFlat: "Фиксированная ставка: 1 юнит",
+  stakeModeKelly: "Дробный Келли",
+  kellyFractionLegend: "Доля Келли",
+  kellyFractionQuarter: "¼ (по умолчанию)",
+  kellyFractionEighth: "⅛",
+  occupiedMode: "Уже записана в этом режиме",
+  occupiedBoth: "Эта квитанция уже записана в обоих режимах.",
+  previewNoReceipt: "Чтобы увидеть предпросмотр и записать сделку, выберите квитанцию.",
+  previewServerNote: "Окончательное значение рассчитывает сервер в момент записи. Открытые позиции из банкролла-основы не вычитаются.",
+  kellyNotAdvice: "Келли это описание модели, а не совет.",
+  submit: "Записать сделку в симуляцию",
+  submitting: "Запись…",
+  appendOnlyNote: "Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча.",
+} as const;
+
+const KELLY_FRACTION_SIGN = { QUARTER: "¼", EIGHTH: "⅛" } as const;
+
+/** «Ставка, если записать сейчас: 1.0000 юн.» — значение приходит от сервера готовой строкой. */
+export function flatPreviewText(stakeUnits: string): string {
+  return `Ставка, если записать сейчас: ${stakeUnits} юн.`;
+}
+
+export function kellyPreviewText(input: Readonly<{ stakeUnits: string; fraction: keyof typeof KELLY_FRACTION_SIGN; optimalFraction: string; basisUnits: string }>): string {
+  return `${flatPreviewText(input.stakeUnits)} Расчёт: доля ${KELLY_FRACTION_SIGN[input.fraction]} × f* ${input.optimalFraction} × реализованный банкролл серии ${input.basisUnits} юн., округление вниз до 4 знаков.`;
+}
+
+const UNANSWERED_TEXT = "Ответ не получен. Запись могла сохраниться: обновите журнал и проверьте список сделок. Повтор того же запроса не создаст вторую запись.";
+const MALFORMED_TEXT = "Запрос составлен неверно, запись не создана.";
+const NOT_CONFIRMED_TEXT = "Операторский доступ не подтверждён или запись не найдена. Обновите журнал через операторский шлюз.";
+const UNKNOWN_REFUSAL_TEXT = "Запись отклонена. Обновите журнал и повторите действие.";
+
+export const JOURNAL_REFUSAL_TEXT: Readonly<Record<JournalRefusalCode | JournalRequestErrorCode, string>> = {
+  RECEIPT_NOT_FOUND: "Квитанция не найдена. Обновите журнал и выберите квитанцию из списка.",
+  NOT_VALUE_CANDIDATE: "Квитанция не является кандидатом value. Выберите квитанцию из списка доступных для записи.",
+  FORECAST_NOT_ISSUED: "Снимок прогноза этой квитанции не выпущен. Введите коэффициенты заново на странице матча, чтобы получить новую квитанцию.",
+  FORECAST_NOT_PRODUCTION: "Квитанция относится не к боевому прогнозу.",
+  FORECAST_KIND_NOT_SETTLEABLE: "Такой прогноз не рассчитывается. Нужна квитанция по предматчевому прогнозу или по прогнозу с подтверждённым составом.",
+  RECEIPT_SUPERSEDED: "Есть более новая квитанция по этому матчу, рынку и выбору. Обновите журнал и выберите новую квитанцию из списка.",
+  FIXTURE_NOT_SCHEDULED: "Матч не находится в статусе «запланирован».",
+  FIXTURE_STARTED: "Матч уже начался: записать или изменить сделку нельзя.",
+  FIXTURE_SETTLED: "По матчу уже есть результат: записать или изменить сделку нельзя.",
+  RECEIPT_NOT_SETTLEABLE: "Время квитанции не позволяет рассчитать её для этого матча. Введите коэффициенты заново на странице матча до начала матча.",
+  RECEIPT_DATA_UNAVAILABLE: "В квитанции не хватает данных для записи. Введите коэффициенты заново на странице матча, чтобы получить новую квитанцию.",
+  KELLY_NOT_POSITIVE: "Доля Келли по модели не больше нуля: запись в режиме Келли не создаётся.",
+  BANKROLL_EXHAUSTED: "Реализованный банкролл серии Келли не больше нуля.",
+  STAKE_ROUNDS_TO_ZERO: "Ставка после округления вниз до 4 знаков равна нулю.",
+  SLOT_OCCUPIED: "Для этого матча, рынка и выбора в этом режиме уже есть действующая сделка. Измените режим или отмените её в разделе «Сделки».",
+  TRADE_NOT_FOUND: "Изменяемая запись не найдена. Обновите журнал.",
+  TRADE_NOT_CORRECTABLE: "Эту запись так изменить нельзя. Обновите журнал и выберите действие заново.",
+  TRADE_ALREADY_SUPERSEDED: "Эта запись уже изменена другой записью. Обновите журнал.",
+  INVALID_JOURNAL_COMMAND: MALFORMED_TEXT,
+  SAME_ORIGIN_REQUIRED: "Запрос отклонён проверкой источника. Откройте журнал по адресу операторского шлюза и повторите действие в этой вкладке.",
+  JOURNAL_UNAVAILABLE: UNANSWERED_TEXT,
+};
+
+function isKnownCode(code: string): code is keyof typeof JOURNAL_REFUSAL_TEXT {
+  return Object.hasOwn(JOURNAL_REFUSAL_TEXT, code);
+}
+
+/** Текст типизированного кода; всё прочее получает запасной текст без самого кода. */
+export function journalRefusalText(code: string | null): string {
+  return code !== null && isKnownCode(code) ? JOURNAL_REFUSAL_TEXT[code] : UNKNOWN_REFUSAL_TEXT;
+}
+
+export interface JournalMutationMessage {
+  readonly tone: "success" | "failure";
+  readonly text: string;
+}
+
+function successText(command: JournalCommand, created: boolean): string {
+  if (!created) return "Такая запись уже есть: вторая не создана.";
+  if (command.action === "CANCEL") return "Отмена записана. Сделка не входит в статистику.";
+  return command.supersedesPaperTradeId === null ? "Сделка записана в симуляцию." : "Новый режим записан: действует новая запись.";
+}
+
+/**
+ * Итог записи для оператора. Успехом считается только ответ 2xx с читаемым телом. Если ответа нет, он 5xx или тело
+ * успеха не разобрано, запись могла сохраниться: об этом сказано прямо.
+ */
+export function journalMutationMessage(command: JournalCommand, outcome: JournalSubmitOutcome): JournalMutationMessage {
+  const failure = (text: string): JournalMutationMessage => ({ tone: "failure", text });
+  if (outcome.kind === "network") return failure(UNANSWERED_TEXT);
+  const { status, result, code } = outcome;
+  if ((status === 200 || status === 201) && result !== null) return { tone: "success", text: successText(command, result.created) };
+  if (status < 400 || status >= 500) return failure(UNANSWERED_TEXT);
+  if (code !== null && isKnownCode(code)) return failure(JOURNAL_REFUSAL_TEXT[code]);
+  if (status === 400) return failure(MALFORMED_TEXT);
+  return failure(status === 404 ? NOT_CONFIRMED_TEXT : UNKNOWN_REFUSAL_TEXT);
+}
+
+/** «+1.4000», «−1.0000» (U+2212), ноль без знака. Строка не переводится в число: значения остаются как посчитаны. */
+export function signedUnits(value: string): string {
+  const magnitude = value.startsWith("-") ? value.slice(1) : value;
+  if (/^0+(?:\.0+)?$/.test(magnitude)) return magnitude;
+  return value.startsWith("-") ? `−${magnitude}` : `+${magnitude}`;
+}
+
+/** Статус матча словами; неизвестный код не показывается. */
+export function journalFixtureStatusLabel(status: string): string {
+  return Object.hasOwn(STATUS_LABELS, status) ? STATUS_LABELS[status]! : "статус неизвестен";
+}

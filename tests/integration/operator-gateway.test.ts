@@ -570,7 +570,80 @@ describe("operator gateway journal boundary", () => {
   });
 });
 
+// Each value is an invalid percent-encoding that makes decodeURIComponent throw.
+const malformedCookies = ["other=%", "other=%zz", "other=%E0%A4%A", "operator_session=%"];
+const operatorToken = createHmac("sha256", testSecret).update("operator:test-password").digest("base64url");
+
+describe("operator gateway malformed cookie boundary", () => {
+  it.each(malformedCookies)("answers HTTP requests carrying %s as usual and stays up", async (cookie) => {
+    const gateway = await startRecordedGateway();
+    try {
+      const refused = await fetch(`${gateway.origin}/internal-api/journal`, { headers: { cookie } });
+      expect(refused.status).toBe(401);
+      expect(await refused.json()).toEqual({ message: "Authentication required" });
+      expect(gateway.requests).toHaveLength(0);
+
+      expect((await fetch(`${gateway.origin}/fixtures`, { headers: { cookie } })).status).toBe(200);
+      expect((await fetch(`${gateway.origin}/internal-api/journal`, { headers: { cookie, authorization: operatorAuthorization } })).status).toBe(200);
+      expect(gateway.requests).toHaveLength(2);
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("ignores only the malformed cookie and still honours a valid operator session beside it", async () => {
+    const gateway = await startRecordedGateway();
+    try {
+      for (const cookie of [`other=%; operator_session=${operatorToken}`, `operator_session=${operatorToken}; other=%`]) {
+        const response = await fetch(`${gateway.origin}/internal/journal`, { headers: { cookie } });
+        expect(response.status, cookie).toBe(200);
+      }
+      expect(gateway.requests).toHaveLength(2);
+
+      const corrupted = await fetch(`${gateway.origin}/internal/journal`, { headers: { cookie: `operator_session=${operatorToken}%` } });
+      expect(corrupted.status).toBe(401);
+      expect(gateway.requests).toHaveLength(2);
+    } finally {
+      await gateway.close();
+    }
+  });
+});
+
 describe("operator gateway WebSocket upgrade boundary", () => {
+  it.each(malformedCookies)("answers upgrades carrying %s as usual and stays up", async (cookie) => {
+    const upgradePaths: string[] = [];
+    const upstream = createServer((_request, response) => response.end("ok"));
+    upstream.on("upgrade", (request, socket) => {
+      upgradePaths.push(request.url ?? "");
+      upgradePeer(socket);
+      socket.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n");
+    });
+    const gateway = await startGateway(await listen(upstream));
+    const refused = connectRaw(gateway.origin);
+    const relayed = connectRaw(gateway.origin);
+
+    try {
+      await refused.connected;
+      refused.socket.write(upgradeHandshake("/internal/operations", { cookie }));
+      await refused.received.waitUntil((value) => value.includes("401 Unauthorized"));
+      expect(refused.received.text()).not.toContain("Switching Protocols");
+      expect(upgradePaths).toEqual([]);
+
+      await relayed.connected;
+      relayed.socket.write(upgradeHandshake("/_next/hmr", { cookie }));
+      await relayed.received.waitUntil((value) => value.includes("101 Switching Protocols"));
+      expect(upgradePaths).toEqual(["/_next/hmr"]);
+
+      expect((await fetch(`${gateway.origin}/health`)).status).toBe(200);
+      expect(gateway.process.exitCode).toBeNull();
+    } finally {
+      refused.socket.destroy();
+      relayed.socket.destroy();
+      await stop(gateway.process);
+      await new Promise<void>((resolveClose, rejectClose) => upstream.close((error) => error ? rejectClose(error) : resolveClose()));
+    }
+  }, 15_000);
+
   it("proxies a completed upgrade and keeps echoing bytes across a multi-second hold", async () => {
     const upstream = createServer((request, response) => {
       if (request.url === "/health") return response.end("ok");

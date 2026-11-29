@@ -146,13 +146,27 @@ export default function MethodologyPage() {
         </TechnicalDetails>
       </section>
 
+      <section id="journal" className="panel">
+        <h2>Журнал симуляции</h2>
+        <p>{card.journal.intro}</p>
+        <ul>{card.journal.method.map((item) => <li key={item}>{item}</li>)}</ul>
+        <p><strong>Ограничения:</strong></p>
+        <ul>{card.journal.limitations.map((limitation) => <li key={limitation}>{limitation}</li>)}</ul>
+        <TechnicalDetails id="journal-technical">
+          <div role="region" aria-label="Формулы журнала симуляции" className="wrap-anywhere">
+            {card.journal.formulas.map((formula) => <p key={formula}>{/\p{Script=Cyrillic}/u.test(formula) ? formula : <code>{formula}</code>}</p>)}
+          </div>
+          <p>Версии: <code>{card.journal.policyVersion}</code>, <code>{card.journal.kellyVersion}</code>.</p>
+        </TechnicalDetails>
+      </section>
+
     </div>
 
     <section id="responsible-use" className="panel panel--stack panel--band">
       <h2>Ответственное использование</h2>
       <p>Используйте эти оценки только как прозрачные аналитические доказательства. Не рассматривайте их как инструкции, не ставьте больше, чем можете позволить себе потерять, и не делайте ставки там, где это незаконно или не соответствует вашему возрасту.</p>
       <TechnicalDetails id="responsible-use-technical">
-        <p>Продукт никогда не отправляет ставки и не поддерживает персонализированное распределение банка. Финансовые доказательства используют <code>{card.policies.financial}</code> и определяют ROI/Yield как <code>{card.evaluation.financialRate}</code>. Сравнение с закрывающей линией использует <code>{card.policies.noVigClv}</code> (замороженное значение прежней версии — <code>{card.policies.clv}</code>).</p>
+        <p>Продукт никогда не отправляет ставки, не распределяет реальные деньги и не даёт персональных указаний о размере ставок. Доли Келли в журнале симуляции описывают модель и не являются советом.Финансовые доказательства используют <code>{card.policies.financial}</code> и определяют ROI/Yield как <code>{card.evaluation.financialRate}</code>. Сравнение с закрывающей линией использует <code>{card.policies.noVigClv}</code> (замороженное значение прежней версии — <code>{card.policies.clv}</code>).</p>
       </TechnicalDetails>
     </section>
 

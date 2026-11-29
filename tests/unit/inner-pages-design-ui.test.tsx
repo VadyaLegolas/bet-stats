@@ -77,7 +77,7 @@ describe("scorecards design markup", () => {
 
 describe("methodology design markup", () => {
   const markup = renderToStaticMarkup(createElement(MethodologyPage));
-  const ids = ["inputs", "dixon-coles", "what-is-excluded", "confidence", "limitations", "evaluation", "calibration", "extended-markets", "clv", "responsible-use", "change-history"];
+  const ids = ["inputs", "dixon-coles", "what-is-excluded", "confidence", "limitations", "evaluation", "calibration", "extended-markets", "clv", "journal", "responsible-use", "change-history"];
 
   it("is a full-width page column with deck paragraphs", () => {
     expect(markup.startsWith('<article class="page-column"><h1>Как работают прогнозы</h1>')).toBe(true);
@@ -86,7 +86,7 @@ describe("methodology design markup", () => {
 
   it("keeps the h2 order and makes each h2 the first child of its section", () => {
     const h2 = [...markup.matchAll(/<h2>(.*?)<\/h2>/g)].map((match) => match[1]);
-    expect(h2).toEqual(["Входы", "Поправка на низкие счета", "Что исключается", "Уверенность", "Ограничения", "Оценка", "Калибровка вероятностей", "Азиатский гандикап и точный счёт", "Сравнение с закрытием линии (CLV)", "Ответственное использование", "История изменений"]);
+    expect(h2).toEqual(["Входы", "Поправка на низкие счета", "Что исключается", "Уверенность", "Ограничения", "Оценка", "Калибровка вероятностей", "Азиатский гандикап и точный счёт", "Сравнение с закрытием линии (CLV)", "Журнал симуляции", "Ответственное использование", "История изменений"]);
     for (const id of ids) expect(markup, id).toMatch(new RegExp(`<section id="${id}"[^>]*><h2>`));
   });
 
@@ -99,7 +99,7 @@ describe("methodology design markup", () => {
     expect(section).toContain("Один источник");
     expect(section).toContain("Малые выборки");
     expect(section).toContain("no-vig-clv-v1");
-    expect(markup).toContain("model-card-v1.4.0");
+    expect(markup).toContain("model-card-v1.5.0");
   });
 
   it("publishes the extended-markets section between calibration and CLV with the corrected tail wording and honest limits", () => {
@@ -118,6 +118,26 @@ describe("methodology design markup", () => {
     expect(markup).toMatch(/<details id="extended-markets-technical" class="well"><summary>Технические подробности<\/summary>/);
   });
 
+  it("publishes the journal section after CLV with the method, the limits and the technical formulas, without a link to the journal", () => {
+    const html = innerOf(markup, '<section id="journal" class="panel">', "section");
+    const section = normalise(stripTags(html));
+    const block = MODEL_CARD.journal;
+    expect(html.startsWith("<h2>Журнал симуляции</h2>")).toBe(true);
+    expect(markup.indexOf('<section id="journal"')).toBeGreaterThan(markup.indexOf('id="clv-technical"'));
+    expect(markup.indexOf('<section id="journal"')).toBeLessThan(markup.indexOf('<section id="responsible-use"'));
+    for (const text of [block.intro, ...block.method, "Ограничения:", ...block.limitations, ...block.formulas]) expect(section).toContain(text);
+    expect(html).toMatch(/<details id="journal-technical" class="well"><summary>Технические подробности<\/summary>/);
+    expect(html).toContain(`<code>${block.policyVersion}</code>`);
+    expect(html).toContain(`<code>${block.kellyVersion}</code>`);
+    expect(markup).not.toContain("/internal/journal");
+  });
+
+  it("says that the Kelly fractions of the simulation describe the model and are not advice", () => {
+    const responsible = normalise(stripTags(innerOf(markup, '<section id="responsible-use" class="panel panel--stack panel--band">', "section")));
+    expect(responsible).toContain("Продукт никогда не отправляет ставки, не распределяет реальные деньги и не даёт персональных указаний о размере ставок. Доли Келли в журнале симуляции описывают модель и не являются советом.");
+    expect(responsible).not.toContain("персонализированное распределение банка");
+  });
+
   it("links the limitations section to the extended-markets section and keeps the lead, disclosure and responsible use intact", () => {
     const limitations = normalise(stripTags(innerOf(markup, '<section id="limitations" class="panel">', "section")));
     expect(limitations).toContain("Азиатский гандикап и точный счёт — см. отдельный раздел.");
@@ -127,13 +147,13 @@ describe("methodology design markup", () => {
     expect(markup).toContain("Используйте эти оценки только как прозрачные аналитические доказательства.");
   });
 
-  it("wraps only the first nine sections into one large card grid, in order", () => {
+  it("wraps only the first ten sections into one large card grid, in order", () => {
     expect(markup.match(/<div class="card-grid card-grid--lg">/g)?.length).toBe(1);
     const grid = innerOf(markup, '<div class="card-grid card-grid--lg">', "div");
-    expect([...grid.matchAll(/<section id="([^"]+)"/g)].map((match) => match[1])).toEqual(ids.slice(0, 9));
+    expect([...grid.matchAll(/<section id="([^"]+)"/g)].map((match) => match[1])).toEqual(ids.slice(0, 10));
     expect(grid).not.toContain('id="responsible-use"');
     expect(grid).not.toContain('id="change-history"');
-    expect(markup.indexOf('id="responsible-use"')).toBeGreaterThan(markup.indexOf('id="clv-technical"'));
+    expect(markup.indexOf('id="responsible-use"')).toBeGreaterThan(markup.indexOf('id="journal-technical"'));
     expect(markup).toMatch(/<section id="responsible-use" class="panel panel--stack panel--band">/);
     expect(markup).toMatch(/<section id="change-history" class="panel panel--stack">/);
     expect(markup).toMatch(/<section id="inputs" class="panel">/);

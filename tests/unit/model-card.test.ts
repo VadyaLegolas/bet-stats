@@ -20,12 +20,13 @@ import { EXACT_SCORE_SETTLEMENT_VERSION } from "../../packages/domain/src/market
 import { SCORE_MATRIX_REDERIVED_TOLERANCE, SCORE_MATRIX_VERSION } from "../../packages/domain/src/markets/score-matrix.js";
 import { FLAT_ONE_UNIT_V2_POLICY_VERSION } from "../../packages/domain/src/evaluation/financial.js";
 import { PUSH_AWARE_EV_POLICY_VERSION } from "../../packages/domain/src/value/extended-decision.js";
+import { JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1 } from "../../packages/domain/src/journal/policy.js";
 
-describe("model card v1.4.0", () => {
+describe("model card v1.5.0", () => {
   it("names the dixon-coles hybrid and keeps the previous sections, with calibration between evaluation and responsible use", () => {
-    expect(MODEL_CARD.version).toBe("model-card-v1.4.0");
-    expect(MODEL_CARD.effectiveDate).toBe("2026-11-25");
-    expect([...MODEL_CARD_SECTION_IDS]).toEqual(["inputs", "dixon-coles", "what-is-excluded", "confidence", "limitations", "evaluation", "calibration", "extended-markets", "clv", "responsible-use"]);
+    expect(MODEL_CARD.version).toBe("model-card-v1.5.0");
+    expect(MODEL_CARD.effectiveDate).toBe("2026-11-29");
+    expect([...MODEL_CARD_SECTION_IDS]).toEqual(["inputs", "dixon-coles", "what-is-excluded", "confidence", "limitations", "evaluation", "calibration", "extended-markets", "clv", "journal", "responsible-use"]);
     expect(MODEL_CARD.forecast.dixonColes.integration).toBe("hybrid-elo-form-poisson-with-tau");
     expect(MODEL_CARD.forecast.dixonColes.integration).not.toBe("dixon-coles");
   });
@@ -89,32 +90,32 @@ describe("model card v1.4.0", () => {
   });
 
   it("records the model change without rewriting historical receipts", () => {
-    const latest = MODEL_CARD.changeHistory[0]!;
+    const latest = MODEL_CARD.changeHistory[1]!;
     expect(latest.version).toBe("model-card-v1.4.0");
-    expect(latest.effectiveDate).toBe(MODEL_CARD.effectiveDate);
+    expect(latest.effectiveDate).toBe("2026-11-25");
     for (const version of [AH_LINES_VERSION, AH_SETTLEMENT_VERSION, EXACT_SCORE_BUCKETS_VERSION, PUSH_AWARE_EV_POLICY_VERSION, SCORE_MATRIX_VERSION, FLAT_ONE_UNIT_V2_POLICY_VERSION]) {
       expect(latest.affected).toContain(version);
     }
     expect(latest.summary).toContain("азиатский гандикап и точный счёт");
     expect(latest.interpretation).toContain("Выданные снимки не переписаны.");
     expect(latest.interpretation).toContain("Три основных рынка, их калибровка и оценка не изменены.");
-    const clvEntry = MODEL_CARD.changeHistory[1]!;
+    const clvEntry = MODEL_CARD.changeHistory[2]!;
     expect(clvEntry.version).toBe("model-card-v1.3.0");
     expect(clvEntry.effectiveDate).toBe("2026-11-24");
     expect(clvEntry.affected).toContain(NO_VIG_CLV_POLICY_VERSION);
     expect(clvEntry.interpretation).toContain("не переписаны");
     expect(clvEntry.interpretation).toContain("при чтении");
-    const calibrationEntry = MODEL_CARD.changeHistory[2]!;
+    const calibrationEntry = MODEL_CARD.changeHistory[3]!;
     expect(calibrationEntry.version).toBe("model-card-v1.2.0");
     expect(calibrationEntry.affected).toContain("calibration-config-v1");
     expect(calibrationEntry.interpretation).toContain("не переписаны");
     expect(calibrationEntry.interpretation).toContain("при чтении");
-    const previous = MODEL_CARD.changeHistory[3]!;
+    const previous = MODEL_CARD.changeHistory[4]!;
     expect(previous.version).toBe("model-card-v1.1.0");
     expect(previous.affected).toContain("dixon-coles-ensemble-v1");
     expect(previous.affected).toContain("poisson-ensemble-v1");
     expect(previous.interpretation).toContain("не переписаны");
-    expect(MODEL_CARD.changeHistory.map((entry) => entry.version)).toEqual(["model-card-v1.4.0", "model-card-v1.3.0", "model-card-v1.2.0", "model-card-v1.1.0", "model-card-v1.0.0", "model-card-v0.9.0"]);
+    expect(MODEL_CARD.changeHistory.map((entry) => entry.version)).toEqual(["model-card-v1.5.0", "model-card-v1.4.0", "model-card-v1.3.0", "model-card-v1.2.0", "model-card-v1.1.0", "model-card-v1.0.0", "model-card-v0.9.0"]);
     const dates = MODEL_CARD.changeHistory.map((entry) => entry.effectiveDate);
     expect(dates).toEqual([...dates].sort().reverse());
     expect(dates[0]).toBe(MODEL_CARD.effectiveDate);
@@ -197,7 +198,7 @@ describe("model card calibration block", () => {
   });
 
   it("never promises an improvement or a guarantee", () => {
-    const text = [...block.effects, ...block.limitations, MODEL_CARD.changeHistory[0]!.summary, MODEL_CARD.changeHistory[0]!.interpretation].join(" ");
+    const text = [...block.effects, ...block.limitations, MODEL_CARD.changeHistory[1]!.summary, MODEL_CARD.changeHistory[1]!.interpretation].join(" ");
     expect(text).not.toMatch(/гарантир|точно выигра|прибыль гарант|улучш|точнее|надёжнее/iu);
   });
 });
@@ -252,7 +253,7 @@ describe("model card CLV block (Phase 13, D-07)", () => {
   });
 
   it("is a new card version recorded once in the change history and never promises anything", () => {
-    const latest = MODEL_CARD.changeHistory[1]!;
+    const latest = MODEL_CARD.changeHistory[2]!;
     expect(latest.version).toBe("model-card-v1.3.0");
     expect(MODEL_CARD.changeHistory.filter((entry) => entry.version === "model-card-v1.3.0")).toHaveLength(1);
     expect(latest.summary).toContain("CLV");
@@ -309,5 +310,70 @@ describe("model card extended markets block (D-21)", () => {
     expect(serialized).toContain("уже учтён нормировкой на сохранённую массу");
     expect(serialized).not.toMatch(/хвост[^."]*входит в строку/iu);
     expect(serialized).not.toContain("в которую входит всё остальное");
+  });
+});
+
+describe("model card journal block (Phase 16, D-25)", () => {
+  const block = MODEL_CARD.journal;
+
+  it("takes the versions and the numbers from the journal domain constants", () => {
+    expect(block.policyVersion).toBe(JOURNAL_POLICY_V1.version);
+    expect(block.kellyVersion).toBe(JOURNAL_KELLY_VERSION);
+    expect(block.startingBankrollUnits).toBe(JOURNAL_POLICY_V1.startingBankrollUnits);
+    expect(block.flatStakeUnits).toBe(JOURNAL_POLICY_V1.flatStakeUnits);
+    expect(block.sampleGate).toBe(JOURNAL_POLICY_V1.sampleGate);
+    expect(MODEL_CARD.policies.journal).toBe(JOURNAL_POLICY_V1.version);
+    expect(MODEL_CARD.policies.kelly).toBe(JOURNAL_KELLY_VERSION);
+    const method = block.method.join(" ");
+    expect(method).toContain(`${JOURNAL_POLICY_V1.startingBankrollUnits} условных юнитов на старте`);
+    expect(method).toContain(`пик начинается со ${JOURNAL_POLICY_V1.startingBankrollUnits}`);
+    expect(method).toContain(`Фиксированная ставка равна ${JOURNAL_POLICY_V1.flatStakeUnits} юниту`);
+    expect(method).toContain(`округлением вниз до ${JOURNAL_POLICY_V1.stakeDecimalPlaces} знаков`);
+    expect(method).toContain(`от ${JOURNAL_POLICY_V1.sampleGate} рассчитанных сделок`);
+  });
+
+  it("defines yield, ROI and drawdown, states the exclusions and the sample gate", () => {
+    expect(block.intro).toContain("Журнал это симуляция: реальные ставки не делаются и деньги не участвуют.");
+    expect(block.intro).toContain("в публичные разделы данные журнала не попадают");
+    expect(block.method).toHaveLength(8);
+    const method = block.method.join(" ");
+    expect(method).toContain("Это описание модели, а не совет.");
+    expect(method).toContain("Записи не редактируются");
+    expect(method).toContain("Yield равен результату в юнитах, делённому на сумму рассчитанных ставок.");
+    expect(method).toContain("ROI равен результату в юнитах, делённому на стартовый банкролл.");
+    expect(method).toContain("раздельно по правилам расчёта");
+    expect(method).toContain("Максимальная просадка в юнитах и в процентах определяется независимо.");
+    expect(method).toContain("не входят в кривые и знаменатели");
+    expect(method).toContain("Возврат ставки входит в знаменатель со своей ставкой и нулевым результатом.");
+    expect(method).toContain("Кривые и просадка показываются всегда как факты.");
+  });
+
+  it("publishes the formulas and the three limitations", () => {
+    expect(block.formulas).toEqual([
+      "f* = (p·o − 1) / (o − 1)",
+      "Для азиатского гандикапа f* максимизирует ожидаемый логарифм по пяти исходам квитанции.",
+      "stake = fraction × f* × bankroll",
+      "yield = result / settledStakes",
+      `ROI = result / ${JOURNAL_POLICY_V1.startingBankrollUnits}`,
+      "drawdown = peak − bankroll",
+    ]);
+    expect(block.limitations).toHaveLength(3);
+    const limitations = block.limitations.join(" ");
+    expect(limitations).toContain("сделки по отменённым и перенесённым матчам остаются в ожидании");
+    expect(limitations).toContain("не учитывает лимиты букмекера");
+    expect(limitations).toContain("Малые выборки шумные");
+  });
+
+  it("records v1.5.0 once, on top of the history, without promises", () => {
+    const latest = MODEL_CARD.changeHistory[0]!;
+    expect(latest.version).toBe("model-card-v1.5.0");
+    expect(latest.effectiveDate).toBe(MODEL_CARD.effectiveDate);
+    expect(MODEL_CARD.changeHistory.filter((entry) => entry.version === "model-card-v1.5.0")).toHaveLength(1);
+    expect(latest.summary).toContain("операторский журнал симуляции");
+    expect(latest.affected).toBe(`${JOURNAL_POLICY_V1.version}, ${JOURNAL_KELLY_VERSION}`);
+    expect(latest.interpretation).toContain("не изменены");
+    const text = [block.intro, ...block.method, ...block.limitations, ...block.formulas, latest.summary, latest.interpretation].join(" ");
+    expect(text).not.toMatch(/гарантир|точно выигра|улучш|точнее|надёжнее|заработ/iu);
+    expect(text).not.toMatch(/(?<![\p{L}])(?:вывод|снят|гарант|уверенн|прибыл)/iu);
   });
 });

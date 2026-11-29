@@ -15,6 +15,7 @@ import {
 } from "../forecast/config.js";
 import { DIXON_COLES_CONVENTION } from "../forecast/dixon-coles.js";
 import { DEFAULT_FORECAST_MODEL_VERSION } from "../forecast/model-version.js";
+import { JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1 } from "../journal/policy.js";
 import { AH_LINES_VERSION } from "../markets/ah-lines.js";
 import { AH_SETTLEMENT_VERSION } from "../markets/asian-handicap.js";
 import { EXACT_SCORE_BUCKETS_VERSION } from "../markets/exact-score.js";
@@ -34,12 +35,13 @@ export const MODEL_CARD_SECTION_IDS = [
   "calibration",
   "extended-markets",
   "clv",
+  "journal",
   "responsible-use",
 ] as const;
 
 export const MODEL_CARD = Object.freeze({
-  version: "model-card-v1.4.0",
-  effectiveDate: "2026-11-25",
+  version: "model-card-v1.5.0",
+  effectiveDate: "2026-11-29",
   currentModel: Object.freeze({
     modelVersion: DEFAULT_FORECAST_MODEL_VERSION,
     configVersion: FORECAST_CONFIG_VERSION_BY_MODEL[DEFAULT_FORECAST_MODEL_VERSION],
@@ -65,6 +67,8 @@ export const MODEL_CARD = Object.freeze({
     clv: ODDS_RATIO_CLV_POLICY_VERSION,
     noVigClv: NO_VIG_CLV_POLICY_VERSION,
     backtest: BACKTEST_POLICY_VERSION,
+    journal: JOURNAL_POLICY_V1.version,
+    kelly: JOURNAL_KELLY_VERSION,
   }),
   forecast: Object.freeze({
     scoreGrid: "Independent Poisson goal counts on a 0–7 by 0–7 score grid, normalized by retained mass.",
@@ -219,7 +223,49 @@ export const MODEL_CARD = Object.freeze({
       "CLV не заменяет вероятностные меры качества (Brier, Log Loss, надёжность): он не показывает, что вероятности модели верны.",
     ]),
   }),
+  /**
+   * Operator paper-trading journal (Phase 16, D-25). Versions and numbers come from the journal domain constants. The
+   * Russian texts of this block are part of the journal surface of the copy guard (D-24).
+   */
+  journal: Object.freeze({
+    policyVersion: JOURNAL_POLICY_V1.version,
+    kellyVersion: JOURNAL_KELLY_VERSION,
+    startingBankrollUnits: JOURNAL_POLICY_V1.startingBankrollUnits,
+    flatStakeUnits: JOURNAL_POLICY_V1.flatStakeUnits,
+    sampleGate: JOURNAL_POLICY_V1.sampleGate,
+    intro: "Журнал это симуляция: реальные ставки не делаются и деньги не участвуют. Записи делает оператор по сохранённым квитанциям value; в публичные разделы данные журнала не попадают.",
+    method: Object.freeze([
+      `У каждой из двух серий свой виртуальный банкролл: ${JOURNAL_POLICY_V1.startingBankrollUnits} условных юнитов на старте. Фиксированная ставка равна ${JOURNAL_POLICY_V1.flatStakeUnits} юниту, доли Келли равны ¼ (по умолчанию) и ⅛. Общего итога по двум сериям нет.`,
+      `Ставка Келли равна доле, умноженной на f* и на реализованный банкролл серии в момент записи, с округлением вниз до ${JOURNAL_POLICY_V1.stakeDecimalPlaces} знаков. Открытые позиции из банкролла-основы не вычитаются. Это описание модели, а не совет.`,
+      "Итог берётся из сохранённого расчёта по квитанции. Исправление результата матча меняет показатели через новый расчёт, сама сделка не меняется.",
+      "Записи не редактируются: отмена или смена режима это новая запись и только до начала матча.",
+      "Yield равен результату в юнитах, делённому на сумму рассчитанных ставок. ROI равен результату в юнитах, делённому на стартовый банкролл. Оба показателя считаются раздельно по правилам расчёта.",
+      `Просадка это разница между наибольшим достигнутым банкроллом (пик начинается со ${JOURNAL_POLICY_V1.startingBankrollUnits}) и текущим. Максимальная просадка в юнитах и в процентах определяется независимо.`,
+      "Сделки в ожидании, аннулированные, отменённые и заменённые записи не входят в кривые и знаменатели. Возврат ставки входит в знаменатель со своей ставкой и нулевым результатом.",
+      `Yield и ROI показываются от ${JOURNAL_POLICY_V1.sampleGate} рассчитанных сделок в разрезе серии и правил расчёта. Кривые и просадка показываются всегда как факты.`,
+    ]),
+    limitations: Object.freeze([
+      "Сейчас загружаются только завершённые матчи, поэтому сделки по отменённым и перенесённым матчам остаются в ожидании.",
+      "Симуляция не учитывает лимиты букмекера, изменение коэффициента и исполнение ставки.",
+      "Малые выборки шумные и не говорят о будущих результатах.",
+    ]),
+    formulas: Object.freeze([
+      "f* = (p·o − 1) / (o − 1)",
+      "Для азиатского гандикапа f* максимизирует ожидаемый логарифм по пяти исходам квитанции.",
+      "stake = fraction × f* × bankroll",
+      "yield = result / settledStakes",
+      `ROI = result / ${JOURNAL_POLICY_V1.startingBankrollUnits}`,
+      "drawdown = peak − bankroll",
+    ]),
+  }),
   changeHistory: Object.freeze([
+    Object.freeze({
+      version: "model-card-v1.5.0",
+      effectiveDate: "2026-11-29",
+      summary: "Добавлен операторский журнал симуляции: записи по квитанциям value, фиксированная ставка и дробный Келли, кривые и показатели с воротами выборки.",
+      affected: [JOURNAL_POLICY_V1.version, JOURNAL_KELLY_VERSION].join(", "),
+      interpretation: "Прогнозы, квитанции value и расчёты не изменены: журнал читает их и ничего в них не переписывает.",
+    }),
     Object.freeze({
       version: "model-card-v1.4.0",
       effectiveDate: "2026-11-25",

@@ -96,7 +96,8 @@ describe("startCalibrationRuntime without injected dependencies", () => {
         const job = await inspector.getJob(id);
         const state = job ? await job.getState() : undefined;
         if (state === "failed") throw new Error(`job ${id} failed: ${job!.failedReason}`);
-        return state === "completed" ? job : undefined;
+        // Read the job again: the snapshot above may predate completion and carry no return value.
+        return state === "completed" ? await inspector.getJob(id) : undefined;
       };
       const dcJob = await waitFor(() => finished(dcJobId), "the Dixon-Coles job to complete");
       const v1Job = await waitFor(() => finished(v1JobId), "the Poisson job to complete");

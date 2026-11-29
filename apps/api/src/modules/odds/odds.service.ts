@@ -58,12 +58,16 @@ export async function submitManualOdds(raw: unknown, repository: ManualOddsRepos
   const fixture = await repository.findFixture(normalized.fixtureId);
   if (!fixture) throw failure("ODDS_FIXTURE_NOT_FOUND", "fixtureId");
   try { validateOddsCaptureChronology(normalized.capturedAt, fixture.kickoffUtc, serverNow); }
-  catch (error) { throw failure(error instanceof Error ? error.message : "INVALID_ODDS_CAPTURED_AT", "capturedAt"); }
+  catch (error) {
+    const code = error instanceof Error ? error.message : "INVALID_ODDS_CAPTURED_AT";
+    // A late submission is not a fault of the capturedAt field.
+    throw failure(code, code === "ODDS_SUBMITTED_NOT_BEFORE_KICKOFF" ? undefined : "capturedAt");
+  }
   if (replacementOfOddsSnapshotId) {
     const prior = await repository.find?.(replacementOfOddsSnapshotId) ?? null;
     if (!prior || prior.fixtureId !== normalized.fixtureId || prior.market !== normalized.market) throw failure("ODDS_REPLACEMENT_MISMATCH", "replacementOfOddsSnapshotId");
   }
-  const submittedAt = new Date().toISOString();
+  const submittedAt = serverNow.toISOString();
   const snapshot: ManualOddsSnapshotDto = { ...normalized, sourceLabel: normalized.sourceLabel.trim(), replacementOfOddsSnapshotId, submittedAt };
   const inputHash = createHash("sha256").update(canonicalIdentity(snapshot)).digest("hex");
   return repository.append({ ...snapshot, inputHash });

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, JOURNAL_REFUSAL_CODES, JOURNAL_REQUEST_ERROR_CODES, JOURNAL_STAKE_MODES,
-  buildJournalChains, buildJournalSeries, evaluateJournalAdmission, journalStateOf, previewJournalStakes, realizedBankrollUnits,
+  buildJournalChains, buildJournalSeries, evaluateJournalAdmission, journalStateOf, parseJournalCommand, previewJournalStakes, realizedBankrollUnits,
   type JournalCommand, type JournalReceiptFacts, type JournalReceiptOption, type JournalResponse, type JournalTradeFact,
 } from "@bet-stats/domain";
 import { createElement, type FormEvent, type ReactElement, type ReactNode } from "react";
@@ -11,10 +11,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { curveGeometry } from "./journal-charts";
-import { fetchJournal, nextJournalView } from "./journal-client";
+import { fetchJournal, isCorrectable, nextJournalView } from "./journal-client";
 import { JournalEntryForm, defaultStakeChoice, type JournalEntryFormProps, type JournalEntryState } from "./journal-entry-form";
 import { JOURNAL_COPY, JOURNAL_REFUSAL_TEXT, journalFixtureStatusLabel, journalMutationMessage, journalRefusalText, signedUnits } from "./journal-labels";
 import { buildJournalTradeSearch, parseJournalMutationResult, parseJournalResponse, readJournalAddress, submitJournalTrade, type JournalSubmitOutcome } from "./journal-types";
+import { JournalCorrectionPanel, type JournalCorrectionDraft, type JournalCorrectionPanelProps, type JournalCorrectionState } from "./journal-trades";
 import { JournalView, type JournalViewState } from "./journal-view";
 
 /* Фикстуры строятся теми же функциями домена, что и ответ API: строгий разбор обязан принимать настоящую форму. */
@@ -304,8 +305,14 @@ const entryState = (overrides: Partial<JournalEntryState> = {}): JournalEntrySta
 
 const ready = (data: JournalResponse, stale = false): JournalViewState => ({ kind: "ready", data, stale });
 
-const page = (view: JournalViewState, overrides: Partial<JournalEntryState> = {}, refreshing = false): string =>
-  renderToStaticMarkup(createElement(JournalView, { view, refreshing, onRefresh: () => {}, entry: entryState(overrides) }));
+const correctionState = (overrides: Partial<JournalCorrectionState> = {}): JournalCorrectionState => ({
+  draft: null, pending: false, result: null,
+  onOpen: () => {}, onClose: () => {}, onChange: () => {}, onSubmit: () => {},
+  ...overrides,
+});
+
+const page = (view: JournalViewState, overrides: Partial<JournalEntryState> = {}, refreshing = false, correction: Partial<JournalCorrectionState> = {}): string =>
+  renderToStaticMarkup(createElement(JournalView, { view, refreshing, onRefresh: () => {}, entry: entryState(overrides), correction: correctionState(correction) }));
 
 const SELECTED = { selectedReceiptId: "value_one" } as const;
 const submitButton = (markup: string): string => /<button[^>]*type="submit"[^>]*>[^<]*<\/button>/.exec(markup)?.[0] ?? "";
@@ -913,5 +920,349 @@ describe("JournalCurves: graphs and the table (D-16, D-19)", () => {
     const kelly = seriesOf(seriesPage([trade("k", { ...SETTLED, ...KELLY })]), "kelly");
     expect(kelly).toContain('aria-label="Дробный Келли: значения кривых"');
     expect(occurrences(kelly, '<th scope="row">')).toBe(2);
+  });
+});
+
+const rowOf = (markup: string, tradeId: string): string => new RegExp(`<li class="journal-row" id="trade-${tradeId}">[\\s\\S]*?</li>`).exec(markup)?.[0] ?? "";
+const buttonOf = (markup: string, label: string): string => new RegExp(`<button[^>]*>${escaped(label)}</button>`).exec(markup)?.[0] ?? "";
+const panelOf = (markup: string): string => /<section class="journal-correction"[\s\S]*?<\/section>/.exec(markup)?.[0] ?? "";
+const noteOf = (markup: string, value: string): string => {
+  const id = /aria-describedby="([^"]*)"/.exec(radio(markup, value))?.[1] ?? "missing";
+  return new RegExp(`<p class="journal-note" id="${id}">([^<]*)</p>`).exec(markup)?.[1] ?? "";
+};
+
+const before = (minutes: number): Date => new Date(RECORDED.getTime() - minutes * 60_000);
+const PAST: Partial<JournalTradeFact> = { kickoffAt: new Date("2026-12-01T11:30:00.000Z") };
+
+/** Все шесть статусов: ожидание, расчёт, незачёт, замена и отмена вместе с отменяющей записью. */
+const HISTORY: readonly JournalTradeFact[] = [
+  trade("pending", { ...PAST, fixtureStatus: "POSTPONED", homeTeam: "Arsenal", awayTeam: "Chelsea" }),
+  trade("settled", { ...SETTLED, ...PAST }),
+  trade("voided", { ...VOIDED, ...PAST }),
+  trade("old", { recordedAt: before(30) }),
+  trade("new", { ...KELLY, fixtureId: "fixture_old", receiptId: "value_old", supersedesPaperTradeId: "old", correctionReason: "CHANGED_MIND" }),
+  trade("dropped", { recordedAt: before(20) }),
+  trade("cancel", { action: "CANCEL", fixtureId: "fixture_dropped", receiptId: "value_dropped", supersedesPaperTradeId: "dropped", correctionReason: "INPUT_ERROR", stakeUnits: null }),
+];
+
+const history = (): string => page(ready(response(HISTORY)));
+
+const ROW_EXPECTATIONS: readonly (readonly [string, string, string, string | null, string | null, string | null])[] = [
+  // id, chip, tone, "Итог", "Результат в юнитах", примечание
+  ["pending", "В ожидании", "info", "Нет итога", "Нет итога", "Статус матча: перенесён."],
+  ["settled", "Рассчитана", "neutral", "выигрыш", "+1.4000", null],
+  ["voided", "Аннулирована", "warning", "Аннулирована", "Не входит в расчёт", "Расчёт матча признан незачётным: сделка не входит в кривые и знаменатели."],
+  ["old", "Заменена", "neutral", "Не входит в статистику", "Не входит в статистику", "Действует более новая запись этой цепочки."],
+  ["dropped", "Отменена оператором", "neutral", "Не входит в статистику", "Не входит в статистику", "Причина отмены: ошибка ввода"],
+  ["cancel", "Запись об отмене", "neutral", null, null, null],
+];
+
+const POSTPONED_NOTE = "Итог по такому матчу сейчас не загружается: сделка остаётся в ожидании.";
+const IMMUTABLE_NOTE = "Матч начался или рассчитан: запись неизменна.";
+
+describe("JournalTrades: correction chains (D-13, D-14, D-21, D-22)", () => {
+  it.each(ROW_EXPECTATIONS)("shows the %s row with its chip, outcome, result and note", (id, chip, tone, outcome, result, note) => {
+    const row = rowOf(history(), id);
+    expect(row).toContain(`<span class="state-chip state-chip--md tone-${tone}"><span class="state-dot"></span>${chip}</span>`);
+    expect(factsOf(row, "Итог")).toEqual(outcome === null ? [] : [outcome]);
+    expect(factsOf(row, "Результат в юнитах")).toEqual(result === null ? [] : [result]);
+    expect(factsOf(row, "Записана")).toHaveLength(1);
+    if (note !== null) expect(row).toContain(`>${note}</p>`);
+  });
+
+  it("shows no stake or odds block on a cancel record, only the time and the reason", () => {
+    const row = rowOf(history(), "cancel");
+    expect(row).toContain("Причина: ошибка ввода");
+    for (const absent of ["Ставка, юн.", "Коэффициент из квитанции", "Вероятность модели", "Ведомость результатов", IMMUTABLE_NOTE, "<button"]) expect(row).not.toContain(absent);
+  });
+
+  it("keeps every replaced and cancelled row visible with the reason, in chronological order inside the chain", () => {
+    const markup = history();
+    expect(rowOf(markup, "new")).toContain("Причина: передумал");
+    expect(rowOf(markup, "old")).not.toContain("Причина");
+    expect(rowOf(markup, "dropped")).not.toContain("Причина: ");
+    expect(markup.indexOf('id="trade-old"')).toBeLessThan(markup.indexOf('id="trade-new"'));
+    expect(markup.indexOf('id="trade-dropped"')).toBeLessThan(markup.indexOf('id="trade-cancel"'));
+    expect(occurrences(markup, '<li class="journal-row"')).toBe(HISTORY.length);
+    expect(markup).not.toMatch(/<details[^>]*>(?:(?!<\/details>)[\s\S])*journal-row/);
+  });
+
+  it("keeps the chain order of the response", () => {
+    const data = response(HISTORY);
+    const ids = (markup: string) => [...markup.matchAll(/<li class="journal-row" id="trade-([^"]*)"/g)].map((match) => match[1]);
+    const expected = (chains: JournalResponse["chains"]) => chains.flatMap((chain) => chain.rows.map((row) => row.tradeId));
+    expect(ids(page(ready(data)))).toEqual(expected(data.chains));
+    const reversed = { ...data, chains: [...data.chains].reverse() };
+    expect(ids(page(ready(reversed)))).toEqual(expected(reversed.chains));
+  });
+
+  it("heads each chain with the match link, the competition, the kickoff and the pick", () => {
+    const markup = history();
+    expect(markup).toContain("<h2 id=\"journal-trades-heading\">Сделки</h2>");
+    expect(markup).toContain("Новые цепочки сверху. В статистику входит только действующая запись каждой цепочки.");
+    expect(markup).toContain('<ol class="journal-chains">');
+    expect(markup).toContain('<h3><a href="/fixtures/fixture_pending">Arsenal — Chelsea</a></h3>');
+    expect(markup).toContain('<p>League · <time dateTime="2026-12-01T11:30:00.000Z">вт, 1 декабря, 12:30</time></p>');
+    expect(markup).toContain('<p class="journal-pick">1X2 · Хозяева</p>');
+    expect(occurrences(markup, '<li class="panel panel--grid journal-chain">')).toBe(5);
+  });
+
+  it("shows the match status of a pending trade and the explanation only for a stopped match", () => {
+    expect(rowOf(history(), "pending")).toContain(POSTPONED_NOTE);
+    for (const status of ["CANCELLED", "SUSPENDED"]) expect(rowOf(page(ready(response([trade("a", { fixtureStatus: status })]))), "a")).toContain(POSTPONED_NOTE);
+    const scheduled = rowOf(page(ready(response([trade("a")]))), "a");
+    expect(scheduled).toContain("Статус матча: запланирован.");
+    expect(scheduled).not.toContain(POSTPONED_NOTE);
+    const unknown = rowOf(page(ready(response([trade("a", { fixtureStatus: "ABANDONED" })]))), "a");
+    expect(unknown).toContain("Статус матча: статус неизвестен.");
+    expect(unknown).not.toContain("ABANDONED");
+  });
+
+  it("shows the stored values verbatim in the row and its details", () => {
+    const longId = `paper_${"x".repeat(150)}`;
+    const markup = page(ready(response([
+      trade("k", { ...KELLY, ...SETTLED, kellyOptimalFraction: "0.314285714285714286", decimalOdds: "2.4000000001" }),
+      trade(longId),
+    ])));
+    const row = rowOf(markup, "k");
+    expect(row).toContain("Келли ¼");
+    expect(factsOf(row, "Ставка, юн.")).toEqual(["2.0000"]);
+    expect(factsOf(row, "Коэффициент из квитанции")).toEqual(["2.4000000001"]);
+    expect(row).toContain("<summary>Подробности записи</summary>");
+    expect(factsOf(row, "Вероятность модели")).toEqual(["0.6"]);
+    expect(factsOf(row, "f*")).toEqual(["0.314285714285714286"]);
+    expect(factsOf(row, "Банкролл-основа, юн.")).toEqual(["100"]);
+    expect(factsOf(row, "Доля Келли")).toEqual(["¼"]);
+    expect(row).toContain("<code>value_k</code>");
+    expect(row).toContain("<code>k</code>");
+    for (const version of ["journal-policy-v1", "kelly-v1", "flat-one-unit-v1"]) expect(row).toContain(`<code>${version}</code>`);
+    expect(factsOf(row, "Записана")).toEqual(["01.12.2026, 11:00"]);
+    const flat = rowOf(markup, longId);
+    expect(flat).toContain("Фиксированная ставка");
+    expect(flat).toContain(`<code>${longId}</code>`);
+    for (const absent of ["f*", "Банкролл-основа", "Доля Келли", "kelly-v1", "flat-one-unit"]) expect(flat).not.toContain(absent);
+  });
+
+  it("names the links of each row and offers the results ledger only for settled trades", () => {
+    const markup = history();
+    const suffix = '<span class="sr-only"> Arsenal — Chelsea, 1X2, Хозяева</span>';
+    const row = rowOf(markup, "pending");
+    expect(row).toContain(`<a href="/fixtures/fixture_pending">Страница матча${suffix}</a>`);
+    expect(row).toContain(`<a href="/internal-api/value/value_pending" target="_blank" rel="noopener noreferrer">Квитанция (JSON)${suffix}</a>`);
+    expect(rowOf(markup, "settled")).toContain('<a href="/scorecards">Ведомость результатов<span class="sr-only"> Home — Away, 1X2, Хозяева</span></a>');
+    expect(occurrences(markup, 'href="/scorecards"')).toBe(1);
+  });
+
+  it("offers the correction buttons only where the API marks the row correctable", () => {
+    const markup = history();
+    const correctable = response(HISTORY).chains.flatMap((chain) => chain.rows.filter((row) => row.correctable).map((row) => row.tradeId));
+    expect(correctable).toEqual(["new"]);
+    const row = rowOf(markup, "new");
+    for (const label of ["Изменить режим ставки", "Отменить сделку"]) {
+      expect(buttonOf(row, label)).toContain('type="button"');
+      expect(buttonOf(row, label)).toContain('class="btn-secondary btn-compact"');
+      expect(buttonOf(row, label)).toContain('aria-expanded="false"');
+      expect(isDisabled(buttonOf(row, label))).toBe(false);
+      expect(occurrences(markup, `>${label}</button>`)).toBe(1);
+    }
+    expect(panelOf(markup)).toBe("");
+    for (const id of ["pending", "settled", "voided"]) expect(rowOf(markup, id)).toContain(IMMUTABLE_NOTE);
+    for (const id of ["old", "new", "dropped", "cancel"]) expect(rowOf(markup, id)).not.toContain(IMMUTABLE_NOTE);
+    const closed = { ...response([trade("a")]) };
+    const chains = closed.chains.map((chain) => ({ ...chain, rows: chain.rows.map((entry) => ({ ...entry, correctable: false, correctionPreviews: null })) }));
+    const locked = page(ready({ ...closed, chains }));
+    expect(locked).not.toContain("<button type=\"button\" id=\"journal-trigger");
+    expect(rowOf(locked, "a")).toContain(IMMUTABLE_NOTE);
+  });
+
+  it("uses one markup for none, one and many records", () => {
+    expect(page(ready(response()))).not.toContain(">Сделки</h2>");
+    for (const count of [1, 40]) expect(occurrences(page(ready(response(settledRun(count, "w")))), '<li class="journal-row"')).toBe(count);
+  });
+
+  it("disables every correction control during a write and while the data are stale", () => {
+    const busy = page(ready(response([trade("a")])), {}, false, { pending: true });
+    for (const label of ["Изменить режим ставки", "Отменить сделку"]) expect(isDisabled(buttonOf(busy, label))).toBe(true);
+    const stale = page(ready(response([trade("a")]), true));
+    for (const label of ["Изменить режим ставки", "Отменить сделку"]) {
+      expect(isDisabled(buttonOf(stale, label))).toBe(true);
+      expect(buttonOf(stale, label)).toContain('aria-describedby="journal-stale-alert"');
+    }
+  });
+
+  it("puts the result inside its own chain, focusable, with an alert only for a failure", () => {
+    const data = response([trade("a", { recordedAt: before(5) }), trade("b")]);
+    const chainOf = (markup: string, id: string) => markup.split('<li class="panel panel--grid journal-chain">').find((part) => part.includes(`id="trade-${id}"`)) ?? "";
+    expect(occurrences(page(ready(data)), '<div role="status" class="status-line"></div>')).toBe(3);
+    const success = page(ready(data), {}, false, { result: { chainId: "a", message: { tone: "success", text: "Отмена записана. Сделка не входит в статистику." } } });
+    expect(chainOf(success, "a")).toMatch(/<div role="status" class="status-line"><p tabindex="-1" class="state-notice tone-info">Отмена записана\. Сделка не входит в статистику\.<\/p><\/div>/i);
+    expect(chainOf(success, "b")).not.toContain("Отмена записана");
+    expect(alerts(success)).toBe(0);
+    const failure = page(ready(data), {}, false, { result: { chainId: "b", message: { tone: "failure", text: JOURNAL_REFUSAL_TEXT.FIXTURE_STARTED } } });
+    expect(chainOf(failure, "b")).toMatch(/<p tabindex="-1" role="alert" class="state-notice tone-warning">Матч уже начался/i);
+    expect(alerts(failure)).toBe(1);
+  });
+});
+
+const draftFor = (kind: JournalCorrectionDraft["kind"], overrides: Partial<JournalCorrectionDraft> = {}): JournalCorrectionDraft =>
+  ({ tradeId: "a", kind, reason: null, mode: null, problem: null, ...overrides });
+
+const openPage = (draft: JournalCorrectionDraft, data: JournalResponse = response([trade("a")]), overrides: Partial<JournalCorrectionState> = {}) =>
+  page(ready(data), {}, false, { draft, ...overrides });
+
+/** Данные, в которых предпросмотр исправления строки «a» построен с заданными занятыми режимами и банкроллом. */
+function withPreviews(occupiedModes: readonly ("FLAT" | "KELLY")[], bankrollUnits = "100"): JournalResponse {
+  const data = response([trade("a")]);
+  const previews = previewJournalStakes({ admission: evaluateJournalAdmission(receiptFacts("value_a"), NOW), bankrollUnits, occupiedModes, current: { stakeMode: "FLAT", kellyFraction: null } });
+  return { ...data, chains: data.chains.map((chain) => ({ ...chain, rows: chain.rows.map((row) => ({ ...row, correctionPreviews: previews })) })) };
+}
+
+describe("JournalCorrectionPanel: cancel and mode change (D-21)", () => {
+  it("expands one panel under its row and marks the trigger", () => {
+    const data = response([trade("a"), trade("b")]);
+    const markup = openPage(draftFor("cancel"), data);
+    expect(occurrences(markup, '<section class="journal-correction"')).toBe(1);
+    expect(rowOf(markup, "a")).toContain("journal-correction");
+    expect(buttonOf(rowOf(markup, "a"), "Отменить сделку")).toContain('aria-expanded="true"');
+    expect(buttonOf(rowOf(markup, "a"), "Изменить режим ставки")).toContain('aria-expanded="false"');
+    expect(buttonOf(rowOf(markup, "b"), "Отменить сделку")).toContain('aria-expanded="false"');
+    expect(panelOf(markup)).toMatch(/<h4 id="journal-correction-heading" tabindex="-1">/i);
+  });
+
+  it("shows no panel for a row that stopped being correctable", () => {
+    const data = response([trade("a", PAST)]);
+    expect(panelOf(openPage(draftFor("cancel"), data))).toBe("");
+  });
+
+  it("explains a cancel, offers three reasons without a default and two buttons", () => {
+    const panel = panelOf(openPage(draftFor("cancel")));
+    expect(panel).toContain(">Отмена сделки</h4>");
+    expect(panel).toContain("Отмена добавит новую запись. Прежняя запись останется в истории с пометкой и не войдёт в статистику. Отменить отмену нельзя: сделку можно только записать заново до начала матча.");
+    expect(panel).toContain("<legend>Причина</legend>");
+    expect([...panel.matchAll(/<span>([^<]*)<\/span>/g)].map((match) => match[1])).toEqual(["ошибка ввода", "не та квитанция", "передумал"]);
+    expect(panel).not.toContain('checked=""');
+    expect(panel).not.toContain("Новый режим");
+    const confirm = buttonOf(panel, "Подтвердить отмену сделки");
+    expect(confirm).toContain('type="submit"');
+    expect(confirm).toContain('class="btn-compact journal-danger"');
+    expect(buttonOf(panel, "Оставить сделку")).toContain('class="btn-secondary btn-compact"');
+    expect(panel).toContain('<div role="alert" class="status-line"></div>');
+  });
+
+  it("offers three modes with a preview each and disables the current one", () => {
+    const panel = panelOf(openPage(draftFor("mode")));
+    expect(panel).toContain(">Изменение режима ставки</h4>");
+    expect(panel).toContain("Будет добавлена новая запись по той же квитанции, ставка рассчитается заново на момент исправления. Квитанцию изменить нельзя: отмените сделку с причиной «не та квитанция» и запишите новую.");
+    expect(panel).toContain("<legend>Новый режим</legend>");
+    for (const label of ["Фиксированная ставка: 1 юнит", "Дробный Келли ¼", "Дробный Келли ⅛"]) expect(panel).toContain(`<span>${label}</span>`);
+    expect(panel).not.toContain('checked=""');
+    expect(isDisabled(radio(panel, "FLAT"))).toBe(true);
+    expect(noteOf(panel, "FLAT")).toBe("текущий");
+    expect(isDisabled(radio(panel, "QUARTER"))).toBe(false);
+    expect(noteOf(panel, "QUARTER")).toBe("Ставка, если записать сейчас: 7.8571 юн. Расчёт: доля ¼ × f* 0.314286 × реализованный банкролл серии 100.0000 юн., округление вниз до 4 знаков.");
+    expect(noteOf(panel, "EIGHTH")).toContain("Ставка, если записать сейчас: 3.9285 юн.");
+    expect(panel).toContain("Келли это описание модели, а не совет.");
+    const confirm = buttonOf(panel, "Подтвердить новый режим");
+    expect(confirm).toContain('class="btn-compact"');
+    expect(buttonOf(panel, "Не изменять")).toContain('class="btn-secondary btn-compact"');
+    expect(occurrences(panel, "<button")).toBe(2);
+  });
+
+  it("disables a mode occupied by another record with its caption and blocks the confirmation when nothing is left", () => {
+    const panel = panelOf(openPage(draftFor("mode"), withPreviews(["KELLY"])));
+    for (const value of ["QUARTER", "EIGHTH"]) {
+      expect(isDisabled(radio(panel, value))).toBe(true);
+      expect(noteOf(panel, value)).toBe("режим занят другой записью");
+    }
+    expect(isDisabled(buttonOf(panel, "Подтвердить новый режим"))).toBe(true);
+    expect(isDisabled(buttonOf(panel, "Не изменять"))).toBe(false);
+  });
+
+  it("shows the reason instead of a preview for a refused mode", () => {
+    const panel = panelOf(openPage(draftFor("mode"), withPreviews([], "0")));
+    expect(isDisabled(radio(panel, "QUARTER"))).toBe(true);
+    expect(noteOf(panel, "QUARTER")).toBe(JOURNAL_REFUSAL_TEXT.BANKROLL_EXHAUSTED);
+    expect(panel).not.toContain("BANKROLL_EXHAUSTED");
+  });
+
+  it("checks the chosen reason and mode and announces a missing one", () => {
+    const panel = panelOf(openPage(draftFor("mode", { reason: "WRONG_RECEIPT", mode: { stakeMode: "KELLY", kellyFraction: "EIGHTH" }, problem: "Выберите причину." })));
+    expect(radio(panel, "WRONG_RECEIPT")).toContain('checked=""');
+    expect(radio(panel, "EIGHTH")).toContain('checked=""');
+    expect(radio(panel, "QUARTER")).not.toContain('checked=""');
+    expect(panel).toContain('<div role="alert" class="status-line"><p class="state-notice tone-warning">Выберите причину.</p></div>');
+  });
+
+  it("shows «Запись…» and disables the whole panel while a write is in flight", () => {
+    const panel = panelOf(openPage(draftFor("cancel"), response([trade("a")]), { pending: true }));
+    expect(isDisabled(buttonOf(panel, "Запись…"))).toBe(true);
+    expect(isDisabled(buttonOf(panel, "Оставить сделку"))).toBe(true);
+    expect(panel).toMatch(/<fieldset[^>]*disabled=""/);
+  });
+
+  /** Панель без состояния: обработчик берётся из дерева элементов. */
+  function confirm(draft: JournalCorrectionDraft, overrides: Partial<JournalCorrectionPanelProps> = {}) {
+    const commands: JournalCommand[] = [];
+    const patches: unknown[] = [];
+    let prevented = 0;
+    const row = response([trade("a")]).chains[0]!.rows[0]!;
+    const tree = JournalCorrectionPanel({
+      row, draft, pending: false, staleAlertId: null, onClose: () => {}, onChange: (patch) => patches.push(patch), onSubmit: (command) => commands.push(command), ...overrides,
+    });
+    type FormLike = ReactElement<{ children?: ReactNode; onSubmit(event: FormEvent): void }>;
+    const find = (node: ReactNode): FormLike | null => {
+      if (Array.isArray(node)) return node.map(find).find((found) => found !== null) ?? null;
+      if (typeof node !== "object" || node === null || !("props" in node)) return null;
+      const element = node as FormLike;
+      return element.type === "form" ? element : find(element.props.children);
+    };
+    find(tree)?.props.onSubmit({ preventDefault: () => { prevented += 1; } } as unknown as FormEvent);
+    return { commands, patches, prevented };
+  }
+
+  it("sends a cancel command with the identifiers, the mode of the row and the reason", () => {
+    const { commands, prevented } = confirm(draftFor("cancel", { reason: "INPUT_ERROR" }));
+    expect(prevented).toBe(1);
+    expect(commands).toEqual([{ action: "CANCEL", valueReceiptId: "value_a", stakeMode: "FLAT", kellyFraction: null, supersedesPaperTradeId: "a", reasonCode: "INPUT_ERROR" }]);
+    expect(keysOf(commands[0]!)).toEqual(["action", "valueReceiptId", "stakeMode", "supersedesPaperTradeId", "reasonCode"]);
+    expect(parseJournalCommand(Object.fromEntries(new URLSearchParams(buildJournalTradeSearch(commands[0]!))))).toEqual(commands[0]);
+  });
+
+  it("sends a record command with the new mode, the fraction, the predecessor and the reason", () => {
+    const { commands } = confirm(draftFor("mode", { reason: "CHANGED_MIND", mode: { stakeMode: "KELLY", kellyFraction: "EIGHTH" } }));
+    expect(commands).toEqual([{ action: "RECORD", valueReceiptId: "value_a", stakeMode: "KELLY", kellyFraction: "EIGHTH", supersedesPaperTradeId: "a", reasonCode: "CHANGED_MIND" }]);
+    expect(keysOf(commands[0]!)).toEqual(["action", "valueReceiptId", "stakeMode", "kellyFraction", "supersedesPaperTradeId", "reasonCode"]);
+    expect(parseJournalCommand(Object.fromEntries(new URLSearchParams(buildJournalTradeSearch(commands[0]!))))).toEqual(commands[0]);
+  });
+
+  it.each<[string, JournalCorrectionDraft, string]>([
+    ["a cancel without a reason", draftFor("cancel"), "Выберите причину."],
+    ["a mode change without a reason", draftFor("mode", { mode: { stakeMode: "KELLY", kellyFraction: "QUARTER" } }), "Выберите причину."],
+    ["a mode change without a mode", draftFor("mode", { reason: "CHANGED_MIND" }), "Выберите новый режим."],
+    ["a mode change to the current mode", draftFor("mode", { reason: "CHANGED_MIND", mode: { stakeMode: "FLAT", kellyFraction: null } }), "Выберите новый режим."],
+  ])("sends nothing for %s", (_label, draft, problem) => {
+    expect(confirm(draft)).toEqual({ commands: [], patches: [{ problem }], prevented: 1 });
+  });
+
+  it.each<[string, Partial<JournalCorrectionPanelProps>]>([
+    ["a write is in flight", { pending: true }],
+    ["the data are stale", { staleAlertId: "journal-stale-alert" }],
+  ])("sends nothing while %s", (_label, overrides) => {
+    expect(confirm(draftFor("cancel", { reason: "INPUT_ERROR" }), overrides)).toEqual({ commands: [], patches: [], prevented: 1 });
+  });
+});
+
+describe("journal client and trades sources (D-01, D-21)", () => {
+  it("keeps the panel only while the reread data still allow the correction", () => {
+    const data = response(HISTORY);
+    expect(isCorrectable(data, "new")).toBe(true);
+    for (const id of ["old", "pending", "cancel", "missing"]) expect(isCorrectable(data, id)).toBe(false);
+    expect(isCorrectable(null, "new")).toBe(true);
+  });
+
+  it("confirms inside the page and never compares the kickoff with the clock", () => {
+    const source = readFileSync(fileURLToPath(new URL("./journal-trades.tsx", import.meta.url)), "utf8");
+    expect(source).toContain("JournalCorrectionPanel");
+    expect(source).not.toMatch(/window\.confirm|\bconfirm\(|dialog|Date\.now|new Date\b|getTime\(/i);
   });
 });

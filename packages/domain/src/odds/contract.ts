@@ -61,11 +61,13 @@ export function canonicalizeDecimalOdds(value: string): string {
   return odds.toString();
 }
 
-/** D-09 capture policy: [kickoff - 30 days, kickoff) and no later than serverNow + 5 minutes. */
+/** D-09 capture policy: [kickoff - 30 days, kickoff), no later than serverNow + 5 minutes, and submitted (serverNow) before kickoff. */
 export function validateOddsCaptureChronology(capturedAt: string, kickoffUtc: string, serverNow: Date): void {
   const capturedMs = new Date(capturedAt).getTime();
   const kickoffMs = new Date(kickoffUtc).getTime();
   if (capturedMs < kickoffMs - ODDS_CAPTURE_WINDOW_DAYS * 24 * 60 * 60 * 1000) throw new Error("ODDS_CAPTURE_BEFORE_WINDOW");
   if (capturedMs >= kickoffMs) throw new Error("ODDS_CAPTURE_NOT_BEFORE_KICKOFF");
   if (capturedMs > serverNow.getTime() + ODDS_CAPTURE_CLOCK_SKEW_MS) throw new Error("ODDS_CAPTURE_AFTER_CLOCK_SKEW");
+  // capturedAt is client-supplied; settlement requires the server-stamped submission to precede kickoff.
+  if (serverNow.getTime() >= kickoffMs) throw new Error("ODDS_SUBMITTED_NOT_BEFORE_KICKOFF");
 }

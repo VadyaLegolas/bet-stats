@@ -69,6 +69,19 @@ describe("manual odds API", () => {
     expect(new Set(hashes).size).toBe(3);
   });
 
+  it.each([kickoffUtc, "2026-09-10T19:00:00.000Z"])("rejects a book submitted at or after kickoff even with a pre-kickoff capture time: %s", async (submittedAt) => {
+    const { submitManualOdds } = await import("../../apps/api/src/modules/odds/odds.service.js");
+    let mutations = 0;
+    await expect(submitManualOdds(completeBook, { findFixture: fixture, append: async (book) => { mutations += 1; return book; } }, new Date(submittedAt))).rejects.toMatchObject({ code: "ODDS_SUBMITTED_NOT_BEFORE_KICKOFF" });
+    expect(mutations).toBe(0);
+  });
+
+  it("stamps submittedAt with the same server clock that admitted the book", async () => {
+    const { submitManualOdds } = await import("../../apps/api/src/modules/odds/odds.service.js");
+    const result = await submitManualOdds(completeBook, { findFixture: fixture, append: async (book) => book }, serverNow);
+    expect(result.submittedAt).toBe(serverNow.toISOString());
+  });
+
   it.each([
     ["2026-08-11T17:59:59.999Z", "ODDS_CAPTURE_BEFORE_WINDOW"],
     ["2026-09-10T18:00:00.000Z", "ODDS_CAPTURE_NOT_BEFORE_KICKOFF"],

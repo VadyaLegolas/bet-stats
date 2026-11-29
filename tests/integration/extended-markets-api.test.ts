@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createPrismaClient, createPrismaForecastRepository, type PrismaClient, type StoredForecastView } from "@bet-stats/database";
 import {
@@ -105,7 +105,12 @@ const book = (fixtureId: string, oddsSnapshotId: string, market: string, selecti
   oddsSnapshotId, market, sourceLabel: "Local bookmaker", capturedAt: CUTOFF,
   selections: selections.map(([selection, decimalOdds]) => ({ selection, decimalOdds })), ...extra, fixtureId,
 });
-const submitOdds = (fixtureId: string, body: ReturnType<typeof book>) => post(oddsUrl, `/fixtures/${fixtureId}/odds`, body);
+/** The odds route admits a book only before kickoff, so the server clock (Date only) is held at the pre-kickoff cutoff. */
+async function submitOdds(fixtureId: string, body: ReturnType<typeof book>) {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(CUTOFF) });
+  try { return await post(oddsUrl, `/fixtures/${fixtureId}/odds`, body); }
+  finally { vi.useRealTimers(); }
+}
 const compare = (fixtureId: string, forecastSnapshotId: string, oddsSnapshotId: string, market: string, selection: string) => post(valueUrl, "/value-receipts", { fixtureId, forecastSnapshotId, oddsSnapshotId, market, selection });
 const receiptCount = () => database.valueReceipt.count();
 

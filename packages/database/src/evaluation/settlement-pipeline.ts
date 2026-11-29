@@ -276,8 +276,10 @@ async function processRevision(transaction: PrismaClient, command: SettlementPip
     output.forecastScoreIds.push(persisted[0]!.id);
   }
 
+  // A book submitted at or after kickoff (legacy intake, or kickoff moved earlier) is refused by guard_value_settlement;
+  // selecting it would roll back the whole snapshot. The predicate mirrors the guard's own comparison.
   const values = await transaction.$queryRawUnsafe<Array<{ id: string; market: string; selection: string; oddsSelectionId: string }>>(
-    `SELECT v.id,v.market,v.selection,o.id AS "oddsSelectionId" FROM "ValueReceipt" v JOIN "ManualOddsSelection" o ON o."oddsSnapshotId"=v."oddsSnapshotId" AND o.selection=v.selection WHERE v."forecastSnapshotId"=$1 AND v.outcome='VALUE_CANDIDATE' ORDER BY v.id`,
+    `SELECT v.id,v.market,v.selection,o.id AS "oddsSelectionId" FROM "ValueReceipt" v JOIN "ManualOddsSelection" o ON o."oddsSnapshotId"=v."oddsSnapshotId" AND o.selection=v.selection JOIN "ManualOddsSnapshot" s ON s.id=v."oddsSnapshotId" JOIN "Fixture" f ON f.id=v."fixtureId" WHERE v."forecastSnapshotId"=$1 AND v.outcome='VALUE_CANDIDATE' AND s."submittedAt"<f."kickoffUtc" ORDER BY v.id`,
     command.forecastSnapshotId,
   );
   for (const value of values) {

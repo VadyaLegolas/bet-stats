@@ -7,7 +7,8 @@ import type { JournalResponse } from "@bet-stats/domain";
 import { RiskDisclosure } from "../../../components/risk-disclosure";
 import { formatCapturedWarsaw } from "../../../components/time-format";
 import { JournalEntryForm, type JournalEntryState } from "./journal-entry-form";
-import { JOURNAL_COPY } from "./journal-labels";
+import { JOURNAL_COPY, JOURNAL_SERIES_COPY } from "./journal-labels";
+import { JournalChip, JournalSeriesSection } from "./journal-series";
 
 export type JournalViewState =
   | { readonly kind: "loading" }
@@ -24,21 +25,11 @@ export interface JournalViewProps {
 
 const STALE_ALERT_ID = "journal-stale-alert";
 
-/** Состояние всегда названо словами; точка только повторяет тон. */
-function Chip({ tone, children }: { tone: "neutral" | "warning"; children: string }) {
-  return (
-    <span className={`state-chip state-chip--md tone-${tone}`}>
-      <span className="state-dot" />
-      {children}
-    </span>
-  );
-}
-
 function Unavailable({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="state-notice tone-warning" role="alert">
       <h2>{JOURNAL_COPY.unavailableHeading}</h2>
-      <p><Chip tone="warning">{JOURNAL_COPY.unavailableChip}</Chip></p>
+      <p><JournalChip tone="warning">{JOURNAL_COPY.unavailableChip}</JournalChip></p>
       <p>{JOURNAL_COPY.unavailableText}</p>
       <p>{JOURNAL_COPY.unavailableHint}</p>
       <button type="button" className="btn-secondary" onClick={onRetry}>{JOURNAL_COPY.retry}</button>
@@ -62,7 +53,7 @@ function EmptyJournal({ hasReceipts }: { hasReceipts: boolean }) {
   return (
     <section className="journal-empty" aria-labelledby="journal-empty-heading">
       <h2 id="journal-empty-heading">{JOURNAL_COPY.emptyHeading}</h2>
-      <p><Chip tone="neutral">{JOURNAL_COPY.emptyChip}</Chip></p>
+      <p><JournalChip tone="neutral">{JOURNAL_COPY.emptyChip}</JournalChip></p>
       {hasReceipts ? <p>{JOURNAL_COPY.emptyText}</p> : (
         <>
           <p>{JOURNAL_COPY.emptyWithoutReceiptsText}</p>
@@ -97,6 +88,12 @@ export function JournalView({ view, refreshing, onRefresh, entry }: JournalViewP
           {view.stale ? <StaleAlert generatedAt={view.data.generatedAt} /> : null}
           <JournalEntryForm {...entry} receipts={view.data.availableReceipts} requestedReceipt={view.data.requestedReceipt} staleAlertId={view.stale ? STALE_ALERT_ID : null} />
           {view.data.state === "EMPTY" ? <EmptyJournal hasReceipts={view.data.availableReceipts.length > 0} /> : null}
+          {/* Две серии всегда в порядке ответа и друг под другом; общего итога нет (D-10). */}
+          {view.data.series.map((series) => <JournalSeriesSection key={series.stakeMode} series={series} policy={view.data.policy} />)}
+          <p className="journal-links">
+            {/* Обычная ссылка с полной загрузкой, как и остальные ссылки журнала. */}
+            <a href="/methodology#journal">{JOURNAL_SERIES_COPY.methodologyLink}</a>
+          </p>
         </>
       ) : null}
     </div>

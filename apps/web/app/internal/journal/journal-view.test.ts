@@ -704,7 +704,7 @@ describe("JournalSeriesSection: counts and states (D-10, D-14, D-19)", () => {
     expect(flat).not.toContain("В этой серии записей нет.");
     expect(factsOf(flat, "В ожидании")).toEqual(["1"]);
     expect(factsOf(flat, "Сумма ставок в ожидании, юн.")).toEqual(["1.0000"]);
-    for (const absent of ["journal-facts", "<svg", "Yield", "ROI", "Значения кривых таблицей"]) expect(flat).not.toContain(absent);
+    for (const absent of ["journal-facts", "<svg", "<dt>Yield</dt>", "<dt>ROI", "Значения кривых таблицей"]) expect(flat).not.toContain(absent);
     const kelly = seriesOf(markup, "kelly");
     expect(kelly).toContain("В этой серии записей нет.");
     expect(kelly).not.toContain("Ничего не рассчитано");

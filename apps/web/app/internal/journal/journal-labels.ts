@@ -3,7 +3,7 @@
  * union домена: новый код без русской подписи ломает сборку, а неизвестный код из ответа никогда не показывается как есть.
  * Из домена берутся только типы.
  */
-import type { JournalCommand, JournalRefusalCode, JournalRequestErrorCode } from "@bet-stats/domain";
+import type { JournalCommand, JournalPolicySplit, JournalRefusalCode, JournalRequestErrorCode, JournalStakeMode } from "@bet-stats/domain";
 
 import { STATUS_LABELS } from "../../fixtures/status-labels";
 import type { JournalSubmitOutcome } from "./journal-types";
@@ -66,6 +66,75 @@ export const JOURNAL_COPY = {
   submitting: "Запись…",
   appendOnlyNote: "Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча.",
 } as const;
+
+/** Тексты двух серий, кривых и таблицы значений (Section B). Порог и стартовый банкролл подставляются из ответа API. */
+export const JOURNAL_SERIES_COPY = {
+  countSettled: "Рассчитано",
+  countPending: "В ожидании",
+  countVoided: "Аннулировано",
+  countCancelled: "Отменено оператором",
+  countPendingStake: "Сумма ставок в ожидании, юн.",
+  noTrades: "В этой серии записей нет.",
+  nothingSettledChip: "Ничего не рассчитано",
+  nothingSettledText: "Записи есть, но ни одна ещё не получила итог, поэтому кривых, просадки, yield и ROI нет.",
+  smallSampleChip: "Малая выборка",
+  realizedBankroll: "Реализованный банкролл, юн.",
+  maxDrawdownUnits: "Максимальная просадка, юн.",
+  maxDrawdownPercent: "Максимальная просадка, % от пика",
+  currentDrawdown: "Текущая просадка",
+  independentMaxima: "Два максимума просадки считаются независимо и могут относиться к разным точкам кривой.",
+  bankrollNotPositive: "Реализованный банкролл серии не больше нуля. Процент просадки может превышать 100.",
+  noNewKellyRecords: "Новые записи в режиме Келли не создаются.",
+  splitsHeading: "Показатели по правилам расчёта",
+  splitCount: "Рассчитано сделок",
+  splitStaked: "Сумма рассчитанных ставок, юн.",
+  splitResult: "Результат в юнитах",
+  splitYield: "Yield",
+  splitYieldNote: "результат ÷ сумма рассчитанных ставок",
+  splitRoi: "ROI на стартовый банкролл",
+  bankrollCurve: "Кривая банкролла",
+  unitCurve: "Кривая в юнитах (ставка 1 на сделку)",
+  tableSummary: "Значения кривых таблицей",
+  columnIndex: "№",
+  columnFixture: "Матч",
+  columnKickoff: "Начало",
+  columnBankroll: "Банкролл, юн.",
+  columnUnitResult: "Накоплено на ставку 1, юн.",
+  columnDrawdown: "Просадка, юн.",
+  startPoint: "Старт",
+  notApplicable: "Не применимо",
+  methodologyLink: "Как считаются показатели",
+} as const;
+
+/** Серии всегда в этом порядке (D-10); `name` называет таблицу значений. */
+export const JOURNAL_SERIES_TEXT: Readonly<Record<JournalStakeMode, Readonly<{ heading: string; name: string }>>> = {
+  FLAT: { heading: "Серия: фиксированная ставка 1 юнит", name: "Фиксированная ставка" },
+  KELLY: { heading: "Серия: дробный Келли", name: "Дробный Келли" },
+};
+
+export const JOURNAL_SPLIT_HEADING: Readonly<Record<JournalPolicySplit["policyVersion"], string>> = {
+  "flat-one-unit-v1": "Правила v1: 1X2, тотал 2.5, обе забьют",
+  "flat-one-unit-v2": "Правила v2: азиатский гандикап и точный счёт",
+};
+
+export const gateText = (settled: number, gate: number): string => `Недостаточно данных: ${settled} из ${gate}`;
+export const smallSampleText = (settled: number, gate: number): string =>
+  `Рассчитано ${settled} из ${gate}. Кривые и просадка показаны как факты и ничего не говорят о качестве модели.`;
+export const startNote = (start: string): string => `старт ${start}`;
+export const percentOfPeak = (percent: string): string => `${percent} % от пика`;
+export const includedPoliciesText = (v1: number, v2: number): string => `В кривых и просадке все рассчитанные сделки серии: правила v1: ${v1}, правила v2: ${v2}.`;
+export const splitCountNote = (push: number, half: number): string => `из них возвратов ставки: ${push}, половинных исходов: ${half}`;
+export const roiNote = (start: string): string => `результат ÷ ${start}`;
+
+export function curveDescription(input: Readonly<{ title: string; settled: number; start: string; current: string; min: string; max: string }>): string {
+  return `${input.title}: рассчитанных сделок ${input.settled}, старт ${input.start}, сейчас ${input.current}, минимум ${input.min}, максимум ${input.max}. Значения приведены в таблице.`;
+}
+export const curveMaximum = (value: string): string => `Максимум: ${value}`;
+export const curveMinimum = (value: string): string => `Минимум: ${value}`;
+export const curveCaption = (start: string, zeroLine: boolean): string =>
+  `Пунктир: старт ${start}. По горизонтали порядковый номер рассчитанной сделки, не время.${zeroLine ? " Нижний пунктир: ноль." : ""}`;
+export const curveTableRegion = (seriesName: string): string => `${seriesName}: значения кривых`;
+export const curveTableCaption = (seriesName: string): string => `${seriesName}: точки кривых`;
 
 const KELLY_FRACTION_SIGN = { QUARTER: "¼", EIGHTH: "⅛" } as const;
 

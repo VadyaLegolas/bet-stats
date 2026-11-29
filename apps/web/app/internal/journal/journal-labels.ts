@@ -67,7 +67,8 @@ export const JOURNAL_COPY = {
   kellyNotAdvice: "Келли это описание модели, а не совет.",
   submit: "Записать сделку в симуляцию",
   submitting: "Запись…",
-  appendOnlyNote: "Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча.",
+  appendOnlyNote:
+    "Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча. Исключение: сделку, аннулированную по расписанию, можно отменить, пока новое начало матча впереди.",
 } as const;
 
 /** Тексты двух серий, кривых и таблицы значений (Section B). Порог и стартовый банкролл подставляются из ответа API. */
@@ -153,7 +154,7 @@ export const JOURNAL_TRADES_COPY = {
   excluded: "Не входит в статистику",
   voidedNote: "Расчёт матча признан незачётным: сделка не входит в кривые и знаменатели.",
   replacedNote: "Действует более новая запись этой цепочки.",
-  stoppedMatchNote: "Итог по такому матчу сейчас не загружается: сделка остаётся в ожидании.",
+  releaseNote: "Запись ещё занимает слот своего режима. Отмена освободит его для новой записи по этому матчу.",
   immutableNote: "Матч начался, прежнее время его начала уже наступило или матч рассчитан: запись неизменна.",
   details: "Подробности записи",
   factOptimalFraction: "f*",
@@ -195,12 +196,18 @@ export const JOURNAL_REASON_TEXT: Readonly<Record<JournalCorrectionReason, strin
   CHANGED_MIND: "передумал",
 };
 
-/** Статусы матча, по которым приём результатов сейчас не загружает итог (D-13). */
+/** Статусы матча, по которым приём результатов сейчас не загружает итог; ожидающей сделке по ним называется срок аннулирования (D-13). */
 export const JOURNAL_STOPPED_FIXTURE_STATUSES: readonly string[] = ["POSTPONED", "CANCELLED", "SUSPENDED"];
 
 export const correctionReasonText = (reason: JournalCorrectionReason): string => `Причина: ${JOURNAL_REASON_TEXT[reason]}`;
 export const cancellationReasonText = (reason: JournalCorrectionReason): string => `Причина отмены: ${JOURNAL_REASON_TEXT[reason]}`;
 export const fixtureStatusNote = (status: string): string => `Статус матча: ${journalFixtureStatusLabel(status)}.`;
+
+/* Правило аннулирования по расписанию (D-19, D-24): число часов всегда берётся из policy ответа. */
+export const stoppedMatchNote = (hours: number): string =>
+  `Если матч не будет сыгран в течение ${hours} часов после записанного начала, сделка будет аннулирована. До этого она остаётся в ожидании.`;
+export const scheduleVoidedNote = (hours: number): string =>
+  `Матч не сыгран в течение ${hours} часов после записанного начала: сделка аннулирована по расписанию и не входит в кривые и знаменатели.`;
 
 const KELLY_FRACTION_SIGN = { QUARTER: "¼", EIGHTH: "⅛" } as const;
 

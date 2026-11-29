@@ -8,7 +8,7 @@ import { expect, test, type Locator, type Page, type Response } from "@playwrigh
 
 import { createPrismaClient } from "../../packages/database/src/index.js";
 import type { JournalChain, JournalMutationResult, JournalResponse, JournalSeries, JournalStakeMode } from "../../packages/domain/src/index.js";
-import { recordResultAndSettle, seedJournalCandidate, type JournalCandidate } from "../helpers/journal-seed.js";
+import { insertPaperTradeRow, recordResultAndSettle, seedJournalCandidate, type JournalCandidate } from "../helpers/journal-seed.js";
 import { readLiveReleaseState } from "./live-release-stack.js";
 
 /*
@@ -32,6 +32,8 @@ const SIMULATION_NOTICE = "Симуляция: реальные ставки н�
 const RISK_DISCLOSURE = "Вероятности — это оценки, а не гарантии. Вы можете потерять деньги при ставках.";
 const SUBMIT = "Записать сделку в симуляцию";
 const SAME_ORIGIN_TEXT = "Запрос отклонён проверкой источника. Откройте журнал по адресу операторского шлюза и повторите действие в этой вкладке.";
+const SCHEDULE_VOIDED_NOTE = "Матч не сыгран в течение 48 часов после записанного начала: сделка аннулирована по расписанию и не входит в кривые и знаменатели.";
+const RELEASE_NOTE = "Запись ещё занимает слот своего режима. Отмена освободит его для новой записи по этому матчу.";
 
 const HOUR = 3_600_000;
 /* Names without a single break opportunity and a price with a long fraction: the page must carry both whole. */
@@ -380,6 +382,67 @@ test("gateway: a 403 answer to the page is shown in Russian without the raw code
   await expect(page.getByRole("main")).not.toContainText("SAME_ORIGIN_REQUIRED");
   await expect(page.getByRole("button", { name: SUBMIT })).toBeEnabled();
   expect(await countTrades()).toBe(rowsBefore);
+});
+
+test("gateway: a trade voided by the schedule explains itself and its slot", async ({ page }, testInfo) => {
+  const DAY = 24 * HOUR;
+  const candidate = await seedJournalCandidate(database!, {
+    prefix: `jgw-void-${testInfo.project.name}-${process.pid}-${Date.now()}`,
+    kickoff: new Date(Date.now() + 2 * HOUR),
+  });
+  const { fixtureId, prefix } = candidate.seed;
+  const tradeId = `${prefix}-trade`;
+  // Inserted directly: the service stamps the current kickoff, and the match of this trade was due five days ago.
+  await insertPaperTradeRow(database!, {
+    id: tradeId,
+    fixtureId,
+    valueReceiptId: candidate.receiptId,
+    receipt: {
+      valueReceiptId: candidate.receiptId, action: "RECORD", stakeMode: "FLAT", stakeUnits: "1",
+      kickoffAtRecord: new Date(Date.now() - 5 * DAY).toISOString(),
+    },
+  });
+  // The match moves seven days ahead. kickoffUtc is a timestamp without time zone: store the UTC wall clock explicitly.
+  await database!.$executeRawUnsafe(
+    `UPDATE "Fixture" SET "kickoffUtc"=($2::timestamptz AT TIME ZONE 'UTC') WHERE id=$1`, fixtureId, new Date(Date.now() + 7 * DAY).toISOString(),
+  );
+
+  const card = chainCard(page, candidate);
+  const panel = page.locator("#journal-correction-panel");
+  const flatSlot = (journal: JournalResponse) => journal.availableReceipts
+    .find((entry) => entry.receiptId === candidate.receiptId)?.previews.find((preview) => preview.stakeMode === "FLAT");
+
+  await openJournal(page);
+  const voided = await readJournal(page);
+  expect(voided.policy).toMatchObject({ scheduleVoidVersion: "schedule-void-v1", scheduleVoidWindowHours: 48 });
+  expect(ownChain(voided, candidate).rows.map((row) => [row.tradeId, row.status, row.voidReason, row.releasable, row.correctable]))
+    .toEqual([[tradeId, "VOIDED", "SCHEDULE", true, false]]);
+  expect(flatSlot(voided)).toMatchObject({ occupied: true });
+  await expect(card.locator("li.journal-row .state-chip").first()).toHaveText("Аннулирована");
+  await expect(card.getByText(SCHEDULE_VOIDED_NOTE, { exact: true })).toBeVisible();
+  await expect(card.getByText(RELEASE_NOTE, { exact: true })).toBeVisible();
+
+  // A releasable record takes a cancel and nothing else (D-21).
+  await expect(card.getByRole("button", { name: "Изменить режим ставки" })).toHaveCount(0);
+  await expect(card.getByRole("button")).toHaveCount(1);
+  await card.getByRole("button", { name: "Отменить сделку" }).click();
+  await expect(panel.getByRole("heading", { name: "Отмена сделки" })).toBeFocused();
+  await panel.getByRole("radio", { name: "передумал" }).check();
+  const cancelled = tradeWrite(page);
+  await panel.getByRole("button", { name: "Подтвердить отмену сделки" }).click();
+  const cancelResponse = await cancelled;
+  expect(cancelResponse.status()).toBe(201);
+  expect(await cancelResponse.json()).toMatchObject({ created: true, action: "CANCEL", stakeUnits: null });
+  await expect(card.getByText("Отмена записана. Сделка не входит в статистику.", { exact: true })).toBeFocused();
+  await expect(panel).toHaveCount(0);
+  await expect(card.locator("li.journal-row .state-chip").first()).toHaveText("Отменена оператором");
+  await expect(card.getByText(RELEASE_NOTE, { exact: true })).toHaveCount(0);
+  await expect(card.getByRole("button")).toHaveCount(0);
+
+  const released = await readJournal(page);
+  expect(ownChain(released, candidate).rows.map((row) => [row.status, row.releasable])).toEqual([["CANCELLED", false], ["CANCEL_RECORD", false]]);
+  expect(flatSlot(released)).toMatchObject({ occupied: false, refusal: null });
+  expect(await countTrades({ fixtureId })).toBe(2);
 });
 
 const WIDTHS = [320, 375, 768, 1440] as const;

@@ -1,10 +1,11 @@
 /**
  * История цепочек и панели исправления (16-UI-SPEC.md, Section C, D-13, D-14, D-21, D-22). Все строки видны сразу: заменённые,
  * отменённые и отменяющие записи не сворачиваются и не скрываются. Порядок цепочек и строк задаёт API. Можно ли исправить
- * запись, решает только поле `correctable` ответа: время начала матча здесь ни с чем не сравнивается, а окончательный отказ
- * даёт сервер. Исправление это всегда новая запись; подтверждается оно внутри страницы.
+ * запись, решают только поля ответа: `correctable` открывает смену режима и отмену, `releasable` только отмену записи,
+ * аннулированной по расписанию. Время начала матча здесь ни с чем не сравнивается, а окончательный отказ даёт сервер.
+ * Исправление это всегда новая запись; подтверждается оно внутри страницы.
  */
-import type { JournalChain, JournalCommand, JournalCorrectionReason, JournalStakePreview, JournalTradeRow } from "@bet-stats/domain";
+import type { JournalChain, JournalCommand, JournalCorrectionReason, JournalPolicyInfo, JournalStakePreview, JournalTradeRow } from "@bet-stats/domain";
 import type { FormEvent, ReactNode, Ref } from "react";
 
 import { financialOutcomeLabel, oddsMarketLabel, selectionLabelFor } from "../../../components/enum-labels";
@@ -12,8 +13,8 @@ import { formatCapturedWarsaw, formatKickoffWarsaw } from "../../../components/t
 import type { JournalStakeChoice } from "./journal-entry-form";
 import {
   JOURNAL_COPY, JOURNAL_REASON_TEXT, JOURNAL_STATUS_CHIP, JOURNAL_STOPPED_FIXTURE_STATUSES, JOURNAL_TRADES_COPY, cancellationReasonText,
-  correctionReasonText, fixtureStatusNote, flatPreviewText, journalRefusalText, kellyFractionSign, kellyPreviewText, newModeLabel, signedUnits, stakeModeChip,
-  type JournalMutationMessage,
+  correctionReasonText, fixtureStatusNote, flatPreviewText, journalRefusalText, kellyFractionSign, kellyPreviewText, newModeLabel, scheduleVoidedNote,
+  signedUnits, stakeModeChip, stoppedMatchNote, type JournalMutationMessage,
 } from "./journal-labels";
 import { JournalChip } from "./journal-series";
 
@@ -214,12 +215,13 @@ function outcomeOf(row: JournalTradeRow): readonly [string, string] {
   }
 }
 
-function notesOf(row: JournalTradeRow, fixtureStatus: string): readonly string[] {
+function notesOf(row: JournalTradeRow, fixtureStatus: string, voidWindowHours: number): readonly string[] {
   switch (row.status) {
     case "PENDING":
-      return [fixtureStatusNote(fixtureStatus), ...(JOURNAL_STOPPED_FIXTURE_STATUSES.includes(fixtureStatus) ? [JOURNAL_TRADES_COPY.stoppedMatchNote] : [])];
+      return [fixtureStatusNote(fixtureStatus), ...(JOURNAL_STOPPED_FIXTURE_STATUSES.includes(fixtureStatus) ? [stoppedMatchNote(voidWindowHours)] : [])];
     case "VOIDED":
-      return [JOURNAL_TRADES_COPY.voidedNote];
+      if (row.voidReason !== "SCHEDULE") return [JOURNAL_TRADES_COPY.voidedNote];
+      return [scheduleVoidedNote(voidWindowHours), ...(row.releasable ? [JOURNAL_TRADES_COPY.releaseNote] : [])];
     case "REPLACED":
       return [JOURNAL_TRADES_COPY.replacedNote];
     case "CANCELLED":
@@ -274,6 +276,8 @@ type CorrectionActions = Omit<JournalCorrectionState, "headingRef" | "resultRef"
 
 interface ChainProps {
   readonly chain: JournalChain;
+  /** Правила журнала из ответа: из них берётся срок аннулирования по расписанию. */
+  readonly policy: JournalPolicyInfo;
   readonly correction: CorrectionActions;
   readonly staleAlertId: string | null;
   readonly headingRef: JournalCorrectionState["headingRef"];
@@ -284,10 +288,12 @@ interface RowProps extends ChainProps {
   readonly text: ChainText;
 }
 
-function Row({ chain, row, text, correction, staleAlertId, headingRef }: RowProps) {
+function Row({ chain, policy, row, text, correction, staleAlertId, headingRef }: RowProps) {
   const chip = JOURNAL_STATUS_CHIP[row.status];
   const [outcome, result] = outcomeOf(row);
-  const draft = row.correctable && correction.draft?.tradeId === row.tradeId ? correction.draft : null;
+  const opened = correction.draft?.tradeId === row.tradeId ? correction.draft : null;
+  /* У releasable-записи есть только отмена: панель смены режима для неё не рисуется. */
+  const draft = opened !== null && (row.correctable || (row.releasable && opened.kind === "cancel")) ? opened : null;
   const trigger = (kind: JournalCorrectionKind, label: string) => {
     const expanded = draft?.kind === kind;
     return (
@@ -317,12 +323,12 @@ function Row({ chain, row, text, correction, staleAlertId, headingRef }: RowProp
         )}
         <Fact label={JOURNAL_TRADES_COPY.factRecorded}><time dateTime={row.recordedAt}>{formatCapturedWarsaw(row.recordedAt)}</time></Fact>
       </dl>
-      {notesOf(row, chain.fixtureStatus).map((note) => <p key={note} className="journal-note">{note}</p>)}
+      {notesOf(row, chain.fixtureStatus, policy.scheduleVoidWindowHours).map((note) => <p key={note} className="journal-note">{note}</p>)}
       <RowDetails row={row} market={chain.market} />
       <RowLinks row={row} fixtureId={chain.fixtureId} text={text} />
-      {row.correctable ? (
+      {row.correctable || row.releasable ? (
         <div className="journal-actions">
-          {trigger("mode", JOURNAL_TRADES_COPY.changeModeAction)}
+          {row.correctable ? trigger("mode", JOURNAL_TRADES_COPY.changeModeAction) : null}
           {trigger("cancel", JOURNAL_TRADES_COPY.cancelAction)}
         </div>
       ) : isActive(row) ? <p className="journal-note">{JOURNAL_TRADES_COPY.immutableNote}</p> : null}
@@ -334,7 +340,7 @@ function Row({ chain, row, text, correction, staleAlertId, headingRef }: RowProp
   );
 }
 
-function Chain({ chain, correction, staleAlertId, headingRef, resultRef }: ChainProps & { readonly resultRef: JournalCorrectionState["resultRef"] }) {
+function Chain({ chain, policy, correction, staleAlertId, headingRef, resultRef }: ChainProps & { readonly resultRef: JournalCorrectionState["resultRef"] }) {
   const text: ChainText = {
     match: `${chain.homeTeam} — ${chain.awayTeam}`,
     pick: `${oddsMarketLabel(chain.market)}, ${selectionLabelFor(chain.market, chain.selection)}`,
@@ -347,7 +353,7 @@ function Chain({ chain, correction, staleAlertId, headingRef, resultRef }: Chain
       <p className="journal-pick">{`${oddsMarketLabel(chain.market)} · ${selectionLabelFor(chain.market, chain.selection)}`}</p>
       <ol className="journal-rows">
         {chain.rows.map((row) => (
-          <Row key={row.tradeId} chain={chain} row={row} text={text} correction={correction} staleAlertId={staleAlertId} headingRef={headingRef} />
+          <Row key={row.tradeId} chain={chain} policy={policy} row={row} text={text} correction={correction} staleAlertId={staleAlertId} headingRef={headingRef} />
         ))}
       </ol>
       {/* Область итога всегда в разметке цепочки; фокус переходит на сообщение после успешного исправления. */}
@@ -363,7 +369,14 @@ function Chain({ chain, correction, staleAlertId, headingRef, resultRef }: Chain
   );
 }
 
-export function JournalTrades({ chains, correction, staleAlertId }: { chains: readonly JournalChain[]; correction: JournalCorrectionState; staleAlertId: string | null }) {
+export interface JournalTradesProps {
+  readonly chains: readonly JournalChain[];
+  readonly policy: JournalPolicyInfo;
+  readonly correction: JournalCorrectionState;
+  readonly staleAlertId: string | null;
+}
+
+export function JournalTrades({ chains, policy, correction, staleAlertId }: JournalTradesProps) {
   const { headingRef, resultRef, ...actions } = correction;
   return (
     <section className="panel--grid" aria-labelledby="journal-trades-heading">
@@ -371,7 +384,7 @@ export function JournalTrades({ chains, correction, staleAlertId }: { chains: re
       <p>{JOURNAL_TRADES_COPY.intro}</p>
       <ol className="journal-chains">
         {chains.map((chain) => (
-          <Chain key={chain.chainId} chain={chain} correction={actions} staleAlertId={staleAlertId} headingRef={headingRef} resultRef={resultRef} />
+          <Chain key={chain.chainId} chain={chain} policy={policy} correction={actions} staleAlertId={staleAlertId} headingRef={headingRef} resultRef={resultRef} />
         ))}
       </ol>
     </section>

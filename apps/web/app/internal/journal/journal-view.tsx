@@ -94,7 +94,7 @@ export function JournalView({ view, refreshing, onRefresh, entry, correction }: 
           {view.data.state === "EMPTY" ? <EmptyJournal hasReceipts={view.data.availableReceipts.length > 0} /> : null}
           {/* Две серии всегда в порядке ответа и друг под другом; общего итога нет (D-10). */}
           {view.data.series.map((series) => <JournalSeriesSection key={series.stakeMode} series={series} policy={view.data.policy} />)}
-          {view.data.chains.length > 0 ? <JournalTrades chains={view.data.chains} correction={correction} staleAlertId={staleAlertId} /> : null}
+          {view.data.chains.length > 0 ? <JournalTrades chains={view.data.chains} policy={view.data.policy} correction={correction} staleAlertId={staleAlertId} /> : null}
           <p className="journal-links">
             {/* Обычная ссылка с полной загрузкой, как и остальные ссылки журнала. */}
             <a href="/methodology#journal">{JOURNAL_SERIES_COPY.methodologyLink}</a>

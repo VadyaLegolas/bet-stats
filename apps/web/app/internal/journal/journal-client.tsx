@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { JournalCommand, JournalResponse } from "@bet-stats/domain";
+import type { JournalAction, JournalCommand, JournalResponse } from "@bet-stats/domain";
 
 import type { JournalStakeChoice } from "./journal-entry-form";
 import { journalMutationMessage, type JournalMutationMessage } from "./journal-labels";
@@ -28,11 +28,13 @@ export function nextJournalView(previous: JournalViewState, data: JournalRespons
 }
 
 /**
- * Остаётся ли открытая панель исправления после повторного чтения. Решает только поле `correctable` ответа. Без новых
- * данных (чтение не удалось) на странице прежняя запись, и панель не закрывается.
+ * Остаётся ли открытая панель исправления после повторного чтения. Решают только поля ответа: `correctable`, а для отмены
+ * ещё и `releasable` (запись, аннулированную по расписанию, можно только отменить). Без новых данных (чтение не удалось)
+ * на странице прежняя запись, и панель не закрывается.
  */
-export function isCorrectable(data: JournalResponse | null, tradeId: string): boolean {
-  return data === null || data.chains.some((chain) => chain.rows.some((row) => row.tradeId === tradeId && row.correctable));
+export function isCorrectable(data: JournalResponse | null, tradeId: string, action: JournalAction): boolean {
+  return data === null || data.chains.some((chain) => chain.rows.some((row) =>
+    row.tradeId === tradeId && (row.correctable || (action === "CANCEL" && row.releasable))));
 }
 
 const browserFetch: typeof fetch = (input, init) => fetch(input, init);
@@ -171,7 +173,7 @@ export function JournalClient() {
   const submitCorrection = (chainId: string, command: JournalCommand) => {
     void write(command, (message) => setCorrectionResult({ chainId, message }), (success, data) => {
       // Панель закрывается после успеха и тогда, когда новые данные больше не позволяют исправить эту запись.
-      if (!success && isCorrectable(data, command.supersedesPaperTradeId ?? "")) return;
+      if (!success && isCorrectable(data, command.supersedesPaperTradeId ?? "", command.action)) return;
       setDraft(null);
       setFocusRequest({ target: "correction-result" });
     });

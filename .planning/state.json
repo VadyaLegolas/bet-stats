@@ -36,28 +36,28 @@
     {
       "number": "13",
       "name": "CLV Price Diary",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "14",
       "name": "Asian Handicap and Exact Score Markets",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "15",
       "name": "7-Day Value Scanner",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "16",
       "name": "Paper-Trading Journal",
-      "status": "pending"
+      "status": "in_progress"
     }
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step (verify)",
-    "reason": "Phase 6 of 10 · 50% · ready to verify"
+    "label": "Advance to the next step",
+    "reason": "Phase 10 of 10 · 80% · executing"
   },
-  "updated_at": "2026-11-24T11:29:43.281Z"
+  "updated_at": "2026-11-29T15:15:45.063Z"
 }

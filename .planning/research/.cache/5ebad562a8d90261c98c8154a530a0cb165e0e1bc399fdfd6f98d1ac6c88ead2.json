@@ -1,0 +1,1 @@
+{"content":"OWASP CSRF cheat sheet: reject state-changing cross-site requests by Sec-Fetch-Site; fallback to Origin verification is mandatory; missing headers and Origin null are not evidence of same origin; fail closed for sensitive endpoints.","source":"web","provider":"webfetch","confidence":"LOW","fetched_at":"2026-11-28T16:34:10.970Z","ttl":86400000,"kind":"web"}

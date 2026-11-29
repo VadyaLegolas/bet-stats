@@ -237,7 +237,7 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
   3. Trades are append-only with supersession corrections (a mutation-rejection test proves it in CI), the journal is clearly labeled as a simulation with Russian units/simulation vocabulary and no deposit or withdrawal verbs, and journal data never leaks into public read models or the privacy-sensitive contour.
 
 **Notes / research flags**: `PaperTrade` append-only DDL with FK Restrict to `valueReceiptId`; JournalModule behind the existing OperatorGuard contour; `/internal/journal` page. Kelly ≤ ¼ is descriptive, never advice. Extend the RG copy suite in this phase.
-**Plans**: 13/14 plans executed: 9 executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07), 2 gap closure plans (16-10 and 16-11 executed), 3 UAT gap closure plans (16-12, 16-13, 16-14 planned)
+**Plans**: 14/14 plans executed: 9 executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07), 2 gap closure plans (16-10 and 16-11 executed), 3 UAT gap closure plans (16-12, 16-13, 16-14 planned)
 
 Plans:
 **Wave 1**
@@ -268,7 +268,7 @@ Plans:
 
 - [x] 16-12-PLAN.md — WR-02: the operator gateway forbids framing on every HTTP response; unit, real-gateway and browser tests
 - [x] 16-13-PLAN.md — Cancelled and postponed matches: decision checkpoint, read-time schedule void rule and slot release, proofs on real PostgreSQL
-- [ ] 16-14-PLAN.md — Journal page, methodology and operator note for the void rule; full phase gate with end-to-end specs
+- [x] 16-14-PLAN.md — Journal page, methodology and operator note for the void rule; full phase gate with end-to-end specs
 
 **UI hint**: yes
 
@@ -293,4 +293,4 @@ Plans:
 | 13. CLV Price Diary | 4/4 | Complete    | 2026-11-24 |
 | 14. Asian Handicap and Exact Score Markets | 9/9 | Complete    | 2026-11-25 |
 | 15. 7-Day Value Scanner | 6/6 | Complete    | 2026-11-28 |
-| 16. Paper-Trading Journal | 13/14 | In Progress | - |
+| 16. Paper-Trading Journal | 14/14 | In Progress | - |

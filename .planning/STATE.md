@@ -4,12 +4,12 @@ milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
 current_plan: 12
-status: executing
+status: verifying
 stopped_at: 16-14 halted at the end-to-end gate (see 16-14-SUMMARY.md)
-last_updated: "2026-11-29T18:24:20.236Z"
+last_updated: "2026-11-29T18:48:06.518Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 16 execution started
-state_head: f0c33628cf037b11c1c8668a726d13a0e31674d5
+state_head: 7a20f0b71e48ab23f97cc3a2a00956b2cb5d7bc7
 progress:
   total_phases: 10
   completed_phases: 8
@@ -33,7 +33,7 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 Phase: 16 (Paper-Trading Journal) — EXECUTING
 Current Plan: 12
 Total Plans in Phase: 3
-Status: Executing Phase 16
+Status: Phase complete — ready for verification
 Last activity: 2026-11-29 — Phase 16 execution started
 
 Progress: [████████░░] 80%
@@ -433,7 +433,7 @@ None yet.
   /fixtures reloads left the quota unchanged at 75/100; enrichment queue stayed empty across sweep
   ticks. Do NOT re-enable FIXTURES_AUTO_SYNC without user consent.
 - Phase 16: миграция 20261128_phase16_paper_trades не применялась агентом к постоянной базе; перед запуском стека с новым кодом нужна свежая резервная копия (docs/journal-operator.md)
-- 16-14 halted: e2e журнала и методологии на f0c3362 трижды красный при нехватке памяти машины (17/18 лучший результат); остальные пять команд гейта зелёные. Отдельно требует решения: /internal/operations/gateway на порту web выдаёт operator_token без проверки (по коду)
+- Phase 16: /internal/operations/gateway на порту web выдаёт operator_token без проверки (по коду); пользователь 2026-11-29 решил оставить, риск записан в 16-SECURITY.md. Гейт 16-14 закрыт: e2e 18 из 18 на 7a20f0b
 
 ### Quick Tasks Completed
 

@@ -7,6 +7,9 @@ const protectedPrefixes = [
   "/internal-api/operations",
   "/internal/journal",
   "/internal-api/journal",
+  "/internal/reconciliation",
+  "/internal-api/reconciliation",
+  "/internal-api/provider-logo",
   // These spend the provider allowance, and the web proxy attaches the operator credential to whatever reaches it.
   "/internal-api/fixtures/sync",
   "/internal-api/fixtures/results-sync",

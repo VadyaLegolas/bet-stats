@@ -24,13 +24,18 @@ describe("operator gateway security", () => {
     "/internal-api/fixtures/sync",
     "/internal-api/fixtures/sync/",
     "/internal-api/fixtures/results-sync",
+    "/internal/reconciliation",
+    "/internal-api/reconciliation",
+    "/internal-api/reconciliation/case-1/approve",
+    "/internal-api/provider-logo/reference",
   ])("protects %s", (path) => expect(isProtectedPath(path)).toBe(true));
 
   it.each([
     "/",
     "/fixtures",
     "/teams/t/evidence",
-    "/internal/reconciliation",
+    "/internal/reconciliations",
+    "/internal-api/provider-logos",
     "/internal/pipeline/replayer",
     "/internal-api/pipeline/replay-preview",
     "/internal/operation",

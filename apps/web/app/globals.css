@@ -1864,6 +1864,8 @@ details.scanner-stale[open] > summary { margin-block-end: var(--space-4); }
 /* minmax(0, 1fr): без него длинное название в select растягивает колонку и всю страницу на 320 px. */
 .journal .panel--grid { grid-template-columns: minmax(0, 1fr); }
 .journal select, .journal fieldset { width: 100%; min-width: 0; }
+/* Расстояние во внутреннем стеке панели задаёт только зазор сетки (--space-4): поля абзацев и подзаголовков не складываются с ним. */
+.journal .panel--grid > :where(h3, h4, p) { margin-block: 0; }
 .journal-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
@@ -1905,6 +1907,9 @@ details.scanner-stale[open] > summary { margin-block-end: var(--space-4); }
 .journal-rows { gap: var(--space-4); }
 .journal-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
 .journal-row + .journal-row { border-block-start: 1px solid var(--color-border); padding-block-start: var(--space-4); }
+/* Названия команд и выбор переносятся внутри слова: без этого длинное слово в заголовке цепочки расширило бы страницу. */
+.journal-chain > h3, .journal-pick { margin: 0; overflow-wrap: anywhere; }
+.journal-pick { font-size: 20px; font-weight: 600; line-height: 1.2; }
 .journal-chart { margin: 0; min-width: 0; }
 .journal-chart svg { display: block; width: 100%; height: 160px; }
 .journal-line { fill: none; stroke: var(--color-text); }
@@ -1913,7 +1918,9 @@ details.scanner-stale[open] > summary { margin-block-end: var(--space-4); }
 .journal-scroll { position: relative; container-type: inline-size; }
 .journal-table { min-width: 40rem; }
 .journal-table caption { width: 100cqw; text-align: start; padding-block-end: var(--space-2); }
-.journal-table th, .journal-table td { padding: var(--space-3); }
+/* Узкий экран задаёт section overflow-wrap: anywhere, и ячейки наследуют его: слова рвались бы посередине. Широкой
+   таблице это не нужно, она прокручивается в своей области. */
+.journal-table th, .journal-table td { padding: var(--space-3); overflow-wrap: normal; }
 .journal-table td, .journal-table tbody th { font-size: 14px; line-height: 1.4; }
 .journal-actions, .journal-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; }
 .journal-ops-link a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }

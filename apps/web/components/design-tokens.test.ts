@@ -315,6 +315,12 @@ describe("design tokens: journal block", () => {
     expect(cells).toMatch(/line-height:\s*1\.4\s*;/);
   });
 
+  it("keeps words whole in table cells and wraps long names in a chain heading", () => {
+    expect(rule("\\.journal-table th,\\s*\\.journal-table td")).toMatch(/overflow-wrap:\s*normal\s*;/);
+    expect(rule("\\.journal-chain > h3,\\s*\\.journal-pick")).toMatch(/overflow-wrap:\s*anywhere\s*;/);
+    expect(rule("\\.journal-pick")).toMatch(/font-size:\s*20px\s*;/);
+  });
+
   it("keeps controls, summaries, choices and links at least 44 px high and the radio 20 px", () => {
     expect(rule("\\.journal button,\\s*\\.journal select,\\s*\\.journal summary")).toMatch(/min-height:\s*44px\s*;/);
     expect(rule("\\.journal a")).toMatch(/min-height:\s*44px\s*;/);

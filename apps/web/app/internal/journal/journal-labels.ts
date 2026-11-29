@@ -3,7 +3,10 @@
  * union домена: новый код без русской подписи ломает сборку, а неизвестный код из ответа никогда не показывается как есть.
  * Из домена берутся только типы.
  */
-import type { JournalCommand, JournalPolicySplit, JournalRefusalCode, JournalRequestErrorCode, JournalStakeMode } from "@bet-stats/domain";
+import type {
+  JournalCommand, JournalCorrectionReason, JournalKellyFraction, JournalPolicySplit, JournalRefusalCode, JournalRequestErrorCode, JournalRowStatus,
+  JournalStakeMode,
+} from "@bet-stats/domain";
 
 import { STATUS_LABELS } from "../../fixtures/status-labels";
 import type { JournalSubmitOutcome } from "./journal-types";
@@ -136,7 +139,83 @@ export const curveCaption = (start: string, zeroLine: boolean): string =>
 export const curveTableRegion = (seriesName: string): string => `${seriesName}: значения кривых`;
 export const curveTableCaption = (seriesName: string): string => `${seriesName}: точки кривых`;
 
+/** Тексты истории цепочек и панелей исправления (Section C, D-21, D-22). */
+export const JOURNAL_TRADES_COPY = {
+  heading: "Сделки",
+  intro: "Новые цепочки сверху. В статистику входит только действующая запись каждой цепочки.",
+  factStake: "Ставка, юн.",
+  factOutcome: "Итог",
+  factResult: "Результат в юнитах",
+  factRecorded: "Записана",
+  noOutcome: "Нет итога",
+  voidedOutcome: "Аннулирована",
+  voidedResult: "Не входит в расчёт",
+  excluded: "Не входит в статистику",
+  voidedNote: "Расчёт матча признан незачётным: сделка не входит в кривые и знаменатели.",
+  replacedNote: "Действует более новая запись этой цепочки.",
+  stoppedMatchNote: "Итог по такому матчу сейчас не загружается: сделка остаётся в ожидании.",
+  immutableNote: "Матч начался или рассчитан: запись неизменна.",
+  details: "Подробности записи",
+  factOptimalFraction: "f*",
+  factBankrollBasis: "Банкролл-основа, юн.",
+  factKellyFraction: "Доля Келли",
+  factTrade: "Запись",
+  factVersions: "Версии",
+  resultsLink: "Ведомость результатов",
+  changeModeAction: "Изменить режим ставки",
+  cancelAction: "Отменить сделку",
+  cancelHeading: "Отмена сделки",
+  cancelText: "Отмена добавит новую запись. Прежняя запись останется в истории с пометкой и не войдёт в статистику. Отменить отмену нельзя: сделку можно только записать заново до начала матча.",
+  confirmCancel: "Подтвердить отмену сделки",
+  keepTrade: "Оставить сделку",
+  modeHeading: "Изменение режима ставки",
+  modeText: "Будет добавлена новая запись по той же квитанции, ставка рассчитается заново на момент исправления. Квитанцию изменить нельзя: отмените сделку с причиной «не та квитанция» и запишите новую.",
+  newModeLegend: "Новый режим",
+  reasonLegend: "Причина",
+  currentMode: "текущий",
+  occupiedByOther: "режим занят другой записью",
+  confirmMode: "Подтвердить новый режим",
+  keepMode: "Не изменять",
+  reasonMissing: "Выберите причину.",
+  modeMissing: "Выберите новый режим.",
+} as const;
+
+export const JOURNAL_STATUS_CHIP: Readonly<Record<JournalRowStatus, Readonly<{ label: string; tone: "neutral" | "info" | "warning" }>>> = {
+  PENDING: { label: "В ожидании", tone: "info" },
+  SETTLED: { label: "Рассчитана", tone: "neutral" },
+  VOIDED: { label: "Аннулирована", tone: "warning" },
+  REPLACED: { label: "Заменена", tone: "neutral" },
+  CANCELLED: { label: "Отменена оператором", tone: "neutral" },
+  CANCEL_RECORD: { label: "Запись об отмене", tone: "neutral" },
+};
+
+export const JOURNAL_REASON_TEXT: Readonly<Record<JournalCorrectionReason, string>> = {
+  INPUT_ERROR: "ошибка ввода",
+  WRONG_RECEIPT: "не та квитанция",
+  CHANGED_MIND: "передумал",
+};
+
+/** Статусы матча, по которым приём результатов сейчас не загружает итог (D-13). */
+export const JOURNAL_STOPPED_FIXTURE_STATUSES: readonly string[] = ["POSTPONED", "CANCELLED", "SUSPENDED"];
+
+export const correctionReasonText = (reason: JournalCorrectionReason): string => `Причина: ${JOURNAL_REASON_TEXT[reason]}`;
+export const cancellationReasonText = (reason: JournalCorrectionReason): string => `Причина отмены: ${JOURNAL_REASON_TEXT[reason]}`;
+export const fixtureStatusNote = (status: string): string => `Статус матча: ${journalFixtureStatusLabel(status)}.`;
+
 const KELLY_FRACTION_SIGN = { QUARTER: "¼", EIGHTH: "⅛" } as const;
+
+export const kellyFractionSign = (fraction: JournalKellyFraction): string => KELLY_FRACTION_SIGN[fraction];
+
+/** Чип режима записи. У записи об отмене Келли доли нет. */
+export function stakeModeChip(stakeMode: JournalStakeMode, fraction: JournalKellyFraction | null): string {
+  if (stakeMode === "FLAT") return "Фиксированная ставка";
+  return fraction === null ? "Келли" : `Келли ${KELLY_FRACTION_SIGN[fraction]}`;
+}
+
+/** Вариант нового режима в панели исправления. */
+export function newModeLabel(fraction: JournalKellyFraction | null): string {
+  return fraction === null ? JOURNAL_COPY.stakeModeFlat : `${JOURNAL_COPY.stakeModeKelly} ${KELLY_FRACTION_SIGN[fraction]}`;
+}
 
 /** «Ставка, если записать сейчас: 1.0000 юн.» — значение приходит от сервера готовой строкой. */
 export function flatPreviewText(stakeUnits: string): string {

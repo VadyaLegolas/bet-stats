@@ -9,6 +9,7 @@ import { formatCapturedWarsaw } from "../../../components/time-format";
 import { JournalEntryForm, type JournalEntryState } from "./journal-entry-form";
 import { JOURNAL_COPY, JOURNAL_SERIES_COPY } from "./journal-labels";
 import { JournalChip, JournalSeriesSection } from "./journal-series";
+import { JournalTrades, type JournalCorrectionState } from "./journal-trades";
 
 export type JournalViewState =
   | { readonly kind: "loading" }
@@ -21,6 +22,7 @@ export interface JournalViewProps {
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
   readonly entry: JournalEntryState;
+  readonly correction: JournalCorrectionState;
 }
 
 const STALE_ALERT_ID = "journal-stale-alert";
@@ -67,7 +69,9 @@ function EmptyJournal({ hasReceipts }: { hasReceipts: boolean }) {
   );
 }
 
-export function JournalView({ view, refreshing, onRefresh, entry }: JournalViewProps) {
+export function JournalView({ view, refreshing, onRefresh, entry, correction }: JournalViewProps) {
+  /* Пока показаны устаревшие данные, запись и исправления отключены и ссылаются на это предупреждение. */
+  const staleAlertId = view.kind === "ready" && view.stale ? STALE_ALERT_ID : null;
   return (
     <div className="page-stack journal">
       <header>
@@ -86,10 +90,11 @@ export function JournalView({ view, refreshing, onRefresh, entry }: JournalViewP
       {view.kind === "ready" ? (
         <>
           {view.stale ? <StaleAlert generatedAt={view.data.generatedAt} /> : null}
-          <JournalEntryForm {...entry} receipts={view.data.availableReceipts} requestedReceipt={view.data.requestedReceipt} staleAlertId={view.stale ? STALE_ALERT_ID : null} />
+          <JournalEntryForm {...entry} receipts={view.data.availableReceipts} requestedReceipt={view.data.requestedReceipt} staleAlertId={staleAlertId} />
           {view.data.state === "EMPTY" ? <EmptyJournal hasReceipts={view.data.availableReceipts.length > 0} /> : null}
           {/* Две серии всегда в порядке ответа и друг под другом; общего итога нет (D-10). */}
           {view.data.series.map((series) => <JournalSeriesSection key={series.stakeMode} series={series} policy={view.data.policy} />)}
+          {view.data.chains.length > 0 ? <JournalTrades chains={view.data.chains} correction={correction} staleAlertId={staleAlertId} /> : null}
           <p className="journal-links">
             {/* Обычная ссылка с полной загрузкой, как и остальные ссылки журнала. */}
             <a href="/methodology#journal">{JOURNAL_SERIES_COPY.methodologyLink}</a>

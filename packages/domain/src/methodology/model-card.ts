@@ -15,7 +15,7 @@ import {
 } from "../forecast/config.js";
 import { DIXON_COLES_CONVENTION } from "../forecast/dixon-coles.js";
 import { DEFAULT_FORECAST_MODEL_VERSION } from "../forecast/model-version.js";
-import { JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1 } from "../journal/policy.js";
+import { JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, JOURNAL_SCHEDULE_VOID_RULE } from "../journal/policy.js";
 import { AH_LINES_VERSION } from "../markets/ah-lines.js";
 import { AH_SETTLEMENT_VERSION } from "../markets/asian-handicap.js";
 import { EXACT_SCORE_BUCKETS_VERSION } from "../markets/exact-score.js";
@@ -40,7 +40,7 @@ export const MODEL_CARD_SECTION_IDS = [
 ] as const;
 
 export const MODEL_CARD = Object.freeze({
-  version: "model-card-v1.5.0",
+  version: "model-card-v1.6.0",
   effectiveDate: "2026-11-29",
   currentModel: Object.freeze({
     modelVersion: DEFAULT_FORECAST_MODEL_VERSION,
@@ -238,14 +238,15 @@ export const MODEL_CARD = Object.freeze({
       `У каждой из двух серий свой виртуальный банкролл: ${JOURNAL_POLICY_V1.startingBankrollUnits} условных юнитов на старте. Фиксированная ставка равна ${JOURNAL_POLICY_V1.flatStakeUnits} юниту, доли Келли равны ¼ (по умолчанию) и ⅛. Общего итога по двум сериям нет.`,
       `Ставка Келли равна доле, умноженной на f* и на реализованный банкролл серии в момент записи, с округлением вниз до ${JOURNAL_POLICY_V1.stakeDecimalPlaces} знаков. Открытые позиции из банкролла-основы не вычитаются. Это описание модели, а не совет.`,
       "Итог берётся из сохранённого расчёта по квитанции. Исправление результата матча меняет показатели через новый расчёт, сама сделка не меняется.",
-      "Записи не редактируются: отмена или смена режима это новая запись и только до начала матча.",
+      "Записи не редактируются: отмена или смена режима это новая запись и только до начала матча. Исключение: сделку, аннулированную по расписанию, можно отменить, пока новое начало матча впереди.",
       "Yield равен результату в юнитах, делённому на сумму рассчитанных ставок. ROI равен результату в юнитах, делённому на стартовый банкролл. Оба показателя считаются раздельно по правилам расчёта.",
       `Просадка это разница между наибольшим достигнутым банкроллом (пик начинается со ${JOURNAL_POLICY_V1.startingBankrollUnits}) и текущим. Максимальная просадка в юнитах и в процентах определяется независимо.`,
       "Сделки в ожидании, аннулированные, отменённые и заменённые записи не входят в кривые и знаменатели. Возврат ставки входит в знаменатель со своей ставкой и нулевым результатом.",
       `Yield и ROI показываются от ${JOURNAL_POLICY_V1.sampleGate} рассчитанных сделок в разрезе серии и правил расчёта. Кривые и просадка показываются всегда как факты.`,
+      `Если с записанного начала матча прошло больше ${JOURNAL_SCHEDULE_VOID_RULE.windowHours} часов, а в этот срок матч не сыгран (перенесён на более позднее время либо отмечен перенесённым или отменённым без результата), сделка аннулирована по правилу ${JOURNAL_SCHEDULE_VOID_RULE.version} и не входит в кривые и знаменатели. Матч, сыгранный позже этого срока, такую сделку не рассчитывает.`,
     ]),
     limitations: Object.freeze([
-      "Сейчас загружаются только завершённые матчи, поэтому сделки по отменённым и перенесённым матчам остаются в ожидании.",
+      "Статус «перенесён» или «отменён» и новое время начала появляются только после синхронизации матчей: пока она не выполнена, такая сделка остаётся в ожидании.",
       "Симуляция не учитывает лимиты букмекера, изменение коэффициента и исполнение ставки.",
       "Малые выборки шумные и не говорят о будущих результатах.",
     ]),
@@ -259,6 +260,13 @@ export const MODEL_CARD = Object.freeze({
     ]),
   }),
   changeHistory: Object.freeze([
+    Object.freeze({
+      version: "model-card-v1.6.0",
+      effectiveDate: "2026-11-29",
+      summary: `Журнал симуляции: сделка по матчу, не сыгранному в течение ${JOURNAL_SCHEDULE_VOID_RULE.windowHours} часов после записанного начала, аннулируется.`,
+      affected: JOURNAL_SCHEDULE_VOID_RULE.version,
+      interpretation: "Прогнозы, квитанции value, расчёты и сохранённые сделки не изменены: статус определяется при чтении, поэтому показатели журнала по уже записанным сделкам могут измениться.",
+    }),
     Object.freeze({
       version: "model-card-v1.5.0",
       effectiveDate: "2026-11-29",

@@ -99,7 +99,7 @@ describe("methodology design markup", () => {
     expect(section).toContain("Один источник");
     expect(section).toContain("Малые выборки");
     expect(section).toContain("no-vig-clv-v1");
-    expect(markup).toContain("model-card-v1.5.0");
+    expect(markup).toContain("model-card-v1.6.0");
   });
 
   it("publishes the extended-markets section between calibration and CLV with the corrected tail wording and honest limits", () => {
@@ -126,6 +126,10 @@ describe("methodology design markup", () => {
     expect(markup.indexOf('<section id="journal"')).toBeGreaterThan(markup.indexOf('id="clv-technical"'));
     expect(markup.indexOf('<section id="journal"')).toBeLessThan(markup.indexOf('<section id="responsible-use"'));
     for (const text of [block.intro, ...block.method, "Ограничения:", ...block.limitations, ...block.formulas]) expect(section).toContain(text);
+    expect(block.method).toHaveLength(9);
+    expect(section).toContain("по правилу schedule-void-v1");
+    expect(block.limitations[0]).toContain("новое время начала появляются только после синхронизации матчей");
+    expect(section).toContain(`Ограничения:${block.limitations[0]}`);
     expect(html).toMatch(/<details id="journal-technical" class="well"><summary>Технические подробности<\/summary>/);
     expect(html).toContain(`<code>${block.policyVersion}</code>`);
     expect(html).toContain(`<code>${block.kellyVersion}</code>`);

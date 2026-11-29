@@ -65,7 +65,7 @@ test("versioned model card presents plain-language and exact technical evidence"
 
   const changes = page.locator("#change-history article");
   await expect(changes).toHaveCount(MODEL_CARD.changeHistory.length);
-  await expect(changes).toHaveCount(7);
+  await expect(changes).toHaveCount(8);
   const effectiveDates = await changes.locator("time").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("datetime")));
   expect(effectiveDates).toEqual([...effectiveDates].sort().reverse());
 

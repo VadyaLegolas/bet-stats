@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 29
+open_count: 30
 waived_count: 0
 fixed_count: 4
-total_count: 33
-last_updated: 2026-11-29T05:10:44.326Z
+total_count: 34
+last_updated: 2026-11-29T10:39:56.453Z
 ---
 
 # Broken Windows Ledger
@@ -48,6 +48,7 @@ last_updated: 2026-11-29T05:10:44.326Z
 | 31 | 16 | stub | apps/web/app/internal/journal/journal-client.tsx |  | Minimal journal page body (chains and stake only); replaced by the full view in plan 16-05 | fixed |  | 2026-11-28T23:08:24.053Z | 2026-11-29T01:31:06.716Z |
 | 32 | 16 | stub | apps/web/app/internal/journal/journal-view.tsx |  | Journal page does not render the two series or the trade history yet; plan 16-06 adds them after the entry form | fixed |  | 2026-11-29T01:31:08.003Z | 2026-11-29T03:20:21.995Z |
 | 33 | 16 | unmet-truth | tests/integration/calibration-schema.test.ts | 220 | pnpm test:integration:docker is not green: 4 calibration tests time out at 5000 ms (reproduced on d5939dd) and the run exceeds the 20 minute limit | open |  | 2026-11-29T05:10:44.326Z |  |
+| 34 | 16 | unmet-truth | tests/integration/calibration-runtime.test.ts | 106 | pnpm test:integration:docker is not green after plan 16-11: calibration-runtime reads a job snapshot before its state and gets a null returnvalue (1 failed, 895 passed) | open |  | 2026-11-29T10:39:56.453Z |  |
 
 ````json
 [
@@ -451,6 +452,19 @@ last_updated: 2026-11-29T05:10:44.326Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-11-29T05:10:44.326Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 34,
+    "kind": "unmet-truth",
+    "phase": "16",
+    "file": "tests/integration/calibration-runtime.test.ts",
+    "line": 106,
+    "description": "pnpm test:integration:docker is not green after plan 16-11: calibration-runtime reads a job snapshot before its state and gets a null returnvalue (1 failed, 895 passed)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-29T10:39:56.453Z",
     "resolved_at": null,
     "milestone": "v1.1"
   }

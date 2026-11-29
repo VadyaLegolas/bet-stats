@@ -384,6 +384,7 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: 16-10 P-02 (ждёт подтверждения пользователя): матч закрыт для записи, когда наступило любое известное время начала, если только последним расписанием, увиденным до него, не было действующее
 - [Phase 16]: 16-10 P-03 (ждёт подтверждения пользователя): сделка без kickoffAtRecord судится по текущему времени начала и истории расписания
 - [Phase 16]: 16-10 P-04 (ждёт подтверждения пользователя): триггер читает только текущее время начала; часть truth 08-3 о триггере открыта, override не записан
+- [Phase 16]: 16-11: интеграционный гейт записан красным; calibration-runtime вне объёма плана не менялся, повторный полный прогон не делался
 
 ### Pending Todos
 
@@ -420,7 +421,7 @@ None yet.
   `POST /internal/fixtures/results-sync` (operator headers via curl.exe). Verified: two full
   /fixtures reloads left the quota unchanged at 75/100; enrichment queue stayed empty across sweep
   ticks. Do NOT re-enable FIXTURES_AUTO_SYNC without user consent.
-- Phase 16 gate: pnpm test:integration:docker не зелёный (866 passed, 4 failed по тайм-ауту 5000 мс в тестах калибровки, 29.6 мин при лимите 20 мин; воспроизводится на d5939dd)
+- Phase 16 gate (16-11 blocked): pnpm test:integration:docker на a52ee3e не зелёный (895 passed, 1 failed: calibration-runtime.test.ts, гонка getJob/getState в самом тесте; 1230 с). Четыре прежних тайм-аута калибровки устранены. Нужно решение пользователя: исправить тест, разрешить повторный прогон или записать override (16-11-SUMMARY.md)
 - Phase 16: миграция 20261128_phase16_paper_trades не применялась агентом к постоянной базе; перед запуском стека с новым кодом нужна свежая резервная копия (docs/journal-operator.md)
 
 ### Quick Tasks Completed
@@ -504,6 +505,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T10:04:42.719Z
-Stopped at: Completed 16-10-PLAN.md
+Last session: 2026-11-29T10:41:00.000Z
+Stopped at: Blocked at 16-11-PLAN.md Task 2 (integration gate red: calibration-runtime)
 Resume file: None

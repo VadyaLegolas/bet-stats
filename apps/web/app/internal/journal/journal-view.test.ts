@@ -508,7 +508,7 @@ describe("JournalEntryForm: a new record (Section A, D-06, D-08)", () => {
     expect(radio(markup, "FLAT")).toContain('checked=""');
     expect(isDisabled(submitButton(markup))).toBe(false);
     expect(submitButton(markup)).toContain("Записать сделку в симуляцию");
-    expect(markup).toContain("Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча.");
+    expect(markup).toContain("Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча. Исключение: сделку, аннулированную по расписанию, можно отменить, пока новое начало матча впереди.</p>");
     expect(markup).toContain('<div role="status" class="status-line"></div>');
   });
 
@@ -989,7 +989,12 @@ const ROW_EXPECTATIONS: readonly (readonly [string, string, string, string | nul
   ["cancel", "Запись об отмене", "neutral", null, null, null],
 ];
 
-const POSTPONED_NOTE = "Итог по такому матчу сейчас не загружается: сделка остаётся в ожидании.";
+/* Тексты аннулирования по расписанию: число часов приходит из policy ответа. */
+const stoppedNote = (hours: number): string => `Если матч не будет сыгран в течение ${hours} часов после записанного начала, сделка будет аннулирована. До этого она остаётся в ожидании.`;
+const scheduleVoidNote = (hours: number): string => `Матч не сыгран в течение ${hours} часов после записанного начала: сделка аннулирована по расписанию и не входит в кривые и знаменатели.`;
+const RESULT_VOID_NOTE = "Расчёт матча признан незачётным: сделка не входит в кривые и знаменатели.";
+const RELEASE_NOTE = "Запись ещё занимает слот своего режима. Отмена освободит его для новой записи по этому матчу.";
+const POSTPONED_NOTE = stoppedNote(48);
 const IMMUTABLE_NOTE = "Матч начался, прежнее время его начала уже наступило или матч рассчитан: запись неизменна.";
 
 describe("JournalTrades: correction chains (D-13, D-14, D-21, D-22)", () => {
@@ -1045,6 +1050,7 @@ describe("JournalTrades: correction chains (D-13, D-14, D-21, D-22)", () => {
     const scheduled = rowOf(page(ready(response([trade("a")]))), "a");
     expect(scheduled).toContain("Статус матча: запланирован.");
     expect(scheduled).not.toContain(POSTPONED_NOTE);
+    expect(scheduled).not.toContain("аннулирована");
     const unknown = rowOf(page(ready(response([trade("a", { fixtureStatus: "ABANDONED" })]))), "a");
     expect(unknown).toContain("Статус матча: статус неизвестен.");
     expect(unknown).not.toContain("ABANDONED");
@@ -1284,12 +1290,102 @@ describe("JournalCorrectionPanel: cancel and mode change (D-21)", () => {
   });
 });
 
+/** Начало, после которого прошло больше окна: 26 ноября при «сейчас» 1 декабря. */
+const MISSED = new Date("2026-11-26T12:00:00.000Z");
+
+/** Перенос за окно (слот можно освободить), отмена с прошедшим началом, незачёт по результату и перенос в пределах окна. */
+const SCHEDULE_TRADES: readonly JournalTradeFact[] = [
+  trade("moved", { recordedKickoffAt: MISSED, kickoffAt: new Date("2026-12-09T18:00:00.000Z") }),
+  trade("off", { kickoffAt: MISSED, fixtureStatus: "CANCELLED" }),
+  trade("void", { ...VOIDED, ...PAST, fixtureSettled: true }),
+  trade("waiting", { ...PAST, fixtureStatus: "POSTPONED" }),
+];
+
+const withWindow = (data: JournalResponse, hours: number): JournalResponse => ({ ...data, policy: { ...data.policy, scheduleVoidWindowHours: hours } });
+const buttonsIn = (markup: string): string[] => [...markup.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]!);
+
+describe("JournalTrades: matches voided by the schedule (D-19, D-21, D-24)", () => {
+  it.each([48, 72])("names the window of %i hours from the response in the pending and the voided notes", (hours) => {
+    const markup = page(ready(withWindow(response(SCHEDULE_TRADES), hours)));
+    expect(rowOf(markup, "waiting")).toContain("Статус матча: перенесён.");
+    expect(rowOf(markup, "waiting")).toContain(`>${stoppedNote(hours)}</p>`);
+    for (const id of ["moved", "off"]) expect(rowOf(markup, id)).toContain(`>${scheduleVoidNote(hours)}</p>`);
+    expect(markup).not.toContain("сейчас не загружается");
+  });
+
+  it("explains each voided row by its own reason", () => {
+    const data = response(SCHEDULE_TRADES);
+    expect(data.chains.flatMap((chain) => chain.rows.map((row) => [row.tradeId, row.status, row.voidReason, row.releasable])).sort()).toEqual([
+      ["moved", "VOIDED", "SCHEDULE", true],
+      ["off", "VOIDED", "SCHEDULE", false],
+      ["void", "VOIDED", "RESULT", false],
+      ["waiting", "PENDING", null, false],
+    ]);
+    const markup = page(ready(data));
+    for (const id of ["moved", "off"]) {
+      expect(rowOf(markup, id)).toContain("Аннулирована</span>");
+      expect(rowOf(markup, id)).not.toContain(RESULT_VOID_NOTE);
+    }
+    expect(rowOf(markup, "void")).toContain(`>${RESULT_VOID_NOTE}</p>`);
+    expect(rowOf(markup, "void")).not.toContain("по расписанию");
+    expect(rowOf(markup, "moved")).toContain(`>${RELEASE_NOTE}</p>`);
+    expect(occurrences(markup, RELEASE_NOTE)).toBe(1);
+  });
+
+  it("offers only a cancel on a releasable row, without the immutability note", () => {
+    const markup = page(ready(response(SCHEDULE_TRADES)));
+    const row = rowOf(markup, "moved");
+    expect(buttonsIn(row)).toEqual(["Отменить сделку"]);
+    expect(buttonOf(row, "Отменить сделку")).toContain('class="btn-secondary btn-compact"');
+    expect(buttonOf(row, "Отменить сделку")).toContain('aria-expanded="false"');
+    expect(isDisabled(buttonOf(row, "Отменить сделку"))).toBe(false);
+    expect(row).not.toContain(IMMUTABLE_NOTE);
+    expect(panelOf(markup)).toBe("");
+  });
+
+  it("keeps a voided row that cannot be released immutable and without buttons", () => {
+    const markup = page(ready(response(SCHEDULE_TRADES)));
+    for (const id of ["off", "void"]) {
+      expect(buttonsIn(rowOf(markup, id))).toEqual([]);
+      expect(rowOf(markup, id)).toContain(IMMUTABLE_NOTE);
+      expect(panelOf(page(ready(response(SCHEDULE_TRADES)), {}, false, { draft: draftFor("cancel", { tradeId: id }) }))).toBe("");
+    }
+  });
+
+  it("disables the cancel of a releasable row during a write and while the data are stale", () => {
+    const busy = page(ready(response(SCHEDULE_TRADES)), {}, false, { pending: true });
+    expect(isDisabled(buttonOf(rowOf(busy, "moved"), "Отменить сделку"))).toBe(true);
+    const stale = buttonOf(rowOf(page(ready(response(SCHEDULE_TRADES), true)), "moved"), "Отменить сделку");
+    expect(isDisabled(stale)).toBe(true);
+    expect(stale).toContain('aria-describedby="journal-stale-alert"');
+  });
+
+  it("draws the cancel panel under a releasable row and never the mode panel", () => {
+    const data = response(SCHEDULE_TRADES);
+    const cancel = openPage(draftFor("cancel", { tradeId: "moved" }), data);
+    expect(panelOf(rowOf(cancel, "moved"))).toContain(">Отмена сделки</h4>");
+    expect(buttonOf(rowOf(cancel, "moved"), "Отменить сделку")).toContain('aria-expanded="true"');
+    const mode = openPage(draftFor("mode", { tradeId: "moved" }), data);
+    expect(panelOf(mode)).toBe("");
+    expect(buttonOf(rowOf(mode, "moved"), "Отменить сделку")).toContain('aria-expanded="false"');
+  });
+});
+
 describe("journal client and trades sources (D-01, D-21)", () => {
   it("keeps the panel only while the reread data still allow the correction", () => {
     const data = response(HISTORY);
-    expect(isCorrectable(data, "new")).toBe(true);
-    for (const id of ["old", "pending", "cancel", "missing"]) expect(isCorrectable(data, id)).toBe(false);
-    expect(isCorrectable(null, "new")).toBe(true);
+    for (const action of ["CANCEL", "RECORD"] as const) {
+      expect(isCorrectable(data, "new", action)).toBe(true);
+      for (const id of ["old", "pending", "cancel", "missing"]) expect(isCorrectable(data, id, action)).toBe(false);
+      expect(isCorrectable(null, "new", action)).toBe(true);
+    }
+  });
+
+  it("keeps the cancel panel of a releasable row open, but not a mode change of it", () => {
+    const data = response(SCHEDULE_TRADES);
+    expect(isCorrectable(data, "moved", "CANCEL")).toBe(true);
+    expect(isCorrectable(data, "moved", "RECORD")).toBe(false);
+    for (const id of ["off", "void"]) expect(isCorrectable(data, id, "CANCEL")).toBe(false);
   });
 
   it("confirms inside the page and never compares the kickoff with the clock", () => {

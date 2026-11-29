@@ -3,19 +3,19 @@ import { Decimal } from "decimal.js";
 import { FLAT_ONE_UNIT_POLICY_VERSION, FLAT_ONE_UNIT_V2_POLICY_VERSION } from "../evaluation/financial.js";
 import { AH_RESULTS, type AhResult } from "../markets/asian-handicap.js";
 import type { SettlementPolicy } from "../markets/settlement.js";
-import { isJournalTradeFrozen, type JournalScheduleSighting } from "./admission.js";
+import { isJournalSlotReleasable, isJournalTradeFrozen, isJournalTradeVoidedBySchedule, type JournalScheduleSighting } from "./admission.js";
 import type {
   JournalAction, JournalChain, JournalCorrectionReason, JournalCurvePoint, JournalKellyFraction, JournalPolicySplit, JournalRange,
-  JournalRowStatus, JournalSeries, JournalStakeMode, JournalState, JournalTradeRow,
+  JournalRowStatus, JournalSeries, JournalStakeMode, JournalState, JournalTradeRow, JournalVoidReason,
 } from "./contract.js";
 import { JOURNAL_POLICY_V1 } from "./policy.js";
 
 /**
  * Statuses, series, curves, drawdown, yield, ROI and correction chains of the journal (D-10, D-13..D-17, D-21, D-22).
- * Everything is derived at read time from the stored trade rows and the head settlement receipt of each receipt: the
- * journal never computes an outcome of its own. Excluded rows stay counted and visible; a stored value that cannot be
- * read is a typed error, never a silently missing trade. There is no total across series or settlement policies.
- * Pure functions only.
+ * Everything is derived at read time from the stored trade rows, the head settlement receipt of each receipt and the
+ * schedule of its fixture: the journal never computes an outcome of its own, and voiding a trade whose match was not
+ * played in time settles nothing. Excluded rows stay counted and visible; a stored value that cannot be read is a typed
+ * error, never a silently missing trade. There is no total across series or settlement policies. Pure functions only.
  */
 
 export interface JournalSettlementFact {
@@ -52,6 +52,8 @@ export interface JournalTradeFact {
   readonly fixtureStatus: string;
   /** True when the fixture has any result or settlement receipt. */
   readonly fixtureSettled: boolean;
+  /** The kickoff of the match the head settlement receipt scored; null when it scored none. */
+  readonly resultKickoffAt: Date | null;
   readonly market: string;
   readonly selection: string;
   readonly decimalOdds: string;
@@ -86,6 +88,7 @@ interface ClassifiedTrade {
   readonly fact: JournalTradeFact;
   readonly successor: JournalTradeFact | null;
   readonly status: JournalRowStatus;
+  readonly voidReason: JournalVoidReason | null;
   readonly settled: SettledFacts | null;
 }
 
@@ -128,37 +131,38 @@ function successorsOf(facts: readonly JournalTradeFact[]): ReadonlyMap<string, J
 }
 
 /**
- * Order of the rules (D-13): a cancel record; a superseded record; then the head settlement receipt. A missing or
- * pending receipt is pending, a non-scored one voids the trade even if an older value settlement exists, and a scoreable
- * one settles the trade only with its own value settlement.
+ * Order of the rules (D-13): a cancel record; a superseded record; a non-scored head settlement receipt, which voids the
+ * trade even if an older value settlement exists; the schedule void, which wins over a later settlement; then the head
+ * receipt: a missing or pending one is pending, and a scoreable one settles the trade only with its own value settlement.
  */
-function classify(fact: JournalTradeFact, successor: JournalTradeFact | null): ClassifiedTrade {
-  const row = (status: JournalRowStatus, settled: SettledFacts | null = null): ClassifiedTrade => ({ fact, successor, status, settled });
+function classify(fact: JournalTradeFact, successor: JournalTradeFact | null, now: Date): ClassifiedTrade {
+  const row = (status: JournalRowStatus, settled: SettledFacts | null = null): ClassifiedTrade => ({ fact, successor, status, voidReason: null, settled });
+  const voided = (voidReason: JournalVoidReason): ClassifiedTrade => ({ ...row("VOIDED"), voidReason });
   if (fact.action === "CANCEL") return row("CANCEL_RECORD");
   if (successor !== null) return row(successor.action === "CANCEL" ? "CANCELLED" : "REPLACED");
   const stake = amount(fact.stakeUnits);
   switch (fact.scoreability) {
+    case "NON_SCORED":
+      return voided("RESULT");
     case null:
     case "PENDING":
-      return row("PENDING");
-    case "NON_SCORED":
-      return row("VOIDED");
     case "SCOREABLE":
       break;
     default:
       return fail("UNKNOWN_SCOREABILITY");
   }
-  if (fact.settlement === null) return row("PENDING");
+  if (isJournalTradeVoidedBySchedule(fact, now)) return voided("SCHEDULE");
+  if (fact.scoreability !== "SCOREABLE" || fact.settlement === null) return row("PENDING");
   const policyVersion = POLICY_ORDER.find((known) => known === fact.settlement!.policyVersion) ?? fail("UNKNOWN_SETTLEMENT_POLICY");
-  if (fact.settlement.result === "VOID") return row("VOIDED");
+  if (fact.settlement.result === "VOID") return voided("RESULT");
   const result = AH_RESULTS.find((known) => known === fact.settlement!.result) ?? fail("UNKNOWN_SETTLEMENT_RESULT");
   const unitResult = amount(fact.settlement.profitUnits);
   return row("SETTLED", { result, policyVersion, stake, unitResult, resultUnits: stake.times(unitResult) });
 }
 
-function classifyAll(facts: readonly JournalTradeFact[]): readonly ClassifiedTrade[] {
+function classifyAll(facts: readonly JournalTradeFact[], now: Date): readonly ClassifiedTrade[] {
   const successors = successorsOf(facts);
-  return facts.map((fact) => classify(fact, successors.get(fact.tradeId) ?? null));
+  return facts.map((fact) => classify(fact, successors.get(fact.tradeId) ?? null, now));
 }
 
 function compareIds(left: string, right: string): number {
@@ -258,8 +262,8 @@ function splitOf(settled: readonly SettledTrade[], policyVersion: SettlementPoli
 }
 
 /** One of the two independent series (D-10), each with its own bankroll. */
-export function buildJournalSeries(facts: readonly JournalTradeFact[], stakeMode: JournalStakeMode): JournalSeries {
-  const trades = classifyAll(facts).filter((trade) => trade.fact.stakeMode === stakeMode);
+export function buildJournalSeries(facts: readonly JournalTradeFact[], stakeMode: JournalStakeMode, now: Date): JournalSeries {
+  const trades = classifyAll(facts, now).filter((trade) => trade.fact.stakeMode === stakeMode);
   const withStatus = (status: JournalRowStatus) => trades.filter((trade) => trade.status === status);
   const pending = withStatus("PENDING");
   const counts = { settled: withStatus("SETTLED").length, pending: pending.length, voided: withStatus("VOIDED").length, cancelled: withStatus("CANCELLED").length };
@@ -283,11 +287,11 @@ export function buildJournalSeries(facts: readonly JournalTradeFact[], stakeMode
  * The exact realised bankroll of one series: the starting bankroll plus the results of its active settled trades, not
  * rounded. Open positions are not subtracted (D-11).
  */
-export function realizedBankrollUnits(facts: readonly JournalTradeFact[], stakeMode: JournalStakeMode): string {
-  return realized(settledOf(classifyAll(facts).filter((trade) => trade.fact.stakeMode === stakeMode))).toFixed();
+export function realizedBankrollUnits(facts: readonly JournalTradeFact[], stakeMode: JournalStakeMode, now: Date): string {
+  return realized(settledOf(classifyAll(facts, now).filter((trade) => trade.fact.stakeMode === stakeMode))).toFixed();
 }
 
-function rowOf({ fact, successor, status, settled }: ClassifiedTrade, now: Date): JournalTradeRow {
+function rowOf({ fact, successor, status, voidReason, settled }: ClassifiedTrade, now: Date): JournalTradeRow {
   // A cancel record carries no stake, odds or probability of its own; the contract keeps the last two as text.
   const cancelRecord = status === "CANCEL_RECORD";
   return {
@@ -295,6 +299,9 @@ function rowOf({ fact, successor, status, settled }: ClassifiedTrade, now: Date)
     receiptId: fact.receiptId,
     action: fact.action,
     status,
+    voidReason,
+    // D-21 exception: only the active record; false for an unreadable clock.
+    releasable: fact.action === "RECORD" && successor === null && isJournalSlotReleasable(fact, now),
     stakeMode: fact.stakeMode,
     kellyFraction: fact.kellyFraction,
     correctionReason: fact.correctionReason,
@@ -321,7 +328,7 @@ function rowOf({ fact, successor, status, settled }: ClassifiedTrade, now: Date)
  * follow the supersession order, oldest first; chains come newest first by their latest row.
  */
 export function buildJournalChains(facts: readonly JournalTradeFact[], now: Date): readonly JournalChain[] {
-  const classified = new Map(classifyAll(facts).map((trade) => [trade.fact.tradeId, trade]));
+  const classified = new Map(classifyAll(facts, now).map((trade) => [trade.fact.tradeId, trade]));
   const successors = successorsOf(facts);
   const chains = facts
     .filter((fact) => fact.supersedesPaperTradeId === null || !classified.has(fact.supersedesPaperTradeId))

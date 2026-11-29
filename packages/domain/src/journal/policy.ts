@@ -18,3 +18,10 @@ export const JOURNAL_POLICY_V1 = /*#__PURE__*/ Object.freeze({
 } as const);
 
 export const JOURNAL_KELLY_VERSION = "kelly-v1";
+
+/**
+ * A trade is voided when its match was not played within `windowHours` of the kickoff it was decided by (D-13 as amended).
+ * The rule is applied on every read and is stored in no row, so it needs neither a new `journal-policy` version nor a
+ * migration; changing it changes what every stored trade reads as, so a change needs a new rule version.
+ */
+export const JOURNAL_SCHEDULE_VOID_RULE = /*#__PURE__*/ Object.freeze({ version: "schedule-void-v1", windowHours: 48 } as const);

@@ -47,7 +47,7 @@ function trade(tradeId: string, overrides: Partial<JournalTradeFact> = {}): Jour
   return {
     tradeId, receiptId: `value_${tradeId}`, action: "RECORD", stakeMode: "FLAT", kellyFraction: null, supersedesPaperTradeId: null, correctionReason: null,
     stakeUnits: "1", kellyOptimalFraction: null, bankrollBasisUnits: null, policyVersion: "journal-policy-v1", kellyVersion: null, recordedAt: RECORDED,
-    fixtureId: `fixture_${tradeId}`, homeTeam: "Home", awayTeam: "Away", competition: "League", kickoffAt: KICKOFF, recordedKickoffAt: null, scheduleSightings: [], fixtureStatus: "SCHEDULED", fixtureSettled: false,
+    fixtureId: `fixture_${tradeId}`, homeTeam: "Home", awayTeam: "Away", competition: "League", kickoffAt: KICKOFF, recordedKickoffAt: null, scheduleSightings: [], fixtureStatus: "SCHEDULED", fixtureSettled: false, resultKickoffAt: null,
     market: "ONE_X_TWO", selection: "HOME", decimalOdds: "2.4", modelProbability: "0.6", scoreability: null, settlement: null,
     ...overrides,
   };
@@ -58,8 +58,8 @@ const SETTLED: Partial<JournalTradeFact> = {
 };
 
 function response(trades: readonly JournalTradeFact[] = [], receipts: readonly JournalReceiptOption[] = [option(receiptFacts("value_one"))]): JournalResponse {
-  const bankrollUnits = realizedBankrollUnits(trades, "KELLY");
-  const series = JOURNAL_STAKE_MODES.map((stakeMode) => buildJournalSeries(trades, stakeMode));
+  const bankrollUnits = realizedBankrollUnits(trades, "KELLY", NOW);
+  const series = JOURNAL_STAKE_MODES.map((stakeMode) => buildJournalSeries(trades, stakeMode, NOW));
   const chains = buildJournalChains(trades, NOW).map((chain) => ({
     ...chain,
     rows: chain.rows.map((row) => row.correctable
@@ -69,7 +69,7 @@ function response(trades: readonly JournalTradeFact[] = [], receipts: readonly J
   return {
     state: journalStateOf(trades, series),
     generatedAt: NOW.toISOString(),
-    policy: { version: JOURNAL_POLICY_V1.version, kellyVersion: JOURNAL_KELLY_VERSION, startingBankrollUnits: "100", flatStakeUnits: "1", sampleGate: 30 },
+    policy: { version: JOURNAL_POLICY_V1.version, kellyVersion: JOURNAL_KELLY_VERSION, startingBankrollUnits: "100", flatStakeUnits: "1", sampleGate: 30, scheduleVoidVersion: "schedule-void-v1", scheduleVoidWindowHours: 48 },
     availableReceipts: receipts,
     requestedReceipt: null,
     series,
@@ -116,7 +116,39 @@ describe("parseJournalResponse: strict parsing of the read (D-19)", () => {
     expect(parseJournalResponse(wire(response([trade("a")])))?.state).toBe("NOTHING_SETTLED");
   });
 
+  it("accepts rows voided by their result and by the schedule, releasable or not", () => {
+    const passed = new Date("2026-11-26T12:00:00.000Z");
+    const data = response([
+      trade("moved", { recordedKickoffAt: passed, kickoffAt: new Date("2026-12-09T18:00:00.000Z"), recordedAt: new Date("2026-12-01T10:02:00.000Z") }),
+      trade("off", { kickoffAt: passed, fixtureStatus: "CANCELLED", recordedAt: new Date("2026-12-01T10:01:00.000Z") }),
+      trade("void", { ...VOIDED, fixtureSettled: true }),
+    ]);
+    expect(data.chains.flatMap((chain) => chain.rows.map((row) => [row.tradeId, row.status, row.voidReason, row.releasable]))).toEqual([
+      ["moved", "VOIDED", "SCHEDULE", true],
+      ["off", "VOIDED", "SCHEDULE", false],
+      ["void", "VOIDED", "RESULT", false],
+    ]);
+    expect(parseJournalResponse(wire(data))).toEqual(data);
+  });
+
+  /** Изменяет первую строку в ожидании: у неё есть ставка, поэтому ломается только проверяемое поле или сочетание. */
+  const onPendingRow = (mutate: (row: Json) => void) => (body: Json): void => {
+    mutate((body.chains as Json[]).flatMap((chain) => chain.rows as Json[]).find((row) => row.status === "PENDING")!);
+  };
+
   it.each<[string, (body: Json) => void]>([
+    ["a row without a void reason key", onPendingRow((row) => { delete row.voidReason; })],
+    ["a row without a releasable key", onPendingRow((row) => { delete row.releasable; })],
+    ["an unknown void reason", onPendingRow((row) => { row.status = "VOIDED"; row.voidReason = "WEATHER"; })],
+    ["a voided row without a void reason", onPendingRow((row) => { row.status = "VOIDED"; })],
+    ["a void reason on a row that is not voided", onPendingRow((row) => { row.voidReason = "SCHEDULE"; })],
+    ["a releasable row that is not voided", onPendingRow((row) => { row.releasable = true; })],
+    ["a releasable row voided by its result", onPendingRow((row) => { row.status = "VOIDED"; row.voidReason = "RESULT"; row.releasable = true; })],
+    ["a releasable flag that is not a boolean", onPendingRow((row) => { row.releasable = "no"; })],
+    ["a policy without the schedule void version", (body) => { delete body.policy.scheduleVoidVersion; }],
+    ["a policy without the schedule void window", (body) => { delete body.policy.scheduleVoidWindowHours; }],
+    ["a textual schedule void window", (body) => { body.policy.scheduleVoidWindowHours = "48"; }],
+    ["a fractional schedule void window", (body) => { body.policy.scheduleVoidWindowHours = 1.5; }],
     ["an extra top-level key", (body) => { body.total = "1"; }],
     ["a missing top-level key", (body) => { delete body.policy; }],
     ["an unknown journal state", (body) => { body.state = "UNAVAILABLE"; }],

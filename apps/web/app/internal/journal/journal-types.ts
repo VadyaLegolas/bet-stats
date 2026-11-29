@@ -8,7 +8,7 @@ import type {
   ForecastKind, JournalAction, JournalChain, JournalCommand, JournalCorrectionReason, JournalCurvePoint, JournalDrawdown, JournalKellyFraction,
   JournalMutationResult, JournalOutcome, JournalPolicyInfo, JournalPolicySplit, JournalRange, JournalReceiptOption, JournalRefusalCode,
   JournalRequestedReceipt, JournalResponse, JournalRowStatus, JournalSeries, JournalSeriesCounts, JournalSeriesState, JournalStakeMode,
-  JournalStakePreview, JournalState, JournalTradeRow,
+  JournalStakePreview, JournalState, JournalTradeRow, JournalVoidReason,
 } from "@bet-stats/domain";
 
 type Check = (value: unknown) => boolean;
@@ -18,6 +18,7 @@ type Codes<T extends string> = Readonly<Record<T, true>>;
 const STATES: Codes<JournalState> = { EMPTY: true, NOTHING_SETTLED: true, AVAILABLE: true };
 const SERIES_STATES: Codes<JournalSeriesState> = { NO_TRADES: true, NOTHING_SETTLED: true, AVAILABLE: true };
 const ROW_STATUSES: Codes<JournalRowStatus> = { PENDING: true, SETTLED: true, VOIDED: true, REPLACED: true, CANCELLED: true, CANCEL_RECORD: true };
+const VOID_REASONS: Codes<JournalVoidReason> = { RESULT: true, SCHEDULE: true };
 const ACTIONS: Codes<JournalAction> = { RECORD: true, CANCEL: true };
 const STAKE_MODES: Codes<JournalStakeMode> = { FLAT: true, KELLY: true };
 const KELLY_FRACTIONS: Codes<JournalKellyFraction> = { QUARTER: true, EIGHTH: true };
@@ -74,7 +75,10 @@ const preview = record<JournalStakePreview>(
 );
 const previews = ordered<JournalStakePreview>(preview, PREVIEW_ORDER, (entry) => `${entry.stakeMode}:${entry.kellyFraction}`);
 
-const policy = record<JournalPolicyInfo>({ version: text, kellyVersion: text, startingBankrollUnits: text, flatStakeUnits: text, sampleGate: count });
+const policy = record<JournalPolicyInfo>({
+  version: text, kellyVersion: text, startingBankrollUnits: text, flatStakeUnits: text, sampleGate: count,
+  scheduleVoidVersion: text, scheduleVoidWindowHours: count,
+});
 
 const receiptOption = record<JournalReceiptOption>({
   receiptId: text, fixtureId: text, kickoffAt: text, competition: text, homeTeam: text, awayTeam: text, market: text, selection: text,
@@ -110,15 +114,19 @@ const series = record<JournalSeries>(
 
 const tradeRow = record<JournalTradeRow>(
   {
-    tradeId: text, receiptId: text, action: code(ACTIONS), status: code(ROW_STATUSES), stakeMode: code(STAKE_MODES),
+    tradeId: text, receiptId: text, action: code(ACTIONS), status: code(ROW_STATUSES), voidReason: nullable(code(VOID_REASONS)), releasable: flag,
+    stakeMode: code(STAKE_MODES),
     kellyFraction: nullable(code(KELLY_FRACTIONS)), correctionReason: nullable(code(CORRECTION_REASONS)),
     cancellationReason: nullable(code(CORRECTION_REASONS)), stakeUnits: nullable(text), decimalOdds: text, modelProbability: text,
     outcome: nullable(code(OUTCOMES)), resultUnits: nullable(text), settlementPolicyVersion: nullable(code(SETTLEMENT_POLICIES)),
     kellyOptimalFraction: nullable(text), bankrollBasisUnits: nullable(text), policyVersion: text, kellyVersion: nullable(text), recordedAt: text,
     correctable: flag, correctionPreviews: nullable(previews),
   },
-  // Без ставки бывает только запись об отмене.
-  (entry) => (entry.status === "CANCEL_RECORD") === (entry.stakeUnits === null),
+  // Без ставки бывает только запись об отмене; причина аннулирования есть ровно у аннулированной строки, а освободить
+  // слот можно только у записи, аннулированной по расписанию.
+  (entry) => (entry.status === "CANCEL_RECORD") === (entry.stakeUnits === null)
+    && (entry.status === "VOIDED") === (entry.voidReason !== null)
+    && (!entry.releasable || entry.voidReason === "SCHEDULE"),
 );
 
 const chain = record<JournalChain>(

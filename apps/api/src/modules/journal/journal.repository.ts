@@ -87,7 +87,8 @@ function correctionTargetOf(trades: readonly JournalTradeFact[], tradeId: string
   return {
     tradeId, valueReceiptId: target.receiptId, action: target.action, stakeMode: target.stakeMode, kellyFraction: target.kellyFraction,
     superseded: trades.some((trade) => trade.supersedesPaperTradeId === tradeId), kickoffAt: target.kickoffAt, recordedKickoffAt: target.recordedKickoffAt,
-    scheduleSightings: target.scheduleSightings, fixtureSettled: target.fixtureSettled,
+    scheduleSightings: target.scheduleSightings, fixtureSettled: target.fixtureSettled, fixtureStatus: target.fixtureStatus,
+    scoreability: target.scoreability, resultKickoffAt: target.resultKickoffAt,
   };
 }
 
@@ -155,7 +156,9 @@ function toTradeFact({ settlementResult, settlementProfitUnits, settlementPolicy
  * Every journal row in one statement. The outcome comes from the head settlement receipt only (highest revision for the
  * fixture and forecast of the value receipt) and from the value settlement of exactly that receipt: after a correction to a
  * non-scored result the older value settlement stays stored but is not reached. The columns of a value settlement are
- * listed one by one (D-18). timestamptz is read AT TIME ZONE 'UTC'; kickoffUtc already holds the UTC wall clock.
+ * listed one by one (D-18). A scoreable head receipt also gives the kickoff of the match it scored, as its result version
+ * keeps it: the schedule void needs it, because synchronisation may not have updated the fixture. timestamptz is read
+ * AT TIME ZONE 'UTC'; kickoffUtc already holds the UTC wall clock.
  *
  * The schedule history of a fixture (D-05, D-21) joins every stored provider payload with the kickoffs stored in trade
  * receipts. A payload was seen at the earlier of its observation and the provider's own update time (both columns hold the
@@ -185,6 +188,7 @@ SELECT t.id AS "tradeId", t."valueReceiptId" AS "receiptId", t.action, t."stakeM
        (EXISTS (SELECT 1 FROM "ResultVersion" rv WHERE rv."fixtureId" = t."fixtureId")
          OR EXISTS (SELECT 1 FROM "SettlementReceipt" anyreceipt WHERE anyreceipt."fixtureId" = t."fixtureId")) AS "fixtureSettled",
        t.market, t.selection, sel."decimalOdds", vr."modelProbability", head.scoreability, t.receipt ->> 'kickoffAtRecord' AS "recordedKickoff",
+       (scored."effectiveAt" AT TIME ZONE 'UTC') AS "resultKickoffAt",
        settled.result AS "settlementResult", settled."profitUnits" AS "settlementProfitUnits",
        settled."policyVersion" AS "settlementPolicyVersion", COALESCE(sightings.sightings, '[]'::jsonb) AS "storedSightings"
 FROM "PaperTrade" t
@@ -196,10 +200,11 @@ JOIN "League" lg ON lg.id = fx."leagueId"
 LEFT JOIN sightings ON sightings."fixtureId" = t."fixtureId"
 LEFT JOIN "ManualOddsSelection" sel ON sel."oddsSnapshotId" = vr."oddsSnapshotId" AND sel.selection = vr.selection
 LEFT JOIN LATERAL (
-  SELECT sr.id, sr.scoreability FROM "SettlementReceipt" sr
+  SELECT sr.id, sr.scoreability, sr."resultVersionId" FROM "SettlementReceipt" sr
   WHERE sr."fixtureId" = vr."fixtureId" AND sr."forecastSnapshotId" = vr."forecastSnapshotId"
   ORDER BY sr.revision DESC LIMIT 1
 ) head ON true
+LEFT JOIN "ResultVersion" scored ON scored.id = head."resultVersionId" AND head.scoreability = 'SCOREABLE'
 LEFT JOIN LATERAL (
   SELECT vs.result, vs."profitUnits", vs."policyVersion" FROM "ValueSettlement" vs
   WHERE vs."settlementReceiptId" = head.id AND vs."valueReceiptId" = vr.id
@@ -306,7 +311,7 @@ async function recordTerms(reader: Reader, command: JournalCommand, trades: read
   const facts = await receiptFactsOf(reader, command.valueReceiptId);
   const admission = evaluateJournalAdmission(facts, now);
   if (facts === null || !admission.ok) throw refusal(admission.ok ? "RECEIPT_NOT_FOUND" : admission.code);
-  const bankrollUnits = command.stakeMode === "KELLY" ? realizedBankrollUnits(trades, "KELLY") : "0";
+  const bankrollUnits = command.stakeMode === "KELLY" ? realizedBankrollUnits(trades, "KELLY", now) : "0";
   const decision = decideJournalStake({ stakeMode: command.stakeMode, kellyFraction: command.kellyFraction, pricing: admission.pricing, bankrollUnits });
   if (!decision.ok) throw refusal(decision.code);
   return {

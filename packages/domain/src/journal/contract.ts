@@ -55,6 +55,10 @@ export type JournalRequestErrorCode = (typeof JOURNAL_REQUEST_ERROR_CODES)[numbe
 export const JOURNAL_ROW_STATUSES = /*#__PURE__*/ Object.freeze(["PENDING", "SETTLED", "VOIDED", "REPLACED", "CANCELLED", "CANCEL_RECORD"] as const);
 export type JournalRowStatus = (typeof JOURNAL_ROW_STATUSES)[number];
 
+/** Why a row is voided: its result is not scored, or its match was not played in time (the schedule void rule). */
+export const JOURNAL_VOID_REASONS = /*#__PURE__*/ Object.freeze(["RESULT", "SCHEDULE"] as const);
+export type JournalVoidReason = (typeof JOURNAL_VOID_REASONS)[number];
+
 /** "Unavailable" is decided by the page, never by the API (D-19). */
 export const JOURNAL_STATES = /*#__PURE__*/ Object.freeze(["EMPTY", "NOTHING_SETTLED", "AVAILABLE"] as const);
 export type JournalState = (typeof JOURNAL_STATES)[number];
@@ -80,6 +84,8 @@ export interface JournalPolicyInfo {
   readonly startingBankrollUnits: string;
   readonly flatStakeUnits: string;
   readonly sampleGate: number;
+  readonly scheduleVoidVersion: string;
+  readonly scheduleVoidWindowHours: number;
 }
 
 export interface JournalStakePreview {
@@ -177,6 +183,10 @@ export interface JournalTradeRow {
   readonly receiptId: string;
   readonly action: JournalAction;
   readonly status: JournalRowStatus;
+  /** Null unless the status is VOIDED. */
+  readonly voidReason: JournalVoidReason | null;
+  /** True for a record voided by schedule that a cancel may still close to free its slot. */
+  readonly releasable: boolean;
   readonly stakeMode: JournalStakeMode;
   readonly kellyFraction: JournalKellyFraction | null;
   readonly correctionReason: JournalCorrectionReason | null;

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, HttpException, Injectable,Logger, NotFoundException, Optional, ServiceUnavailableException, UnprocessableEntityException, type OnModuleDestroy } from "@nestjs/common";
 import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
 import {
-  JOURNAL_ID_PATTERN, JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, JOURNAL_REFUSAL_CODES, JOURNAL_STAKE_MODES,
+  JOURNAL_ID_PATTERN, JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, JOURNAL_REFUSAL_CODES, JOURNAL_SCHEDULE_VOID_RULE, JOURNAL_STAKE_MODES,
   buildJournalChains, buildJournalSeries, evaluateJournalAdmission, journalStateOf, parseJournalCommand, previewJournalStakes, realizedBankrollUnits,
   type ForecastKind, type JournalChain, type JournalMutationResult, type JournalPolicyInfo, type JournalReceiptFacts, type JournalReceiptOption,
   type JournalRefusalCode, type JournalResponse, type JournalStakeMode, type JournalTradeFact,
@@ -33,6 +33,8 @@ const POLICY: JournalPolicyInfo = Object.freeze({
   startingBankrollUnits: JOURNAL_POLICY_V1.startingBankrollUnits,
   flatStakeUnits: JOURNAL_POLICY_V1.flatStakeUnits,
   sampleGate: JOURNAL_POLICY_V1.sampleGate,
+  scheduleVoidVersion: JOURNAL_SCHEDULE_VOID_RULE.version,
+  scheduleVoidWindowHours: JOURNAL_SCHEDULE_VOID_RULE.windowHours,
 });
 
 /** The only accepted query of a read is one optional `receipt` identifier; a repeated key arrives as an array. */
@@ -70,7 +72,7 @@ function assembleJournal(input: Readonly<{
   now: Date;
 }>): JournalResponse {
   const { trades, receipts, requested, now } = input;
-  const bankrollUnits = realizedBankrollUnits(trades, "KELLY");
+  const bankrollUnits = realizedBankrollUnits(trades, "KELLY", now);
   const active = activeRecords(trades);
   const receiptById = new Map(receipts.map((facts) => [facts.receiptId, facts]));
   const admissionOf = (receiptId: string) => evaluateJournalAdmission(receiptById.get(receiptId) ?? null, now);
@@ -105,7 +107,7 @@ function assembleJournal(input: Readonly<{
       : row),
   }));
 
-  const series = JOURNAL_STAKE_MODES.map((stakeMode) => buildJournalSeries(trades, stakeMode));
+  const series = JOURNAL_STAKE_MODES.map((stakeMode) => buildJournalSeries(trades, stakeMode, now));
   const requestedAdmission = requested === null ? null : admissionOf(requested);
   return {
     state: journalStateOf(trades, series),

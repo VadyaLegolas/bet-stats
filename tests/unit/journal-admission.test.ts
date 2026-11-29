@@ -140,7 +140,7 @@ describe("journal admission (D-05)", () => {
 });
 
 function target(overrides: Partial<JournalCorrectionTarget> = {}): JournalCorrectionTarget {
-  return { tradeId: "paper_1", valueReceiptId: "value_1", action: "RECORD", stakeMode: "FLAT", kellyFraction: null, superseded: false, kickoffAt: KICKOFF, recordedKickoffAt: null, scheduleSightings: [], fixtureSettled: false, ...overrides };
+  return { tradeId: "paper_1", valueReceiptId: "value_1", action: "RECORD", stakeMode: "FLAT", kellyFraction: null, superseded: false, kickoffAt: KICKOFF, recordedKickoffAt: null, scheduleSightings: [], fixtureSettled: false, fixtureStatus: "SCHEDULED", scoreability: null, resultKickoffAt: null, ...overrides };
 }
 
 function cancel(overrides: Partial<JournalCommand> = {}): JournalCommand {
@@ -191,9 +191,11 @@ describe("journal correction rules (D-21)", () => {
     }
   });
 
-  it("does not ask for a fixture status: a postponed fixture that has not started can still be cancelled", () => {
-    expect(Object.keys(target())).not.toContain("fixtureStatus");
-    expect(evaluateJournalCorrection(target({ kickoffAt: new Date("2027-03-01T18:00:00.000Z") }), cancel(), NOW)).toEqual({ ok: true });
+  it("does not refuse by the fixture status: a postponed fixture that has not started can still be corrected", () => {
+    for (const fixtureStatus of ["SCHEDULED", "POSTPONED", "CANCELLED", "FINISHED", "UNKNOWN"]) {
+      const moved = target({ kickoffAt: new Date("2027-03-01T18:00:00.000Z"), fixtureStatus });
+      for (const command of [cancel(), replace()]) expect(evaluateJournalCorrection(moved, command, NOW), fixtureStatus).toEqual({ ok: true });
+    }
   });
 });
 

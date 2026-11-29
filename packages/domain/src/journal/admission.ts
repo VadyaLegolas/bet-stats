@@ -3,12 +3,13 @@ import { Decimal } from "decimal.js";
 import { AH_RESULTS, type AhResult } from "../markets/asian-handicap.js";
 import { marketFamilyOf } from "../markets/registry.js";
 import type { JournalAction, JournalCommand, JournalKellyFraction, JournalRefusalCode, JournalStakeMode } from "./contract.js";
+import { JOURNAL_SCHEDULE_VOID_RULE } from "./policy.js";
 
 /**
- * The one selection rule of the journal (D-05) and the rules of a correction (D-21). The list of recordable receipts,
- * the write and the stake preview all ask this module, so they cannot disagree. Time arrives only through `now`, and the
- * order of the checks is part of the contract (pinned by tests). Stored values are untrusted until validated here.
- * Pure functions only.
+ * The one selection rule of the journal (D-05), the schedule void of a trade (D-13) and the rules of a correction (D-21).
+ * The list of recordable receipts, the write, the stake preview and the read model all ask this module, so they cannot
+ * disagree. Time arrives only through `now`, and the order of the checks is part of the contract (pinned by tests).
+ * Stored values are untrusted until validated here. Pure functions only.
  */
 
 /** One time the system saw a kickoff for a fixture: a schedule a provider reported, or the one a stored trade was decided by. */
@@ -51,25 +52,41 @@ export type JournalPricing =
 
 export type JournalAdmission = Readonly<{ ok: true; pricing: JournalPricing }> | Readonly<{ ok: false; code: JournalRefusalCode }>;
 
-export interface JournalCorrectionTarget {
+/** The facts the schedule void of a stored trade is decided by. */
+export interface JournalScheduleVoidFacts {
+  /** The current kickoff of the fixture. */
+  readonly kickoffAt: Date;
+  /** The kickoff the trade was decided by, as stored with it; null for a trade stored without one. */
+  readonly recordedKickoffAt: Date | null;
+  /** The kickoff of the match the head settlement receipt scored; null when it scored none. */
+  readonly resultKickoffAt: Date | null;
+  readonly fixtureStatus: string;
+  /** True when the fixture has any result or settlement receipt. */
+  readonly fixtureSettled: boolean;
+  /** Scoreability of the head settlement receipt (highest revision), null when there is none. */
+  readonly scoreability: string | null;
+}
+
+export interface JournalCorrectionTarget extends JournalScheduleVoidFacts {
   readonly tradeId: string;
   readonly valueReceiptId: string;
   readonly action: JournalAction;
   readonly stakeMode: JournalStakeMode;
   readonly kellyFraction: JournalKellyFraction | null;
   readonly superseded: boolean;
-  readonly kickoffAt: Date;
-  /** The kickoff the trade was decided by, as stored with it; null for a trade stored without one. */
-  readonly recordedKickoffAt: Date | null;
   /** Every kickoff the system saw for the fixture, in no particular order. */
   readonly scheduleSightings: readonly JournalScheduleSighting[];
-  readonly fixtureSettled: boolean;
 }
 
 export type JournalCorrectionDecision = Readonly<{ ok: true }> | Readonly<{ ok: false; code: JournalRefusalCode }>;
 
 /** The settlement pipeline settles only these forecast kinds, so a trade on another kind would stay pending for ever. */
 const SETTLEABLE_FORECAST_KINDS: readonly string[] = /*#__PURE__*/ Object.freeze(["PRE_MATCH", "LINEUP_CONFIRMED"]);
+
+/** Fixture statuses that say a match without a result is not being played as scheduled. */
+export const JOURNAL_VOIDING_FIXTURE_STATUSES: readonly string[] = /*#__PURE__*/ Object.freeze(["POSTPONED", "CANCELLED"]);
+
+const HOUR_MS = 3_600_000;
 
 /** Unsigned decimal text, with the short exponent that Decimal prints for very small or very large values. */
 const STORED_DECIMAL_PATTERN = /^\d+(?:\.\d+)?(?:[eE][+-]?\d{1,3})?$/;
@@ -178,10 +195,37 @@ export function isJournalTradeFrozen(trade: Pick<JournalCorrectionTarget, "kicko
 }
 
 /**
+ * Whether a stored trade is voided because its match was not played in time (D-13 as amended). The window starts at the
+ * kickoff stored with the trade, or at the current one when none was stored, and nothing is voided before it has passed.
+ * After that the trade is voided when the match was played, or is now scheduled, later than the window (the result says
+ * when it was played; without one the schedule does), or when the fixture is postponed or cancelled and has no result. A
+ * match left "scheduled" without a result stays pending: its result may simply not be loaded. An unreadable instant
+ * voids nothing.
+ */
+export function isJournalTradeVoidedBySchedule(trade: JournalScheduleVoidFacts, now: Date): boolean {
+  const anchor = trade.recordedKickoffAt ?? trade.kickoffAt;
+  const deadline = new Date(anchor.getTime() + JOURNAL_SCHEDULE_VOID_RULE.windowHours * HOUR_MS);
+  if (!isBefore(deadline, now)) return false;
+  if (isBefore(deadline, trade.resultKickoffAt ?? trade.kickoffAt)) return true;
+  const withoutResult = trade.resultKickoffAt === null && (!trade.fixtureSettled || trade.scoreability === "PENDING");
+  return withoutResult && JOURNAL_VOIDING_FIXTURE_STATUSES.includes(trade.fixtureStatus);
+}
+
+/**
+ * Whether the slot of a record may be released by a cancel although the record is frozen: it is voided by schedule, the
+ * current kickoff is still ahead and the fixture has no result. The table trigger accepts a cancel under the same two
+ * last conditions.
+ */
+export function isJournalSlotReleasable(trade: JournalScheduleVoidFacts, now: Date): boolean {
+  return isJournalTradeVoidedBySchedule(trade, now) && !trade.fixtureSettled && isBefore(now, trade.kickoffAt);
+}
+
+/**
  * Whether `target` may be corrected by `command` (D-21): only the active end of a chain, on the same receipt, while the
  * trade is not frozen by a kickoff and before any result. A cancel keeps the stake mode; a replacement changes the mode
  * or the Kelly fraction. The fixture status is deliberately not asked: a postponed fixture that has not started can still
- * be cancelled.
+ * be cancelled. One exception to the freeze: a releasable record (see `isJournalSlotReleasable`) enters no figure of the
+ * journal, so a cancel of it changes no statistic and only frees its slot. It may not be replaced.
  */
 export function evaluateJournalCorrection(target: JournalCorrectionTarget | null, command: JournalCommand, now: Date): JournalCorrectionDecision {
   if (target === null) return refuse("TRADE_NOT_FOUND");
@@ -190,7 +234,8 @@ export function evaluateJournalCorrection(target: JournalCorrectionTarget | null
   const sameMode = command.stakeMode === target.stakeMode;
   const unchanged = sameMode && command.kellyFraction === target.kellyFraction;
   if (command.valueReceiptId !== target.valueReceiptId || (command.action === "CANCEL" ? !sameMode : unchanged)) return refuse("TRADE_NOT_CORRECTABLE");
-  if (isJournalTradeFrozen(target, now)) return refuse("FIXTURE_STARTED");
+  const releasing = command.action === "CANCEL" && isJournalSlotReleasable(target, now);
+  if (!releasing && isJournalTradeFrozen(target, now)) return refuse("FIXTURE_STARTED");
   if (target.fixtureSettled) return refuse("FIXTURE_SETTLED");
   return { ok: true };
 }

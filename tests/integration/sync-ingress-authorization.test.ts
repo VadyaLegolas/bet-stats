@@ -130,9 +130,10 @@ describe.each([...routes.keys()])("provider-consuming ingress %s", (path) => {
   });
 });
 
-// The direct web path carries no password, so the development server must not listen beyond this machine.
-it("binds the local development web server to loopback", async () => {
+// Operator decision (quick 261129-mvj): the web port stays reachable from the network although the direct path carries
+// no password. A change of the binding must be deliberate.
+it("keeps the local development web server on all interfaces", async () => {
   const manifest = JSON.parse(await readFile(resolve(import.meta.dirname, "../../apps/web/package.json"), "utf8")) as { scripts: { dev: string } };
 
-  expect(manifest.scripts.dev).toBe("next dev --hostname 127.0.0.1");
+  expect(manifest.scripts.dev).toBe("next dev");
 });

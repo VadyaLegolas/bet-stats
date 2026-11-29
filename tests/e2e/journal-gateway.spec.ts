@@ -4,7 +4,7 @@ import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Response, type Route } from "@playwright/test";
 
 import { createPrismaClient } from "../../packages/database/src/index.js";
 import type { JournalChain, JournalMutationResult, JournalResponse, JournalSeries, JournalStakeMode } from "../../packages/domain/src/index.js";
@@ -439,6 +439,117 @@ test("gateway: a trade voided by the schedule explains itself and its slot", asy
   const released = await readJournal(page);
   expect(ownChain(released, candidate).rows.map((row) => [row.status, row.releasable])).toEqual([["CANCELLED", false], ["CANCEL_RECORD", false]]);
   expect(await countTrades({ fixtureId })).toBe(2);
+});
+
+/** Every control that writes or shapes a write: the entry form, the open correction panel and the buttons of the chains. */
+const MUTATION_CONTROLS = "main form :is(button, select, input), li.journal-chain button";
+
+const mutationStates = (page: Page) => page.locator(MUTATION_CONTROLS).evaluateAll((elements) => elements.map((element) => {
+  const control = element as HTMLInputElement;
+  const owner = control.closest("li.journal-chain")?.querySelector("h3 a")?.getAttribute("href") ?? "form";
+  return { key: `${owner} ${control.tagName} ${control.name}=${control.value} ${control.id}`, disabled: control.matches(":disabled") };
+}));
+
+const enabledMutations = async (page: Page) => (await mutationStates(page)).filter((state) => !state.disabled).map((state) => state.key);
+
+/** Holds the next matching requests until `release`, then lets `answer` finish them. */
+async function holdRequests(page: Page, pathname: string, method: "GET" | "POST", answer: (route: Route) => Promise<void> = (route) => route.continue()) {
+  let release!: () => void;
+  let arrive!: () => void;
+  const released = new Promise<void>((resolveRelease) => { release = resolveRelease; });
+  const arrived = new Promise<void>((resolveArrive) => { arrive = resolveArrive; });
+  const matches = (url: URL) => url.pathname === pathname;
+  const handler = async (route: Route) => {
+    if (route.request().method() !== method) return route.fallback();
+    arrive();
+    await released;
+    await answer(route);
+  };
+  await page.route(matches, handler);
+  return { arrived, release, remove: () => page.unroute(matches, handler) };
+}
+
+test("gateway: every write control stays disabled until a delayed write is answered", async ({ page }, testInfo) => {
+  const run = `${testInfo.project.name}-${process.pid}-${Date.now()}`;
+  const seed = (group: string) => seedJournalCandidate(database!, { prefix: `jgw-${group}-${run}`, kickoff: new Date(Date.now() + 2 * HOUR) });
+  const corrected = await seed("slow-corrected");
+  const entered = await seed("slow-entered");
+  const card = chainCard(page, corrected);
+  const panel = page.locator("#journal-correction-panel");
+  const refresh = page.getByRole("button", { name: /Обновить журнал|Обновление…/ });
+  const submit = page.locator('section[aria-labelledby="journal-new-heading"] button[type="submit"]');
+  const confirm = panel.locator('button[type="submit"]');
+  const network = (route: Route) => route.abort("connectionfailed");
+  const refusal = (route: Route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "SLOT_OCCUPIED" }) });
+  const UNANSWERED = /^Ответ не получен\./;
+  const OCCUPIED = /уже есть действующая сделка/;
+
+  // One real trade gives the page a chain with correction buttons next to the entry form of the second match.
+  await openJournal(page, corrected);
+  const first = tradeWrite(page);
+  await submit.click();
+  expect((await first).status()).toBe(201);
+  await openJournal(page, entered);
+  await card.getByRole("button", { name: "Отменить сделку" }).click();
+  await panel.getByRole("radio", { name: "передумал" }).check();
+
+  /** Sends one write with a held answer; with `reload`, the read that follows the answer is held too. */
+  async function delayedWrite(button: Locator, answer: ((route: Route) => Promise<void>) | undefined, reload: boolean): Promise<void> {
+    const write = await holdRequests(page, "/internal-api/journal/trades", "POST", answer);
+    const read = reload ? await holdRequests(page, "/internal-api/journal", "GET") : null;
+    await button.click();
+    await write.arrived;
+    await expect(button).toHaveText("Запись…");
+    expect(await enabledMutations(page), "while the write is unanswered").toEqual([]);
+    // The assertion above is not vacuous: the form, the panel and the chain buttons are all on the page.
+    const keys = (await mutationStates(page)).map((state) => state.key);
+    expect(keys.some((key) => key.startsWith("form SELECT"))).toBe(true);
+    expect(keys.some((key) => key.includes(corrected.seed.fixtureId))).toBe(true);
+    write.release();
+    if (read !== null) {
+      await read.arrived;
+      await expect(refresh).toBeDisabled();
+      expect(await enabledMutations(page), "while the read after the answer is unfinished").toEqual([]);
+      read.release();
+    }
+    await expect(refresh).toBeEnabled();
+    await expect(page.locator("main form button", { hasText: "Запись…" })).toHaveCount(0);
+    await write.remove();
+    await read?.remove();
+  }
+
+  for (const [path, button, message] of [
+    ["new record", submit, page.locator('section[aria-labelledby="journal-new-heading"] [role="alert"]')],
+    ["cancel", confirm, card.locator(':scope > [role="status"] [role="alert"]')],
+  ] as const) {
+    for (const [outcome, answer, reload, text] of [["network failure", network, false, UNANSWERED], ["refusal", refusal, true, OCCUPIED]] as const) {
+      const before = await mutationStates(page);
+      expect(before.filter((state) => !state.disabled).length, `${path}, ${outcome}: enabled before`).toBeGreaterThan(3);
+      await delayedWrite(button, answer, reload);
+      await expect(message, `${path}, ${outcome}`).toHaveText(text);
+      await expect.poll(() => mutationStates(page), { message: `${path}, ${outcome}: restored` }).toEqual(before);
+    }
+  }
+  expect(await countTrades({ fixtureId: corrected.seed.fixtureId })).toBe(1);
+  expect(await countTrades({ fixtureId: entered.seed.fixtureId })).toBe(0);
+
+  // Success of a new record: the fixed-stake slot of that match is now taken, everything else is usable again.
+  await delayedWrite(submit, undefined, true);
+  await expect(page.getByRole("status").getByText("Сделка записана в симуляцию.", { exact: true })).toBeFocused();
+  await expect(page.locator("main select")).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Изменить режим ставки" })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Отменить сделку" })).toBeEnabled();
+  await expect(chainCard(page, entered).getByRole("button", { name: "Отменить сделку" })).toBeEnabled();
+
+  // Success of a correction: the panel is still open with its reason; it closes and the rest is usable again.
+  await expect(panel.getByRole("radio", { name: "передумал" })).toBeChecked();
+  await delayedWrite(confirm, undefined, true);
+  await expect(card.getByText("Отмена записана. Сделка не входит в статистику.", { exact: true })).toBeFocused();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator("main select")).toBeEnabled();
+  await expect(chainCard(page, entered).getByRole("button", { name: "Отменить сделку" })).toBeEnabled();
+  expect(await countTrades({ fixtureId: corrected.seed.fixtureId })).toBe(2);
+  expect(await countTrades({ fixtureId: entered.seed.fixtureId })).toBe(1);
 });
 
 const WIDTHS = [320, 375, 768, 1440] as const;

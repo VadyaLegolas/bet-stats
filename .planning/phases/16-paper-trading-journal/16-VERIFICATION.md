@@ -1,8 +1,8 @@
 ---
 phase: 16-paper-trading-journal
-verified: 2026-11-29T05:52:00Z
+verified: 2026-11-29T11:44:43Z
 status: gaps_found
-score: 56/67 must-haves verified
+score: 68/77 must-haves verified
 covered_files:
   - ".planning/phases/16-paper-trading-journal/16-01-PLAN.md"
   - ".planning/phases/16-paper-trading-journal/16-01-SUMMARY.md"
@@ -22,6 +22,10 @@ covered_files:
   - ".planning/phases/16-paper-trading-journal/16-08-SUMMARY.md"
   - ".planning/phases/16-paper-trading-journal/16-09-PLAN.md"
   - ".planning/phases/16-paper-trading-journal/16-09-SUMMARY.md"
+  - ".planning/phases/16-paper-trading-journal/16-10-PLAN.md"
+  - ".planning/phases/16-paper-trading-journal/16-10-SUMMARY.md"
+  - ".planning/phases/16-paper-trading-journal/16-11-PLAN.md"
+  - ".planning/phases/16-paper-trading-journal/16-11-SUMMARY.md"
   - "apps/api/src/app.module.ts"
   - "apps/api/src/modules/journal/journal.controller.ts"
   - "apps/api/src/modules/journal/journal.module.ts"
@@ -66,9 +70,15 @@ covered_files:
   - "packages/domain/src/journal/policy.ts"
   - "packages/domain/src/journal/statistics.ts"
   - "packages/domain/src/methodology/model-card.ts"
+  - "scripts/verify-release-integration.mjs"
   - "tests/e2e/journal-gateway.spec.ts"
   - "tests/e2e/methodology.spec.ts"
   - "tests/helpers/journal-seed.ts"
+  - "tests/integration/calibration-fit-data-parity.test.ts"
+  - "tests/integration/calibration-full-loop.test.ts"
+  - "tests/integration/calibration-runtime.test.ts"
+  - "tests/integration/calibration-schema.test.ts"
+  - "tests/integration/forecast-calibration-api.test.ts"
   - "tests/integration/journal-api.test.ts"
   - "tests/integration/journal-schema.test.ts"
   - "tests/integration/journal-tracer.test.ts"
@@ -83,52 +93,45 @@ covered_files:
   - "tests/unit/model-card.test.ts"
   - "tests/unit/operator-gateway.test.ts"
   - "tests/unit/responsible-copy.test.ts"
-covered_digest: "v4:sha256:24bf49884149e41fabd64ad6b7b1c15f9709f296f058d322b21b4cda81555d4a"
-behavior_unverified: 3
+covered_digest: "v4:sha256:e745baffd6df57099415815a92f06f258087a49e19ac8f7e18547c142980d2c9"
+behavior_unverified: 4
 overrides_applied: 0
+re_verification:
+  previous_status: gaps_found
+  previous_score: 56/67
+  gaps_closed:
+    - "Пробел 2: pnpm test:integration:docker зелёный (896 из 896 по прогону исполнителя 16-11); e2e-часть truth 07-6 переведена в PRESENT_BEHAVIOR_UNVERIFIED"
+    - "Пробел 1 в части приложения: truths 02-8 и 04-6, перенос начавшегося матча больше не открывает отмену, смену режима и новую запись"
+  gaps_remaining:
+    - "Пробел 1 в части базы: truth 08-3, триггер guard_paper_trade читает только текущее Fixture.kickoffUtc"
+  regressions: []
 decision_coverage:
   honored: 25
   total: 25
   not_honored: []
 gaps:
-  - truth: "После начала матча запись, смена режима и отмена невозможны (D-21; планы 16-02, 16-04, 16-08; запрет плана 16-01)"
-    status: failed
-    reason: "Все временные правила сравнивают время только с текущим Fixture.kickoffUtc, а синхронизация матчей перезаписывает это поле. Если у начавшегося матча провайдер ставит новую будущую дату и результата ещё нет, доменные правила снова разрешают отмену, смену режима и новую запись по старым предматчевым коэффициентам. Воспроизведено на собранном домене."
+  - truth: "Триггер отклоняет вставку после начала матча и после появления результата или расчёта, а также квитанцию не VALUE_CANDIDATE и снимок не ISSUED, не PRODUCTION или вида INITIAL (план 16-08; JRN-01, D-05, D-21)"
+    status: partial
+    reason: "Для начавшегося матча, который синхронизация перенесла в будущее, прямая SQL-вставка триггером принимается: функция сравнивает clock_timestamp() только с текущим Fixture.kickoffUtc. Миграция и схема с прошлой проверки не менялись. Приложение это правило соблюдает (план 16-10). Override пользователем не записан."
     artifacts:
-      - path: "packages/domain/src/journal/admission.ts"
-        issue: "Строки 130 и 150: единственная временная проверка это now < kickoffAt (текущее значение)"
-      - path: "packages/domain/src/journal/statistics.ts"
-        issue: "Строка 309: correctable считается по текущему kickoffAt"
       - path: "packages/database/prisma/migrations/20261128_phase16_paper_trades/migration.sql"
-        issue: "Строки 80-86: триггер читает текущий Fixture.kickoffUtc"
-      - path: "apps/api/src/modules/journal/journal.repository.ts"
-        issue: "Строка 298: время начала на момент записи в квитанции сделки не сохраняется"
-      - path: "workers/data-sync/src/jobs/fixtures.ts"
-        issue: "Строка 283 (также apps/api/src/modules/fixtures/fixtures-sync.service.ts:217,232): kickoffUtc и status перезаписываются безусловно (вне объёма фазы, но это источник сценария)"
+        issue: "Строки 80-86: единственная временная проверка по текущему Fixture.kickoffUtc"
     missing:
-      - "Сохранять kickoffAtRecord в PaperTrade.receipt (JSONB, миграция не нужна) и отказывать в исправлении и в correctable, если наступило сохранённое или текущее время начала"
-      - "Правило для новой записи по матчу, у которого раньше уже наступало известное время начала (например, по истории FixtureProvenance)"
-      - "Тест на перенос начавшегося матча на будущую дату"
-      - "Явное решение: запрещать ли отмену матча, честно перенесённого до начала, после старой даты; защита в триггере возможна только новой миграцией"
-  - truth: "Полный набор typecheck, lint, unit, интеграционные тесты на Docker и сборка зелёные (план 16-07)"
-    status: failed
-    reason: "pnpm test:integration:docker: 866 прошли, 4 упали с тайм-аутом 5000 мс в файлах калибровки. Падения воспроизведены на d5939dd (до фазы), тестовые файлы калибровки фаза не меняла; остальные части гейта зелёные, e2e по SUMMARY прошли."
-    artifacts:
-      - path: "tests/integration/calibration-full-loop.test.ts"
-        issue: "Строка 143: тайм-аут 5000 мс"
-      - path: "tests/integration/calibration-schema.test.ts"
-        issue: "Строка 220: тайм-аут 5000 мс"
-      - path: "tests/integration/forecast-calibration-api.test.ts"
-        issue: "Строка 351: тайм-аут 5000 мс"
-      - path: "tests/integration/calibration-fit-data-parity.test.ts"
-        issue: "Строка 83: тайм-аут 5000 мс"
-    missing:
-      - "Явные тайм-ауты этих четырёх тестов (отдельная quick-задача) и повторный полный прогон, либо override с решением разработчика"
+      - "Новая миграция, расширяющая guard_paper_trade (опубликованную редактировать нельзя, D-20), с интеграционным тестом прямой вставки после переноса; либо override, который принимает пользователь"
+advisory:
+  - finding: "Задание integration в CI ограничено timeout-minutes: 25, локальный прогон набора занял около 27,6 минуты; ветка main опережает origin на 83 коммита, код фазы на CI не прогонялся"
+    category: other
+    reason: "Если раннер не уложится в предел, задание с mutation-rejection (критерий SC3) будет отменено. Разрешается отправкой ветки и проверкой длительности задания"
+    evidence_status: "локальная длительность из 16-11-SUMMARY; прогона на раннере CI нет"
+  - finding: "Вне журнала: после переноса начавшегося матча в будущее приём коэффициентов снова принимает книги, а расчёт отбирает их по текущему времени начала"
+    category: other
+    reason: "Квитанции, поданные во время матча, могут попасть в сканер и расчёт value. Журнал такие квитанции отклоняет. Вне объёма фазы 16; разрешается отдельной задачей"
+    evidence_status: "тест плана 16-10 создаёт квитанцию после переноса; влияние на расчёт выведено чтением кода и не прогонялось"
 behavior_unverified_items:
   - truth: "Во время отправки мутации кнопка показывает «Запись…», все кнопки мутаций отключены (план 16-05)"
     test: "Задержать ответ POST /internal-api/journal/trades, нажать запись, затем дать ответ с успехом, отказом и обрывом сети"
     expected: "Пока запрос идёт, все кнопки мутаций отключены и повторная отправка невозможна; после любого исхода и повторного чтения кнопки снова включены"
-    why_human: "Тесты отрисовывают представление с заданным pending; цикл write в journal-client.tsx (установка и сброс pending и submitting) ни один тест не исполняет"
+    why_human: "Тесты отрисовывают представление с заданным pending; цикл write в journal-client.tsx ни один тест не исполняет"
   - truth: "?receipt= предвыбирает доступную квитанцию и переводит фокус на select (план 16-05)"
     test: "Открыть /internal/journal?receipt=<id> через шлюз"
     expected: "Квитанция выбрана, фокус на select, запрос записи не отправлен"
@@ -137,36 +140,40 @@ behavior_unverified_items:
     test: "С клавиатуры открыть и закрыть панели отмены и смены режима, подтвердить исправление"
     expected: "Фокус на заголовке панели, после закрытия на триггере, после успеха на сообщении"
     why_human: "Переходы фокуса проверяет только e2e на release-стеке, который в этой проверке не запускался"
+  - truth: "Полный набор typecheck, lint, unit, интеграционные тесты на Docker и сборка зелёные, e2e журнала и методологии проходят локально и входят в verify:release (план 16-07)"
+    test: "На release-стеке выполнить tests/e2e/journal-gateway.spec.ts и tests/e2e/methodology.spec.ts (playwright.phase06.config.ts, NEXT_DIST_DIR=.next-e2e)"
+    expected: "Все тесты проходят в обоих проектах на текущем коде"
+    why_human: "Интеграционная часть и включение в verify:release подтверждены; e2e после плана 16-10 не запускались (test-results/.last-run.json датирован 06:05, до изменений 16-10)"
 ---
 
 # Phase 16: Paper-Trading Journal — отчёт о верификации
 
 **Цель фазы:** The operator validates the whole value loop without wagering — recording simulated trades against immutable receipts and reading honest bankroll, drawdown, ROI, and yield statistics with append-only corrections.
-**Проверено:** 2026-11-29T05:52:00Z
+**Проверено:** 2026-11-29T11:44:43Z (HEAD `cb121dc`)
 **Статус:** gaps_found
-**Повторная проверка:** нет, первичная
+**Повторная проверка:** да, после планов 16-10 и 16-11
 
 ## Краткий вывод
 
-Три критерия успеха из ROADMAP и требования JRN-01..JRN-04 выполнены: журнал существует, связан от шлюза до PostgreSQL и показывает данные из настоящих расчётов. Не выполнены два пункта `must_haves` из планов:
+Три критерия успеха ROADMAP и требования JRN-01..JRN-04 выполнены. Из двух прежних пробелов один закрыт, второй закрыт частично:
 
-1. **WR-01 (по существу дефект фазы).** Гарантия D-21 «после начала матча сделка неизменна» держится только пока `Fixture.kickoffUtc` не меняется.
-2. **Гейт плана 16-07 (унаследованный долг).** Полный интеграционный набор не зелёный из-за четырёх прежних тайм-аутов калибровки.
+1. **Красный интеграционный гейт — закрыт.** Четырём тестам калибровки задан тайм-аут, гонка в `calibration-runtime.test.ts` исправлена, полный прогон исполнителя зелёный.
+2. **WR-01 против D-21 — закрыт в приложении, открыт в базе.** API отклоняет отмену, смену режима и новую запись после переноса начавшегося матча. Триггер `guard_paper_trade` по-прежнему принимает прямую SQL-вставку в этом случае (truth 08-3). Это единственный пункт, из-за которого статус остаётся `gaps_found`.
 
-Помимо пробелов есть пункты, требующие решения или проверки человеком (раздел «Требуется проверка человеком»).
+Оставшийся пробел требует решения пользователя: новая миграция или override. Верификатор override не записывал.
 
 ## Источники свидетельств
 
 | Свидетельство | Как получено |
 |---|---|
-| 9 unit-файлов журнала и смежных гардов: 295 из 295 | запущено в этой проверке |
-| 4 web-файла (прокси, представление, токены): 369 из 369 | запущено в этой проверке |
-| Воспроизведение WR-01 | запущено в этой проверке на `packages/domain/dist` |
-| Повторная генерация клиента Prisma во временный каталог | запущено в этой проверке |
-| `eslint src/modules/journal` в API: код 0 | запущено в этой проверке (lint web прерван лимитом 90 с, результата нет) |
-| `pnpm build`, `pnpm test` (1851 unit + 565 web) на `a5403cc` | переданы вызывающей стороной; после `a5403cc` вне `.planning` изменений нет |
-| Интеграционные тесты: 866 прошли, 4 упали | переданы вызывающей стороной; кэш Vitest (`results.json`, 06:13) показывает прохождение файлов `journal-api`, `journal-schema`, `journal-tracer`, `mutation-rejection`, `migration-empty`, `operator-gateway`. Docker в этой проверке не запускался |
-| e2e (`journal-gateway`, список `verify:release` 74/74) | только `16-07-SUMMARY.md` и `test-results/.last-run.json` без имён тестов; за явное свидетельство не принято |
+| `vitest run --project unit`: 99 файлов, 1881 из 1881 | запущено в этой проверке на `cb121dc` |
+| web: 16 файлов, 565 из 565 | запущено в этой проверке |
+| ESLint `apps/api/src/modules/journal` и `packages/domain/src/journal`: код 0 | запущено в этой проверке |
+| Сценарии переноса на собранном `packages/domain/dist` (собран после последней правки исходника) | запущено в этой проверке |
+| `pnpm test:integration:docker` на `3d6a60c`: 90 файлов, 896 из 896 | сообщено исполнителем 16-11. Косвенно подтверждено кэшем Vitest (`results.json`, изменён 11:23:08Z): для всех 90 существующих интеграционных файлов записан проход, сумма длительностей 1538 с. Кэш не содержит числа тестов и объединяет результаты разных запусков |
+| typecheck, lint, сборка на `3d6a60c` | только сообщение исполнителя; в этой проверке сборки запрещены |
+| После `3d6a60c` изменения только в `.planning` | `git diff --stat 3d6a60c..HEAD` |
+| e2e на release-стеке | не запускались после 16-10; свидетельства для текущего кода нет |
 
 ## Goal Achievement
 
@@ -174,272 +181,268 @@ behavior_unverified_items:
 
 | # | Критерий | Статус | Свидетельство |
 |---|---|---|---|
-| SC1 | Запись симулированной сделки по неизменяемой квитанции, flat и дробный Келли не больше 1/4 | VERIFIED | `kelly.ts` (только QUARTER и EIGHTH, f* не больше 1, округление вниз), CHECK в миграции, `journal.repository.ts:229-248`; unit-тесты запущены, `journal-api` и `journal-tracer` прошли |
-| SC2 | Кривые банкролла и юнитов, просадка, ROI, yield, знаменатели с возвратами, ворота выборки, исключение pending и void | VERIFIED | `statistics.ts:130-275`, `journal-series.tsx`, `journal-charts.tsx`; тесты 29/30 сделок, push, два независимых максимума запущены |
-| SC3 | Только добавление и исправления замещением (тест отклонения изменения в CI), пометка симуляции без глаголов пополнения и вывода, нет утечки в публичные модели и контур приватности | VERIFIED | Триггер `PaperTrade_guarded_append_only`, `mutation-rejection.test.ts`, задача `integration` в `.github/workflows/ci.yml:40-57` на push и pull_request; `responsible-copy` и `journal-isolation` запущены |
+| SC1 | Запись симулированной сделки по неизменяемой квитанции, flat и дробный Келли не больше 1/4 | VERIFIED | `kelly.ts`, CHECK миграции, `journal.repository.ts:305-326, 373-382`; unit запущены, `journal-api` и `journal-tracer` прошли в гейте |
+| SC2 | Кривые банкролла и юнитов, просадка, ROI, yield, знаменатели с возвратами, ворота выборки, исключение pending и void | VERIFIED | регрессия: в `statistics.ts` изменён только расчёт `correctable`; unit и web запущены |
+| SC3 | Только добавление и исправления замещением (тест отклонения изменения в CI), пометка симуляции без глаголов пополнения и вывода, нет утечки в публичные модели | VERIFIED | триггер и `mutation-rejection.test.ts` не менялись; задание `integration` в `.github/workflows/ci.yml` настроено; `responsible-copy`, `journal-isolation` запущены. Риск тайм-аута CI см. Advisory |
 
-WR-01 не нарушает формулировку SC3: строки по-прежнему не изменяются и не удаляются, исправление остаётся видимой новой записью.
+### Пробел 1: полная проверка
+
+| Пункт `missing` прошлой проверки | Результат | Свидетельство |
+|---|---|---|
+| Хранить `kickoffAtRecord` и отказывать после сохранённого или текущего времени | выполнен | `journal.repository.ts:379`; `admission.ts:176-178, 193`; `statistics.ts:314` |
+| Правило новой записи по матчу с прежним наступившим временем | выполнен | `admission.ts:137-152, 163`; CTE `sightings` в обоих запросах (`journal.repository.ts:167-180, 245-259`) |
+| Тест переноса начавшегося матча | выполнен | `journal-api.test.ts`, тесты с префиксом `reschedule:` (строки 863-1033), unit-тесты домена |
+| Явное решение о честном переносе и защита в триггере | **не выполнен полностью** | решения P-01 и P-04 принял планировщик; защита в триггере отсутствует |
+
+Прогон доменных правил (прежнее начало 2026-12-01 18:00Z, сейчас 19:00Z, новое 2026-12-08):
+
+```text
+cancel, started then moved (stored key)            FIXTURE_STARTED
+cancel, stored key only, no history                FIXTURE_STARTED
+new record, started then moved                     FIXTURE_STARTED
+move seen before K1: new record before and after   ok
+move seen before K1: cancel before K1              ok
+move seen before K1: cancel after K1 (P-01)        FIXTURE_STARTED
+successor stored K2, cancel after K1               ok
+row without key, started then moved                FIXTURE_STARTED
+unreadable stored kickoff                          FIXTURE_STARTED
+row without key and no history at all              ok   (ограничение)
+new record, moved with no history at all           ok   (ограничение)
+```
+
+Две последние строки достижимы только без единого свидетельства о прежнем времени. Писатели синхронизации (`fixtures-sync.service.ts:241`, `workers/data-sync/src/jobs/fixtures.ts:299`) добавляют строку `FixtureProvenance` вместе с обновлением матча, поэтому на обычном пути история есть. Остальные принятые ограничения перечислены в `docs/journal-operator.md`, раздел «Перенос матча»: ранний `lastUpdated`, дедупликация ответа, потеря раннего свидетельства, прямая SQL-вставка.
+
+Тест о двух SQL-запросах не изменён: в diff `journal-api.test.ts` с `7f03839` нет удалённых строк. `.skip`, `.only`, `.todo` в трёх изменённых тестовых файлах журнала не найдены. `git diff 7f03839..HEAD -- packages/database/prisma` пуст.
+
+### Пробел 2: полная проверка
+
+| Проверка | Результат |
+|---|---|
+| Тайм-аут `120_000` у четырёх названных тестов, по одной изменённой строке в файле | подтверждено `git diff -U0 7f03839` |
+| `vitest.config.ts` и проверки не менялись | подтверждено |
+| Вне плана: `calibration-runtime.test.ts` (quick 261129-gee) | после `completed` задание перечитывается; проверки не менялись |
+| Полный набор зелёный | сообщено исполнителем, косвенно подтверждено кэшем Vitest; unit и web повторены здесь |
 
 ### Truths планов
 
 | ID | Truth (сокращённо) | Статус | Свидетельство |
 |---|---|---|---|
-| 01-1 | Flat-сделка проходит шлюз, прокси, API, БД и читается как PENDING | VERIFIED | `journal-tracer` прошёл |
-| 01-2 | Мутация только same-origin, иначе 403 без обращения к API | VERIFIED | `operator-proxy-authorization.ts:63-75`, `route.ts:27`; `route.test.ts` запущен. Обход через фрейм см. WR-02 |
-| 01-3 | Без подписи 404, без credential 404, страница не читает данные на сервере | VERIFIED | `route.ts:20-22`, `operator.guard.ts`, `page.tsx` |
-| 01-4 | Коэффициент и вероятность только из квитанции; лишний параметр даёт 400 | VERIFIED | `parseJournalCommand`, `admission.ts:101-110` |
-| 01-5 | Миграция применяется на реальном PostgreSQL и создаёт триггер | VERIFIED | `migration-empty` прошёл |
-| 01-6 | Субъект оператора не сохраняется; PaperTrade вне списка учебного восстановления | VERIFIED | `route.ts:35`, `backup-drill.ts:45` |
-| 01-7 | CLV-гард зелёный | VERIFIED | запущен |
-| 02-1 | Единый отбор квитанции с типизированными отказами | VERIFIED | `admission.ts:122-136`, тесты запущены |
-| 02-2 | f* по закрытой формуле и бисекцией для азиатского гандикапа | VERIFIED | `kelly.ts:47-79`, тесты запущены |
-| 02-3 | Ставка Келли, три разных отказа, flat не отклоняется | VERIFIED | `kelly.ts:86-104`, тесты запущены |
-| 02-4 | Статус из головной SettlementReceipt | VERIFIED | `statistics.ts:130-152`, тесты запущены |
-| 02-5 | Исключённые записи вне кривых и знаменателей, счётчики всегда | VERIFIED | `statistics.ts:260`. Счётчика «заменённые» нет (D-14 перечисляет три), такие строки видны в истории |
-| 02-6 | Yield и ROI раздельно по политикам и от 30 сделок, без общих итогов | VERIFIED | `statistics.ts:237-253`, тесты запущены |
-| 02-7 | Порядок кривых и два независимых максимума просадки | VERIFIED | `statistics.ts:164-231`, тесты запущены |
-| 02-8 | Исправление только для действующей записи до начала матча и расчёта; цепочки сохраняют всё | **FAILED** | WR-01: после переноса начавшегося матча исправление принимается. Часть про сохранение цепочек выполнена |
-| 03-1 | Защищённые пути 401, штамп хоста всегда заменяется | VERIFIED | `security.mjs`, `server.mjs:213-218`; unit запущен, integration прошёл |
-| 03-2 | Матрица CSRF в тестах прокси | VERIFIED | `route.test.ts` запущен |
-| 03-3 | Проверка источника не добавлена к прежним операторским POST | VERIFIED | diff шлюза и прокси, тесты операций запущены |
-| 03-4 | PaperTrade только в модуле journal, нет публичных ссылок | VERIFIED | `journal-isolation.test.ts` запущен, есть красные синтетические случаи |
-| 03-5 | CLV-гард зелёный с новыми корнями | VERIFIED | запущен |
-| 04-1 | Полный ответ чтения двумя SQL-запросами | VERIFIED | `journal.service.ts:136-151`; `journal-api` прошёл |
-| 04-2 | Итог из расчёта головной квитанции, исправление, VOID, POSTPONED | VERIFIED | `journal.repository.ts:127-156`; тесты `journal-api:306-350` прошли |
-| 04-3 | Список, `?receipt=` и запись используют один отбор | VERIFIED | `journal.service.ts:73-117` |
-| 04-4 | Ставку считает домен, факты Келли сохраняются | VERIFIED | `journal.repository.ts:229-248, 298` |
-| 04-5 | Идемпотентность, 409, гонка даёт одну строку | VERIFIED | advisory lock и `storedAnswer`; тест гонки `journal-api:592` прошёл |
-| 04-6 | Отмена и смена режима только до начала матча и расчёта | **FAILED** | WR-01, тот же корень. Остальные части (причины, 409, повторная запись) выполнены |
-| 04-7 | CLI не добавляется | VERIFIED | в diff фазы нет CLI |
-| 05-1 | Пометка симуляции и RiskDisclosure во всех состояниях | VERIFIED | `journal-view.tsx:77-87` |
-| 05-2 | Нет квитанций: текст и ссылка, формы нет | VERIFIED | `journal-entry-form.tsx:216-225` |
-| 05-3 | Состояние пустого журнала | VERIFIED | `journal-view.tsx:54-70` |
-| 05-4 | Загрузка и обновление объявляются | VERIFIED | `journal-view.tsx:83-88`, тесты запущены |
-| 05-5 | Во время отправки «Запись…», кнопки отключены | PRESENT_BEHAVIOR_UNVERIFIED | отрисовка проверена, цикл отправки не исполняется тестами |
-| 05-6 | Любой сбой чтения даёт «Недоступно» | VERIFIED | `fetchJournal`, `journal-types.ts`; тесты запущены |
-| 05-7 | Отказы по кодам на русском со следующим шагом | VERIFIED | `journal-labels.ts:234-291` |
-| 05-8 | Нет ответа или 5xx: запись могла сохраниться | VERIFIED | `journalMutationMessage`, тесты запущены |
-| 05-9 | Сбой обновления оставляет данные и отключает мутации | VERIFIED | `nextJournalView`, тест переходов запущен |
-| 05-10 | Занятый режим отключён, выбор по умолчанию | VERIFIED | `journal-entry-form.tsx:47-80` |
-| 05-11 | Нет полей коэффициента, ставки, времени; POST без тела | VERIFIED | `journal-types.ts:173-205` |
-| 05-12 | Единая разметка списка; `?receipt=` предвыбирает и переводит фокус | PRESENT_BEHAVIOR_UNVERIFIED | код `journal-client.tsx:84-87` есть; фокус только в e2e |
-| 05-13 | Ссылка из центра операций 44px, других нет | VERIFIED | `operations/page.tsx`, `globals.css:1927`, гард ссылок |
-| 05-14 | Длинные значения переносятся | VERIFIED | `overflow-wrap: anywhere`, `min-width: 0` в блоке `.journal` |
-| 06-1 | Две секции серий без общего итога | VERIFIED | `journal-view.tsx:96` |
-| 06-2 | Счётчики и сумма в ожидании всегда | VERIFIED | `journal-series.tsx:26-44` |
-| 06-3 | Состояния серии раздельны | VERIFIED | `journal-series.tsx:121-128`; неточности текстов см. IN-03 |
-| 06-4 | Банкролл, просадка, разрезы, две кривые, таблица | VERIFIED | `journal-series.tsx:78-111` |
-| 06-5 | Ниже порога «Недостаточно данных» | VERIFIED | `journal-series.tsx:56-59` |
-| 06-6 | Ожидающие вне кривых, статус матча виден | VERIFIED | `journal-trades.tsx:217-230` |
-| 06-7 | Правила построения кривых | VERIFIED | `journal-charts.tsx:41-56`, тесты запущены |
-| 06-8 | Таблица-дубль и aria SVG | VERIFIED | `journal-charts.tsx:69-134` |
-| 06-9 | Полная история цепочек | VERIFIED | `journal-trades.tsx:337-364`, `buildJournalChains` |
-| 06-10 | Кнопки только при correctable, фокус и отправка | PRESENT_BEHAVIOR_UNVERIFIED | отрисовка проверена; фокус только в e2e |
-| 06-11 | Переносы без обрезки, результаты не окрашены | VERIFIED | CSS и отсутствие тонов результата в `journal-trades.tsx` |
-| 07-1 | Overflow backstop (320-1440, 200%) | insufficient_spec | спецификация есть; прогон известен только из SUMMARY |
-| 07-2 | Long-text backstop мобильного select | insufficient_spec | автотеста нет, ручная проверка не выполнялась |
-| 07-3 | Gateway backstop в браузере | insufficient_spec | спецификация есть; прогон известен только из SUMMARY. Серверные части покрыты tracer, `journal-api`, `route.test.ts` |
-| 07-4 | Accessibility backstop | insufficient_spec | спецификация есть; прогон известен только из SUMMARY |
-| 07-5 | Инструкция оператора | VERIFIED | `docs/journal-operator.md`: Host, same-origin, `migrate deploy`, пересборка, ограничения |
-| 07-6 | Полный гейт зелёный, e2e входят в `verify:release` | **FAILED** | интеграционный набор: 4 падения. Включение `journal-gateway` в `verify:release` подтверждено |
-| 08-1 | UPDATE и DELETE отклоняются, RESTRICT, уникальность, CI | VERIFIED | `journal-schema`, `mutation-rejection` прошли; CI настроен |
-| 08-2 | Одна активная строка на слот, в том числе при гонке | VERIFIED | индекс, триггер; `journal-schema:298-332, 448-489` |
-| 08-3 | Триггер отклоняет вставку после начала матча, результата, расчёта и при неверной квитанции | **FAILED** | WR-01: для начавшегося и перенесённого матча триггер вставку принимает. Остальные ветви доказаны прямым SQL |
-| 08-4 | Клиент Prisma совпадает с заново сгенерированным | VERIFIED | 67 файлов; различия только от временного расположения (суффиксы импортов и путь `output`) |
-| 09-1 | Раздел `#journal` в методологии, `model-card-v1.5.0` | VERIFIED | `methodology/page.tsx`, `model-card.test.ts` запущен; опечатка IN-01 |
-| 09-2 | Словарь денежных операций запрещён, сканер не ослаблен | VERIFIED | `responsible-copy.test.ts` запущен |
+| 01-1..01-7 | Трассирующий путь, same-origin, 404 без подписи, источник коэффициента, миграция, нет субъекта, CLV-гард | VERIFIED (7) | регрессия: артефакты и связи проходят, unit, web и гейт зелёные |
+| 02-1..02-7 | Отбор, f*, ставка Келли, статусы, исключения, ворота, кривые | VERIFIED (7) | unit запущены; 02-1 дополнен правилом переноса |
+| 02-8 | Исправление только для действующей записи до начала матча и расчёта; цепочки сохраняют всё | VERIFIED | раньше FAILED; `admission.ts:186-196`, unit запущены, `reschedule:` прошли в гейте |
+| 03-1..03-5 | Защищённые пути, CSRF-матрица, изоляция, CLV-гард | VERIFIED (5) | регрессия; изменение `server.mjs` (cookie, `fa8d12d`) защищённые префиксы не затронуло |
+| 04-1..04-5, 04-7 | Два запроса, головной расчёт, единый отбор, ставка, идемпотентность, нет CLI | VERIFIED (6) | `journal.service.ts:136-151` не менялся; гейт зелёный |
+| 04-6 | Отмена и смена режима только до начала матча и расчёта | VERIFIED | раньше FAILED; `journal.repository.ts:357-364` под advisory lock |
+| 05-1..05-4, 05-6..05-11, 05-13, 05-14 | Состояния страницы, форма, тексты, ссылка, переносы | VERIFIED (12) | web запущены; изменены две строки текста |
+| 05-5 | Во время отправки «Запись…», кнопки отключены | PRESENT_BEHAVIOR_UNVERIFIED | цикл отправки тестами не исполняется |
+| 05-12 | `?receipt=` предвыбирает и переводит фокус | PRESENT_BEHAVIOR_UNVERIFIED | фокус только в e2e |
+| 06-1..06-9, 06-11 | Серии, ворота, кривые, таблица, история | VERIFIED (10) | регрессия; web запущены |
+| 06-10 | Кнопки только при correctable, фокус и отправка | PRESENT_BEHAVIOR_UNVERIFIED | фокус только в e2e |
+| 07-1 | Overflow backstop | insufficient_spec | прогон известен только из SUMMARY 16-07 |
+| 07-2 | Long-text backstop мобильного select | insufficient_spec | ручная проверка не выполнялась |
+| 07-3 | Gateway backstop в браузере | insufficient_spec | прогон известен только из SUMMARY 16-07 |
+| 07-4 | Accessibility backstop | insufficient_spec | прогон известен только из SUMMARY 16-07 |
+| 07-5 | Инструкция оператора | VERIFIED | `docs/journal-operator.md`; устаревшая строка WR-03 и неполный порядок действий IN-10 |
+| 07-6 | Полный гейт зелёный, e2e проходят локально и входят в `verify:release` | PRESENT_BEHAVIOR_UNVERIFIED | раньше FAILED; гейт зелёный и включение подтверждены, e2e на текущем коде не запускались |
+| 08-1, 08-2, 08-4 | Append-only, слот, клиент Prisma | VERIFIED (3) | миграция и схема не менялись |
+| 08-3 | Триггер отклоняет вставку после начала матча, результата, расчёта и при неверной квитанции | **FAILED** | перенесённый начавшийся матч триггер принимает; остальные ветви доказаны прямым SQL |
+| 09-1, 09-2 | Методология, словарь | VERIFIED (2) | unit запущены |
+| 10-1 | Каждая новая строка хранит `kickoffAtRecord` | VERIFIED | `journal.repository.ts:312-313, 364, 379`; `cancelTerms` строки 98-101 |
+| 10-2 | После сохранённого или текущего времени отмена и замена отклоняются, `correctable` false | VERIFIED | unit запущены; `reschedule:` прошли в гейте |
+| 10-3 | Новая запись отклоняется после прежнего времени без заранее увиденного расписания, и без прежних сделок | VERIFIED | `admission.ts:149-152`; тесты обеих форм провайдера; пути JSON совпадают с `normalize.ts` обоих провайдеров |
+| 10-4 | Честный перенос до прежнего времени | VERIFIED | unit и `reschedule:` (строки 901, 951, 972) |
+| 10-5 | Строка без ключа судится по времени и истории; нечитаемое значение запрещает исправление | VERIFIED | unit; строки 885, 919, 1005 |
+| 10-6 | Вывод результата не меняется, слот занят | VERIFIED | расчёт статуса в `statistics.ts` не менялся |
+| 10-7 | Чтение двумя запросами, миграции не менялись | VERIFIED | пустой diff `prisma`; тест о двух запросах |
+| 11-1 | Явные тайм-ауты четырёх тестов | VERIFIED | diff |
+| 11-2 | Гейт без e2e зелёный на коде после 16-10 | VERIFIED | см. «Источники свидетельств»: интеграции и сборка не повторялись здесь |
+| 11-3 | Только одноразовые контейнеры, чужие ресурсы не удаляются | VERIFIED | `verify-release-integration.mjs` создаёт контейнеры с уникальными именами и удаляет только их. Условие «при нехватке места не начинать» не наступало; о действиях во время прогонов известно из SUMMARY |
 
-**Score:** 56/67 (3 критерия ROADMAP и 53 из 64 truths планов). FAILED: 4 (две причины). Present, behavior-unverified: 3. Abstain (insufficient_spec): 4.
+**Score:** 68/77 (3 критерия ROADMAP и 65 из 74 truths планов). FAILED: 1. Present, behavior-unverified: 4. Abstain (insufficient_spec): 4.
 
-### Разбор WR-01 против D-21
+### Предлагаемый override для truth 08-3
 
-Прогон доменных правил (исходное начало 2026-12-01 18:00Z, сейчас 19:00Z, новое начало 2026-12-08):
-
-```text
-cancel, stored kickoff unchanged : {"ok":false,"code":"FIXTURE_STARTED"}
-cancel, kickoff moved by sync    : {"ok":true}
-new record on pre-match odds after reschedule: {"ok":true, ...}
-row correctable after reschedule  : true
-```
-
-Путь достижим: `fixtures.ts:283` и `fixtures-sync.service.ts:217,232` перезаписывают `kickoffUtc` и `status`, а приём результатов пишет только `FINISHED` (`results-persistence.ts`). Триггер читает то же поле. Тесты `journal-schema:260` и `journal-api` двигают время только в прошлое. Сценарий редкий и зависит от провайдера; на реальном провайдере он не наблюдался. Ущерб: отменённая сделка остаётся видимой в истории и в счётчике «Отменено оператором», но уходит из статистики.
-
-**Это может быть принято осознанно.** D-05 определяет «не начался» по времени сервера, а планы реализованы буквально по этому правилу. Если разработчик считает «начало матча» равным текущему времени расписания, добавьте в frontmatter:
+Отклонение может быть осознанным: правило соблюдает приложение, прямая вставка требует доступа к базе, позволяющего удалить и сам триггер, а опубликованную миграцию редактировать нельзя (D-20). Если пользователь это принимает, добавьте в frontmatter:
 
 ```yaml
 overrides:
-  - must_have: "После начала матча запись, смена режима и отмена невозможны (D-21; планы 16-02, 16-04, 16-08; запрет плана 16-01)"
-    reason: "<почему допустимо, что перенос начавшегося матча снова открывает сделку>"
+  - must_have: "Триггер отклоняет вставку после начала матча и после появления результата или расчёта, а также квитанцию не VALUE_CANDIDATE и снимок не ISSUED, не PRODUCTION или вида INITIAL"
+    reason: "<почему допустимо, что защита от переноса начавшегося матча есть только в приложении>"
     accepted_by: "<имя>"
     accepted_at: "<ISO timestamp>"
 ```
 
-### Разбор красного интеграционного гейта
+Иначе нужна новая миграция. Фаза 16 последняя в ROADMAP, поэтому отложить пункт на более позднюю фазу нельзя; сейчас он записан только в `deferred-items.md`.
 
-Это не регрессия фазы. Если фаза принимается без исправления тайм-аутов:
+### Решения P-01..P-04
 
-```yaml
-overrides:
-  - must_have: "Полный набор typecheck, lint, unit, интеграционные тесты на Docker и сборка зелёные (план 16-07)"
-    reason: "4 тайм-аута 5000 мс в тестах калибровки воспроизводятся на d5939dd; исправление отдельной quick-задачей"
-    accepted_by: "<имя>"
-    accepted_at: "<ISO timestamp>"
-```
-
-Учтите, что задача `integration` в CI запускает тот же набор; проходит ли он на раннере CI, здесь не проверялось.
+Отдельного подтверждения пользователя нет. Ему было сказано: «Запуск исполнения я буду считать их принятием, если не скажете иначе», после чего он попросил выполнить планы. Считать ли это подтверждением, верификатор не решает. Эта формулировка не покрывала триггерную часть truth 08-3: для неё пользователю было названо, что нужен override или новая миграция. `16-10-SUMMARY.md`, `STATE.md`, `16-UI-SPEC.md` и `16-SECURITY.md` по-прежнему описывают решения или связанные риски как не подтверждённые.
 
 ### Запреты (judgment-tier)
 
-Вердикты ниже не являются авторитетными: каждый запрет требует решения человека.
+Вердикты не являются авторитетными: каждый запрет требует решения человека (`unverified-prohibition — human review recommended`).
 
 | Запрет | Оценка | Основание |
 |---|---|---|
-| 16-01: не записывать и не переписывать, когда исход может быть известен; не принимать от оператора коэффициент, ставку, время | **нарушается в сценарии WR-01**; вторая часть соблюдена | см. разбор |
-| 16-01: не сохранять личность оператора, не передавать данные за контур | соблюдён | `route.ts`, гард изоляции |
-| 16-02, 16-06: не выдавать yield и ROI ниже порога и общие итоги | соблюдён | `splitOf`, двойные ворота в `journal-series.tsx` |
-| 16-02, 16-06: не скрывать проигранные, заменённые, отменённые сделки | соблюдён | полная история; нечитаемая строка роняет чтение целиком |
-| 16-03: не показывать данные журнала публично | соблюдён | `journal-isolation.test.ts` |
-| 16-03: не использовать результаты журнала для отбора и прогнозов | соблюдён | PaperTrade читает только модуль journal |
-| 16-05: Келли не совет | соблюдён | тексты `kellyNotAdvice`, раздел методологии |
-| 16-05: без денежного словаря, валюты, срочности, поощряющих цветов | соблюдён | копирайт-гард, CSS |
+| 16-01: не записывать и не переписывать, когда исход может быть известен; не принимать коэффициент, ставку, время | прежнее нарушение через API устранено; остаются задокументированные ограничения (неполная история расписания, прямой SQL) | см. пробел 1 |
+| 16-01: не сохранять личность оператора, не передавать данные за контур | соблюдён | регрессия, гард изоляции |
+| 16-02, 16-06: нет yield и ROI ниже порога и общих итогов | соблюдён | код показа не менялся |
+| 16-02, 16-06: не скрывать проигранные, заменённые, отменённые сделки | соблюдён | история не менялась |
+| 16-03: нет публичного показа и использования результатов журнала | соблюдён | `journal-isolation.test.ts` запущен |
+| 16-05: Келли не совет; без денежного словаря и поощряющих цветов | соблюдён | копирайт-гард запущен |
+| 16-10: не менять миграцию и схему | соблюдён | пустой diff |
+| 16-10: не менять приём коэффициентов, расчёт, синхронизацию, приём результатов | соблюдён | в диапазоне `3b9a7e7..9557eb2` этих файлов нет; изменения `odds` и `settlement-pipeline` пришли отдельным коммитом `16d0547` |
+| 16-10: не записывать override, не объявлять 08-3 и P-01..P-04 принятыми | соблюдён | override нет; статус в документах «ожидает подтверждения» |
+
+### Advisory (New Scope, Unevidenced)
+
+| # | Находка | Категория | Почему не блокирует |
+|---|---|---|---|
+| 1 | Предел 25 минут задания `integration` в CI меньше локальной длительности около 27,6 минуты; код фазы на CI не прогонялся | other | прогона на раннере нет |
+| 2 | После переноса начавшегося матча приём коэффициентов вне журнала снова открыт | other | вне объёма фазы; влияние на расчёт не прогонялось |
 
 ## Required Artifacts
 
-`verify.artifacts` по планам 16-01..16-09: 32 из 32 прошли. Уровни 2 и 3 подтверждены чтением кода.
+`verify.artifacts`: планы 16-01..16-09 прошли (код 0), 16-10 4 из 4, 16-11 4 из 4.
 
 | Артефакт | Назначение | Статус |
 |---|---|---|
-| `packages/domain/src/journal/{policy,contract,admission,kelly,statistics}.ts` | правила и DTO | VERIFIED, экспортированы из барреля, используются API |
-| `apps/api/src/modules/journal/*` | API под `OperatorGuard` | VERIFIED, подключён в `app.module.ts` |
-| миграция `20261128_phase16_paper_trades` и модель `PaperTrade` | хранение только на добавление | VERIFIED |
-| `apps/web/app/internal-api/journal/[[...path]]/route.ts` | подписанный прокси | VERIFIED |
-| `apps/web/app/internal/journal/*` | страница | VERIFIED |
-| `infra/operator-gateway/{security,server}.mjs` | защищённые префиксы, штамп хоста | VERIFIED |
-| `docs/journal-operator.md`, раздел `#journal` методологии | документация | VERIFIED |
+| `packages/domain/src/journal/admission.ts` | `journalKickoffReached`, `isJournalTradeFrozen`, отбор и исправления | VERIFIED, используется репозиторием, сервисом и `statistics.ts` |
+| `apps/api/src/modules/journal/journal.repository.ts` | запись `kickoffAtRecord`, чтение истории расписания | VERIFIED |
+| `tests/integration/journal-api.test.ts` | проверки переноса на PostgreSQL | VERIFIED |
+| `docs/journal-operator.md` | раздел «Перенос матча» | VERIFIED с замечаниями WR-03 и IN-10 |
+| четыре файла `tests/integration/*calibration*` | явные тайм-ауты | VERIFIED |
+| остальные артефакты планов 16-01..16-09 | см. прошлую проверку | VERIFIED (регрессия) |
 
 ## Key Link Verification
 
-`verify.key-links`: 28 из 28 прошли. Основная цепочка проверена вручную: `journal-client` -> `/internal-api/journal` -> прокси с проверкой подписи -> `JournalController` -> `JournalService` -> `createPrismaJournalRepository` -> `PaperTrade`; статус WIRED.
+`verify.key-links`: все планы прошли (код 0). Новые связи: репозиторий -> `admission.ts` (под advisory lock), `statistics.ts` -> `isJournalTradeFrozen`, репозиторий -> `FixtureProvenance`, `package.json` -> `verify-release-integration.mjs`. Статус WIRED.
 
 ## Data-Flow Trace (Level 4)
 
-| Отображаемое | Источник | Статус |
+| Данные | Источник | Статус |
 |---|---|---|
-| Серии, кривые, разрезы | `buildJournalSeries` по строкам `queryTrades` (`PaperTrade`, головная `SettlementReceipt`, `ValueSettlement`) | FLOWING |
-| Список квитанций и предпросмотр | `queryReceiptFacts` и `previewJournalStakes` | FLOWING |
-| История цепочек | `buildJournalChains` | FLOWING |
+| История расписания | три писателя (`fixtures-sync.service.ts`, `jobs/fixtures.ts`, `provider-fixture-resolver.ts`) сохраняют `raw` провайдера в `FixtureProvenance`; поля `utcDate` и `fixture.date` совпадают с CTE | FLOWING |
+| `kickoffAtRecord` | факты, прошедшие отбор под блокировкой, или цель исправления -> `PaperTrade.receipt` -> оба запроса | FLOWING |
+| Серии, список квитанций, цепочки | как в прошлой проверке | FLOWING |
 
 ## Behavioral Spot-Checks
 
 | Поведение | Команда | Результат | Статус |
 |---|---|---|---|
-| Домен, изоляция, тексты, шлюз | `vitest run --project unit` по 9 файлам | 295 passed | PASS |
-| Прокси, представление, токены | `vitest run` в `apps/web` по путям журнала и операций | 369 passed | PASS |
-| Исправление после переноса начавшегося матча отклоняется | временный скрипт на `dist` | принято | FAIL |
-| Клиент Prisma актуален | `prisma generate` во временный каталог и сравнение | совпадает | PASS |
-| Интеграционные и e2e тесты | не запускались (Docker запрещён условиями) | — | SKIP |
+| Весь unit-проект | `pnpm exec vitest run --project unit` | 1881 из 1881 | PASS |
+| Web | `pnpm --filter @bet-stats/web test` | 565 из 565 | PASS |
+| Исправление и запись после переноса начавшегося матча отклоняются | временный скрипт на `dist` | `FIXTURE_STARTED` | PASS |
+| Прямая SQL-вставка после переноса отклоняется | чтение миграции (Docker запрещён) | проверки прежнего времени нет | FAIL |
+| Интеграционные тесты | не запускались | — | SKIP |
+| e2e | не запускались | — | SKIP |
 
 ## Probe Execution
 
-Фаза не объявляет probe-скриптов (`probe-*.sh`) в планах; шаг не применяется.
+Фаза не объявляет probe-скриптов; шаг не применяется.
 
 ## Test Quality Audit
 
-| Тесты | Требования | Отключённые | Круговые | Уровень утверждений |
+| Тесты | Требования | Отключённые | Круговые | Замечание |
 |---|---|---|---|---|
-| `journal-admission`, `journal-kelly`, `journal-statistics` | JRN-01..03 | 0 | генераторов эталонов не найдено | значения; происхождение математическое |
-| `journal-api`, `journal-schema`, `journal-tracer`, `mutation-rejection` | JRN-01..04 | 0 | не найдено | значения и поведение |
-| `journal-isolation`, `route.test.ts`, `responsible-copy` | JRN-03, JRN-04 | 0 | не найдено | поведение |
-| `journal-view.test.ts` | JRN-02, JRN-03 | 0 | не найдено | отрисовка и чистые функции; эффекты клиента не покрыты |
-| `journal-gateway.spec.ts` | JRN-01..04 | 0 | не найдено | поведение; не входит в GitHub CI |
+| `journal-admission`, `journal-statistics` | JRN-01, JRN-03 | 0 | не найдено | значения и порядок отказов; по сводке 16-10 были красными до кода, порядок коммитов `test` -> `fix` подтверждён |
+| `journal-api` (`reschedule:`) | JRN-01, JRN-03 | 0 | не найдено | строки `FixtureProvenance` создаёт сам тест; форма совпадает с боевой |
+| `journal-view.test.ts` | JRN-02, JRN-03 | 0 | не найдено | эффекты клиента не покрыты |
+| калибровка | гейт | 0 | не проверялось | изменены только тайм-ауты и повторное чтение задания |
+| `journal-gateway.spec.ts` | JRN-01..04 | 0 | не найдено | не входит в GitHub CI, после 16-10 не запускался |
 
 ## Requirements Coverage
 
-Все четыре ID объявлены во frontmatter планов; в `REQUIREMENTS.md` фазе 16 сопоставлены ровно они; осиротевших требований нет.
+ID во frontmatter планов (16-10: JRN-01, JRN-03; 16-11: все четыре) и в `REQUIREMENTS.md` (строки 69-72 и 129-132) совпадают; осиротевших требований нет.
 
-| Требование | Планы | Статус | Замечание |
-|---|---|---|---|
-| JRN-01 | 01, 02, 03, 04, 05, 07, 08 | SATISFIED | момент записи после переноса матча см. WR-01 |
-| JRN-02 | 02, 04, 05, 06, 07, 09 | SATISFIED | браузерное отображение подтверждено unit-тестами отрисовки; e2e не перезапускались |
-| JRN-03 | 01, 02, 04, 05, 06, 07, 08, 09 | SATISFIED | только добавление выполнено; `TRUNCATE` не запрещён (IN-04) |
-| JRN-04 | 01, 03, 05, 07 | SATISFIED | прямых и импортных утечек нет |
+| Требование | Планы | Описание | Статус | Свидетельство и замечание |
+|---|---|---|---|---|
+| JRN-01 | 01-05, 07, 08, 10, 11 | запись симулированной сделки по неизменяемой квитанции, flat и Келли не больше 1/4 | SATISFIED | SC1; защита времени в базе неполна (08-3) |
+| JRN-02 | 02, 04-07, 09, 11 | кривые, просадка, ROI, yield, знаменатели, ворота, исключения | SATISFIED | SC2; отображение в браузере на текущем коде не перепроверено |
+| JRN-03 | 01, 02, 04-11 | только добавление с замещением; пометка симуляции и словарь | SATISFIED | SC3; `TRUNCATE` не запрещён (IN-04) |
+| JRN-04 | 01, 03, 05, 07, 11 | нет утечки в публичные модели и контур приватности | SATISFIED | `journal-isolation` запущен |
 
-Отметка «Complete» в `REQUIREMENTS.md` соответствует тексту требований; решение D-21 из CONTEXT выполнено не полностью. Пометка ROADMAP «journal shows CLV per trade» не реализована намеренно (D-18); критерии успеха её не требуют.
+В `REQUIREMENTS.md` все четыре отмечены `Complete`; тексту требований это соответствует. Пометка ROADMAP «journal shows CLV per trade» не реализована намеренно (D-18).
 
 ### Decision Coverage
 
-All trackable CONTEXT.md decisions are honored by shipped artifacts (25/25). Это эвристика по тексту; нарушение D-21 из WR-01 она не обнаруживает.
+All trackable CONTEXT.md decisions are honored by shipped artifacts (25/25).
 
 ## Anti-Patterns Found
 
-Маркеров `TBD`, `FIXME`, `XXX`, `TODO` в файлах фазы не найдено; заглушек не найдено.
+Маркеров `TBD`, `FIXME`, `XXX`, `TODO`, `HACK` в изменённых и журнальных файлах не найдено.
 
 | Файл | Строка | Находка | Уровень |
 |---|---|---|---|
-| `admission.ts`, миграция | 130, 150; 83 | WR-01 | BLOCKER по must-have (в обзоре кода WARNING) |
-| `infra/operator-gateway/server.mjs`, `apps/web/next.config.ts` | 232 | WR-02: нет `X-Frame-Options` и `frame-ancestors`, подтверждено чтением | WARNING |
-| `apps/web/app/methodology/page.tsx` | 169 | IN-01: «советом.Финансовые» без пробела, подтверждено diff | WARNING |
-| `16-SECURITY.md` T-16-17 | — | повтор подписанного запроса после отмены в пятиминутном окне добавляет сделку | WARNING, открыт |
-| прочие IN-02..IN-09 и находки `16-UI-REVIEW.md` | — | см. отчёты | Info / WARNING |
+| миграция `20261128_phase16_paper_trades` | 80-86 | триггер не видит прежнее время начала (08-3) | BLOCKER по must-have |
+| `infra/operator-gateway/server.mjs`, `apps/web/next.config.ts` | — | WR-02: нет `X-Frame-Options` и `frame-ancestors` | WARNING |
+| `docs/journal-operator.md` | 125 | WR-03: исправленный дефект cookie назван действующим | WARNING |
+| `docs/journal-operator.md` | раздел «Перенос матча» | IN-10: отмена или замена до синхронизации сохраняет старое время и может закрыть матч; порядок действий неполон | WARNING |
+| `journal-labels.ts`, `model-card.ts` | — | IN-11: часть текстов обещает действие «до начала матча» без учёта прежнего времени | Info |
+| `apps/web/app/methodology/page.tsx` | 169 | IN-01: «советом.Финансовые» | WARNING |
+| `16-SECURITY.md` T-16-17 | — | повтор подписанного запроса после отмены добавляет сделку | WARNING, открыт |
+| `16-REVIEW-DISPOSITION.md` | — | WR-01 числится `open`, хотя новый обзор считает его закрытым на уровне приложения | Info |
+| прочие IN и `16-UI-REVIEW.md` | — | см. отчёты | Info / WARNING |
 
-**Суждение по WR-02.** Буквально must-have 01-2 и D-03 выполнены: POST, вызванный кликом внутри фрейма, действительно отправлен самой страницей. Цель D-03 (чужая страница не вызывает запись) при этом обходится кликджекингом; в браузере это не воспроизводилось. Пробелом не засчитано, рекомендуется исправить вместе с WR-01.
-
-Вне объёма фазы: дефект `parseCookies` в шлюзе (процесс падает от некорректной cookie) отслеживается в `deferred-items.md`. Наблюдение обзора о поздней ручной квитанции, способной откатить расчёт прогноза, здесь не проверялось.
+Суждение по WR-02 прежнее: буквально D-03 и truth 01-2 выполнены, цель обходится кликджекингом; в браузере не воспроизводилось.
 
 ## Требуется проверка человеком
 
-Эти пункты остаются открытыми и после закрытия пробелов.
-
 ### 1. Миграция постоянной базы
-**Test:** Свежая резервная копия, затем `pnpm --filter @bet-stats/database exec prisma migrate deploy`, пересборка образов шлюза, web и api, перезапуск шлюза; открыть `/internal/journal` через шлюз.
+**Test:** Свежая резервная копия до первого запуска стека с новым кодом, затем `pnpm --filter @bet-stats/database exec prisma migrate deploy`, пересборка образов шлюза, web и api, перезапуск шлюза; открыть `/internal/journal` через шлюз.
 **Expected:** Миграция `20261128_phase16_paper_trades` применена, журнал открывается с пометкой симуляции, запись и отмена проходят.
-**Why human:** Изменение постоянной базы с односторонней миграцией требует подтверждения. Копию нужно сделать до первого запуска стека с новым кодом: миграция применяется автоматически.
+**Why human:** Изменение постоянной базы с односторонней миграцией требует подтверждения.
 
 ### 2. Мобильный список и темы
-**Test:** На телефоне или в эмуляции раскрыть список квитанций с длинными названиями команд; пройти страницу в светлой, тёмной и forced-colors темах.
+**Test:** На телефоне или в эмуляции раскрыть список квитанций с длинными названиями; пройти страницу в светлой, тёмной и forced-colors темах.
 **Expected:** Пункты различимы, факты под полем показывают полный текст, линии и пунктиры кривых видны.
-**Why human:** Нативный раскрытый список и читаемость графика не проверяются автоматически (truth 07-2).
+**Why human:** Нативный список и читаемость графика не проверяются автоматически.
 
 ### 3. Принять или отклонить ограничения
-**Test:** Отменённые и перенесённые матчи остаются «в ожидании» и занимают слот; длинные списки без постраничного вывода; журнал не показывает CLV.
+**Test:** Отменённые и перенесённые матчи остаются «в ожидании» и занимают слот; нет постраничного вывода; нет CLV.
 **Expected:** Явное решение по каждому пункту.
 **Why human:** Решения приняты агентом по поручению.
 
-### 4. Принять или отклонить ужесточения планировщика
+### 4. Ужесточения планировщика (планы 16-01..16-09)
 **Test:** (1) смена режима проходит полный отбор D-05; (2) отказы `FIXTURE_NOT_SCHEDULED`, `RECEIPT_NOT_SETTLEABLE`, `RECEIPT_DATA_UNAVAILABLE`; (3) отказы `TRADE_NOT_FOUND`, `TRADE_NOT_CORRECTABLE`, `TRADE_ALREADY_SUPERSEDED`; (4) `x-operator-actor` не пересылается.
 **Expected:** Явное решение по каждому; отклонённое заводится как пробел.
 **Why human:** Этих ограничений нет в CONTEXT.md.
 
-### 5. Edge probe и запреты judgment
+### 5. Решения P-01..P-04 и поправка UI-SPEC
+**Test:** Подтвердить или отклонить правила переноса матча, две изменённые строки интерфейса и принятые ими риски (T-16-32..T-16-34, T-16-37, T-16-38). Отдельно решить по триггеру (08-3).
+**Expected:** Зафиксированное решение.
+**Why human:** Отдельного подтверждения нет; D-05 и D-21 перенос не описывают.
+
+### 6. Edge probe и запреты judgment
 **Test:** Разобрать четыре пункта edge probe JRN-01..JRN-04 и таблицу запретов выше.
 **Expected:** Каждый отмечен как покрытый тестами или заведён как пробел.
-**Why human:** Проба не классифицировала случаи; запреты без проверочного дескриптора требуют суждения.
+**Why human:** Проба не классифицировала случаи; запреты требуют суждения.
 
-### 6. Повторный прогон e2e журнала
-**Test:** На release-стеке выполнить `tests/e2e/journal-gateway.spec.ts` (`playwright.phase06.config.ts`, с `NEXT_DIST_DIR=.next-e2e`) после освобождения места на диске C:.
-**Expected:** Все тесты проходят в обоих проектах (truths 07-1, 07-3, 07-4; фокус из 05-12 и 06-10).
-**Why human:** В этой проверке Docker и сборки были запрещены.
+### 7. Повторный прогон e2e
+**Test:** `tests/e2e/journal-gateway.spec.ts` и `tests/e2e/methodology.spec.ts` на release-стеке на текущем коде.
+**Expected:** Все тесты проходят в обоих проектах (truths 07-1, 07-3, 07-4, 07-6; фокус из 05-12 и 06-10).
+**Why human:** В этой проверке Docker и сборки запрещены.
 
-### 7. Блокировка кнопок во время отправки
+### 8. Блокировка кнопок во время отправки
 **Test:** Задержать ответ записи и проверить кнопки при успехе, отказе и обрыве сети.
 **Expected:** Все мутации отключены на время запроса и включаются после него.
 **Why human:** Цикл отправки не покрыт тестами.
 
-### 8. Открытые вопросы безопасности
-**Test:** Решить по T-16-17 (повтор подписанного запроса) и WR-02 (встраивание во фрейм): исправлять или принять.
+### 9. Открытые вопросы безопасности
+**Test:** Решить по T-16-17 и WR-02: исправлять или принять.
 **Expected:** Зафиксированное решение.
 **Why human:** Принятие риска делает разработчик.
 
+### 10. Задание integration на CI
+**Test:** После разрешённой отправки ветки проверить задание `integration`.
+**Expected:** Набор проходит и укладывается в предел задания.
+**Why human:** Внешний сервис; push исполнителям был запрещён.
+
 ## Сводка пробелов
 
-Два независимых корня:
-
-1. **Изменяемое время начала матча** (truths 02-8, 04-6, 08-3 и запрет 16-01). Исправление небольшое: сохранять время начала в `receipt` и учитывать его в правилах исправления и записи, добавить тест; защита в триггере требует новой миграции. Альтернатива: осознанный override.
-2. **Красный интеграционный гейт** (truth 07-6). Унаследован; явные тайм-ауты четырёх тестов калибровки или override.
-
-Фаза 16 последняя в цепочке, поэтому отложить эти пункты на более позднюю фазу ROADMAP нельзя.
+Остался один пробел: truth 08-3 в части триггера базы. Приложение правило переноса соблюдает, цель фазы и критерии ROADMAP достигнуты, но must-have плана 16-08 буквально не выполнен для перенесённого начавшегося матча. Закрыть его можно новой миграцией с тестом прямой вставки или override пользователя. После этого статус станет не выше `human_needed`: пункты проверки человеком и четыре truth без проверки поведения остаются открытыми.
 
 ---
 
-_Verified: 2026-11-29T05:52:00Z_
+_Verified: 2026-11-29T11:44:43Z_
 _Verifier: Claude (gsd-verifier)_

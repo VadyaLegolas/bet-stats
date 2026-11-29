@@ -570,6 +570,28 @@ describe("operator gateway journal boundary", () => {
   });
 });
 
+const denyFramingPolicy = "frame-ancestors 'none'";
+
+// fetch joins repeated Content-Security-Policy headers with a comma, which is also how a browser reads them: as separate policies.
+function expectFrameDenied(headers: Headers, label: string) {
+  expect(headers.get("x-frame-options"), `${label}: X-Frame-Options`).toBe("DENY");
+  expect(headers.get("content-security-policy")?.split(", "), `${label}: Content-Security-Policy`).toContain(denyFramingPolicy);
+}
+
+describe("operator gateway frame boundary", () => {
+  it("frame: serves the journal page through the gateway with framing denied", async () => {
+    const gateway = await startRecordedGateway();
+    try {
+      const response = await fetch(`${gateway.origin}/internal/journal`, { headers: { authorization: operatorAuthorization } });
+      expect(response.status).toBe(200);
+      expectFrameDenied(response.headers, "journal page");
+      expect(gateway.requests.map((request) => request.path)).toEqual(["/internal/journal"]);
+    } finally {
+      await gateway.close();
+    }
+  });
+});
+
 // Each value is an invalid percent-encoding that makes decodeURIComponent throw.
 const malformedCookies = ["other=%", "other=%zz", "other=%E0%A4%A", "operator_session=%"];
 const operatorToken = createHmac("sha256", testSecret).update("operator:test-password").digest("base64url");

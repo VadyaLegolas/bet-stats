@@ -8,6 +8,7 @@ import {
   isProtectedPath,
   signedOperatorHeaders,
   stripOperatorHeaders,
+  withFrameProtection,
 } from "../../infra/operator-gateway/security.mjs";
 
 describe("operator gateway security", () => {
@@ -87,5 +88,53 @@ describe("operator gateway security", () => {
     const source = readFileSync(resolve("infra/operator-gateway/security.mjs"), "utf8");
     expect(source).toContain("return equalText(decoded, `${expectedUsername}:${expectedPassword}`);");
     expect(source).not.toContain("equalText(decoded.slice(0, separator)");
+  });
+});
+
+describe("operator gateway frame protection headers", () => {
+  const denyPolicy = "frame-ancestors 'none'";
+
+  it("adds exactly the two framing headers to an empty set", () => {
+    expect(withFrameProtection({})).toEqual({ "x-frame-options": "DENY", "content-security-policy": denyPolicy });
+  });
+
+  it("replaces an upstream X-Frame-Options", () => {
+    expect(withFrameProtection({ "x-frame-options": "SAMEORIGIN" })["x-frame-options"]).toBe("DENY");
+  });
+
+  it("keeps an upstream policy string and appends its own policy as a second value", () => {
+    expect(withFrameProtection({ "content-security-policy": "default-src 'self'" })["content-security-policy"])
+      .toEqual(["default-src 'self'", denyPolicy]);
+  });
+
+  it("keeps every upstream policy of a list and appends its own policy last", () => {
+    expect(withFrameProtection({ "content-security-policy": ["default-src 'self'", "script-src 'none'"] })["content-security-policy"])
+      .toEqual(["default-src 'self'", "script-src 'none'", denyPolicy]);
+  });
+
+  it("still appends its policy when the upstream one carries its own frame-ancestors", () => {
+    expect(withFrameProtection({ "content-security-policy": "frame-ancestors *" })["content-security-policy"])
+      .toEqual(["frame-ancestors *", denyPolicy]);
+  });
+
+  it("returns a new object, leaves the input untouched and preserves the other headers", () => {
+    const cookies = ["first=value; Path=/", "second=value; Path=/"];
+    const policies = ["default-src 'self'"];
+    const input = {
+      "content-type": "text/html",
+      "set-cookie": cookies,
+      "x-frame-options": "SAMEORIGIN",
+      "content-security-policy": policies,
+    };
+    const output = withFrameProtection(input);
+    expect(output).not.toBe(input);
+    expect(input).toEqual({
+      "content-type": "text/html",
+      "set-cookie": ["first=value; Path=/", "second=value; Path=/"],
+      "x-frame-options": "SAMEORIGIN",
+      "content-security-policy": ["default-src 'self'"],
+    });
+    expect(output["content-type"]).toBe("text/html");
+    expect(output["set-cookie"]).toEqual(cookies);
   });
 });

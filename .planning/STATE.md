@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Completed 16-05-PLAN.md
-last_updated: "2026-11-29T01:33:03.426Z"
+stopped_at: Completed 16-06-PLAN.md
+last_updated: "2026-11-29T03:23:02.920Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 16 execution started
-state_head: a453bee10bb4c16554281800c20a4ef95a82576a
+state_head: 8702f6ac8228c3cfbe449007ebac09a3030aba1f
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 64
-  completed_plans: 62
+  completed_plans: 63
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 ## Current Position
 
 Phase: 16 (Paper-Trading Journal) — EXECUTING
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 16 execution started
@@ -170,6 +170,7 @@ Progress: [████████░░] 80%
 | Phase 16 P09 | 11min | 2 tasks | 6 files |
 | Phase 16 P04 | 19min | 3 tasks | 6 files |
 | Phase 16 P05 | 25min | 3 tasks | 9 files |
+| Phase 16 P06 | 104min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -370,6 +371,10 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: A cancel needs no admission; a replacement passes the correction rule, full admission and the free-slot check
 - [Phase 16]: 16-05: the submitted stake mode stays selected after a write, so the form never switches to another mode of the same receipt by itself
 - [Phase 16]: 16-05: a 2xx write answer without a readable body is reported as unanswered; the journal parser also rejects inconsistent response shapes
+- [Phase 16]: 16-06: смена режима не имеет значения по умолчанию; без выбора объявляется «Выберите новый режим.», при отсутствии доступного режима подтверждение отключено
+- [Phase 16]: 16-06: Yield и ROI показываются только при gateReached и settledCount не ниже sampleGate из ответа; нулевой пунктир банкролла рисуется при минимуме не выше нуля
+- [Phase 16]: 16-06: панель исправления закрывается после успеха и после 409 или 422, когда свежие данные больше не дают correctable; фокус переходит на сообщение в цепочке
+- [Phase 16]: 16-06: отменённая запись подписана «Причина отмены: …», исправляющая «Причина: …»
 
 ### Pending Todos
 
@@ -488,6 +493,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T01:32:58.800Z
-Stopped at: Completed 16-05-PLAN.md
+Last session: 2026-11-29T03:22:55.905Z
+Stopped at: Completed 16-06-PLAN.md
 Resume file: None

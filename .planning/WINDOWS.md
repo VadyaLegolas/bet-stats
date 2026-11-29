@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 29
+open_count: 28
 waived_count: 0
-fixed_count: 3
+fixed_count: 4
 total_count: 32
-last_updated: 2026-11-29T01:31:08.003Z
+last_updated: 2026-11-29T03:20:21.995Z
 ---
 
 # Broken Windows Ledger
@@ -46,7 +46,7 @@ last_updated: 2026-11-29T01:31:08.003Z
 | 29 | 16 | stub | apps/api/src/modules/journal/journal.repository.ts |  | Journal read returns every row as a separate PENDING chain without settlement or corrections; resolved by plan 16-04 | fixed |  | 2026-11-28T23:08:21.924Z | 2026-11-29T01:02:55.093Z |
 | 30 | 16 | stub | apps/api/src/modules/journal/journal.service.ts |  | Only a flat record is accepted and admission (supersession, fixture status, forecast kind and kickoff codes) is incomplete; resolved by plan 16-04 | fixed |  | 2026-11-28T23:08:22.992Z | 2026-11-29T01:02:56.234Z |
 | 31 | 16 | stub | apps/web/app/internal/journal/journal-client.tsx |  | Minimal journal page body (chains and stake only); replaced by the full view in plan 16-05 | fixed |  | 2026-11-28T23:08:24.053Z | 2026-11-29T01:31:06.716Z |
-| 32 | 16 | stub | apps/web/app/internal/journal/journal-view.tsx |  | Journal page does not render the two series or the trade history yet; plan 16-06 adds them after the entry form | open |  | 2026-11-29T01:31:08.003Z |  |
+| 32 | 16 | stub | apps/web/app/internal/journal/journal-view.tsx |  | Journal page does not render the two series or the trade history yet; plan 16-06 adds them after the entry form | fixed |  | 2026-11-29T01:31:08.003Z | 2026-11-29T03:20:21.995Z |
 
 ````json
 [
@@ -434,10 +434,10 @@ last_updated: 2026-11-29T01:31:08.003Z
     "file": "apps/web/app/internal/journal/journal-view.tsx",
     "line": null,
     "description": "Journal page does not render the two series or the trade history yet; plan 16-06 adds them after the entry form",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-11-29T01:31:08.003Z",
-    "resolved_at": null,
+    "resolved_at": "2026-11-29T03:20:21.995Z",
     "milestone": "v1.1"
   }
 ]

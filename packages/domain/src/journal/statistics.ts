@@ -3,7 +3,7 @@ import { Decimal } from "decimal.js";
 import { FLAT_ONE_UNIT_POLICY_VERSION, FLAT_ONE_UNIT_V2_POLICY_VERSION } from "../evaluation/financial.js";
 import { AH_RESULTS, type AhResult } from "../markets/asian-handicap.js";
 import type { SettlementPolicy } from "../markets/settlement.js";
-import { isJournalTradeFrozen } from "./admission.js";
+import { isJournalTradeFrozen, type JournalScheduleSighting } from "./admission.js";
 import type {
   JournalAction, JournalChain, JournalCorrectionReason, JournalCurvePoint, JournalKellyFraction, JournalPolicySplit, JournalRange,
   JournalRowStatus, JournalSeries, JournalStakeMode, JournalState, JournalTradeRow,
@@ -47,6 +47,8 @@ export interface JournalTradeFact {
   readonly kickoffAt: Date;
   /** The kickoff the trade was decided by, as stored with it; null for a trade stored without one. */
   readonly recordedKickoffAt: Date | null;
+  /** Every kickoff the system saw for the fixture, in no particular order. */
+  readonly scheduleSightings: readonly JournalScheduleSighting[];
   readonly fixtureStatus: string;
   /** True when the fixture has any result or settlement receipt. */
   readonly fixtureSettled: boolean;

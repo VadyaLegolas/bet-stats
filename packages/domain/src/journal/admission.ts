@@ -11,6 +11,12 @@ import type { JournalAction, JournalCommand, JournalKellyFraction, JournalRefusa
  * Pure functions only.
  */
 
+/** One time the system saw a kickoff for a fixture: a schedule a provider reported, or the one a stored trade was decided by. */
+export interface JournalScheduleSighting {
+  readonly kickoffAt: Date;
+  readonly seenAt: Date;
+}
+
 export interface JournalReceiptFacts {
   readonly receiptId: string;
   readonly fixtureId: string;
@@ -25,6 +31,8 @@ export interface JournalReceiptFacts {
   readonly superseded: boolean;
   readonly fixtureStatus: string;
   readonly kickoffAt: Date;
+  /** Every kickoff the system saw for the fixture, in no particular order. */
+  readonly scheduleSightings: readonly JournalScheduleSighting[];
   readonly forecastCutoff: Date;
   readonly oddsSubmittedAt: Date;
   /** True when the fixture has any result or settlement receipt. */
@@ -53,6 +61,8 @@ export interface JournalCorrectionTarget {
   readonly kickoffAt: Date;
   /** The kickoff the trade was decided by, as stored with it; null for a trade stored without one. */
   readonly recordedKickoffAt: Date | null;
+  /** Every kickoff the system saw for the fixture, in no particular order. */
+  readonly scheduleSightings: readonly JournalScheduleSighting[];
   readonly fixtureSettled: boolean;
 }
 
@@ -120,6 +130,27 @@ function refuse(code: JournalRefusalCode): Readonly<{ ok: false; code: JournalRe
   return { ok: false, code };
 }
 
+/**
+ * The announcement that forgives a passed kickoff: the last schedule seen strictly before `passed` was already the current
+ * one. Sightings sharing that latest instant must all agree; a sighting whose instant is unreadable proves nothing.
+ */
+function currentScheduleSeenBefore(schedule: Pick<JournalReceiptFacts, "kickoffAt" | "scheduleSightings">, passed: Date): boolean {
+  const earlier = schedule.scheduleSightings.filter((sighting) => isBefore(sighting.seenAt, passed));
+  const latest = earlier.reduce((newest, sighting) => Math.max(newest, sighting.seenAt.getTime()), Number.NEGATIVE_INFINITY);
+  const newest = earlier.filter((sighting) => sighting.seenAt.getTime() === latest);
+  return newest.length > 0 && newest.every((sighting) => sighting.kickoffAt.getTime() === schedule.kickoffAt.getTime());
+}
+
+/**
+ * Whether the match counts as started (D-05). Synchronisation rewrites the kickoff of a fixture, so the current one is not
+ * enough: every kickoff the system ever saw counts too. Once such a time is reached the fixture is closed, unless the move
+ * to the current schedule had been seen before it. An unreadable kickoff counts as reached.
+ */
+export function journalKickoffReached(schedule: Pick<JournalReceiptFacts, "kickoffAt" | "scheduleSightings">, now: Date): boolean {
+  if (!isBefore(now, schedule.kickoffAt)) return true;
+  return schedule.scheduleSightings.some(({ kickoffAt }) => !isBefore(now, kickoffAt) && !currentScheduleSeenBefore(schedule, kickoffAt));
+}
+
 /** The first violated rule in the order of `JOURNAL_REFUSAL_CODES`, or the pricing facts of an admitted receipt. */
 export function evaluateJournalAdmission(facts: JournalReceiptFacts | null, now: Date): JournalAdmission {
   if (facts === null) return refuse("RECEIPT_NOT_FOUND");
@@ -129,7 +160,7 @@ export function evaluateJournalAdmission(facts: JournalReceiptFacts | null, now:
   if (!SETTLEABLE_FORECAST_KINDS.includes(facts.forecastKind)) return refuse("FORECAST_KIND_NOT_SETTLEABLE");
   if (facts.superseded) return refuse("RECEIPT_SUPERSEDED");
   if (facts.fixtureStatus !== "SCHEDULED") return refuse("FIXTURE_NOT_SCHEDULED");
-  if (!isBefore(now, facts.kickoffAt)) return refuse("FIXTURE_STARTED");
+  if (journalKickoffReached(facts, now)) return refuse("FIXTURE_STARTED");
   if (facts.fixtureSettled) return refuse("FIXTURE_SETTLED");
   // The settlement triggers require both instants before kickoff; a rescheduled fixture can break that for ever.
   if (!isBefore(facts.forecastCutoff, facts.kickoffAt) || !isBefore(facts.oddsSubmittedAt, facts.kickoffAt)) return refuse("RECEIPT_NOT_SETTLEABLE");
@@ -138,13 +169,12 @@ export function evaluateJournalAdmission(facts: JournalReceiptFacts | null, now:
 }
 
 /**
- * A trade is immutable once the kickoff stored with it or the current kickoff is reached (D-21). Synchronisation rewrites
- * the kickoff of a fixture, so a started match that is moved into the future must not open its trades again. This also
- * holds for a postponement announced in advance: after the previous time the journal does not reopen a stored trade. A
- * trade stored without a kickoff is judged by the current one.
+ * A trade is immutable once the kickoff stored with it is reached, or once the match counts as started (D-21). The stored
+ * time forgives nothing, not even a postponement announced in advance: after it the journal does not reopen a stored
+ * trade. A trade stored without a kickoff is judged by the current one and the schedule history.
  */
-export function isJournalTradeFrozen(trade: Pick<JournalCorrectionTarget, "kickoffAt" | "recordedKickoffAt">, now: Date): boolean {
-  return !isBefore(now, trade.kickoffAt) || (trade.recordedKickoffAt !== null && !isBefore(now, trade.recordedKickoffAt));
+export function isJournalTradeFrozen(trade: Pick<JournalCorrectionTarget, "kickoffAt" | "recordedKickoffAt" | "scheduleSightings">, now: Date): boolean {
+  return (trade.recordedKickoffAt !== null && !isBefore(now, trade.recordedKickoffAt)) || journalKickoffReached(trade, now);
 }
 
 /**

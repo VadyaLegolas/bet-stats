@@ -4,8 +4,8 @@ import type { PrismaClient } from "@bet-stats/database";
 import {
   JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, SCANNER_MARKET_ORDER, SCANNER_SELECTION_ORDER,
   decideJournalStake, evaluateJournalAdmission, evaluateJournalCorrection, realizedBankrollUnits,
-  type JournalCommand, type JournalCorrectionTarget, type JournalMutationResult, type JournalReceiptFacts, type JournalRefusalCode, type JournalStakeMode,
-  type JournalTradeFact,
+  type JournalCommand, type JournalCorrectionTarget, type JournalMutationResult, type JournalReceiptFacts, type JournalRefusalCode, type JournalScheduleSighting,
+  type JournalStakeMode, type JournalTradeFact,
 } from "@bet-stats/domain";
 
 /**
@@ -87,7 +87,7 @@ function correctionTargetOf(trades: readonly JournalTradeFact[], tradeId: string
   return {
     tradeId, valueReceiptId: target.receiptId, action: target.action, stakeMode: target.stakeMode, kellyFraction: target.kellyFraction,
     superseded: trades.some((trade) => trade.supersedesPaperTradeId === tradeId), kickoffAt: target.kickoffAt, recordedKickoffAt: target.recordedKickoffAt,
-    fixtureSettled: target.fixtureSettled,
+    scheduleSightings: target.scheduleSightings, fixtureSettled: target.fixtureSettled,
   };
 }
 
@@ -118,7 +118,18 @@ function storedInstant(text: string): Date {
   return new Date(STORED_INSTANT_PATTERN.test(text) ? text : Number.NaN);
 }
 
-type TradeRow = Omit<JournalTradeFact, "settlement" | "decimalOdds" | "modelProbability" | "recordedKickoffAt"> & {
+/** One schedule sighting as the SQL aggregates it: both instants as text, not yet validated. */
+interface StoredSighting {
+  readonly kickoff: string;
+  readonly seenAt: string;
+}
+
+function sightingsOf(stored: readonly StoredSighting[]): readonly JournalScheduleSighting[] {
+  return stored.map(({ kickoff, seenAt }) => ({ kickoffAt: storedInstant(kickoff), seenAt: storedInstant(seenAt) }));
+}
+
+type TradeRow = Omit<JournalTradeFact, "settlement" | "decimalOdds" | "modelProbability" | "recordedKickoffAt" | "scheduleSightings"> & {
+  readonly storedSightings: readonly StoredSighting[];
   /** The `kickoffAtRecord` key of the stored receipt as text; null when the receipt has none. */
   readonly recordedKickoff: string | null;
   readonly decimalOdds: string | null;
@@ -129,12 +140,15 @@ type TradeRow = Omit<JournalTradeFact, "settlement" | "decimalOdds" | "modelProb
 };
 
 /** A stored row that cannot be shown fails the whole read: no trade disappears from the journal silently. */
-function toTradeFact({ settlementResult, settlementProfitUnits, settlementPolicyVersion, decimalOdds, modelProbability, recordedKickoff, ...row }: TradeRow): JournalTradeFact {
+function toTradeFact({ settlementResult, settlementProfitUnits, settlementPolicyVersion, decimalOdds, modelProbability, recordedKickoff, storedSightings, ...row }: TradeRow): JournalTradeFact {
   if (decimalOdds === null || modelProbability === null) throw Object.assign(new Error("JOURNAL_ROW_INCOMPLETE"), { code: "JOURNAL_ROW_INCOMPLETE" });
   const settlement = settlementResult === null || settlementProfitUnits === null || settlementPolicyVersion === null
     ? null
     : { result: settlementResult, profitUnits: settlementProfitUnits, policyVersion: settlementPolicyVersion };
-  return { ...row, decimalOdds, modelProbability, settlement, recordedKickoffAt: recordedKickoff === null ? null : storedInstant(recordedKickoff) };
+  return {
+    ...row, decimalOdds, modelProbability, settlement,
+    recordedKickoffAt: recordedKickoff === null ? null : storedInstant(recordedKickoff), scheduleSightings: sightingsOf(storedSightings),
+  };
 }
 
 /**
@@ -142,9 +156,28 @@ function toTradeFact({ settlementResult, settlementProfitUnits, settlementPolicy
  * fixture and forecast of the value receipt) and from the value settlement of exactly that receipt: after a correction to a
  * non-scored result the older value settlement stays stored but is not reached. The columns of a value settlement are
  * listed one by one (D-18). timestamptz is read AT TIME ZONE 'UTC'; kickoffUtc already holds the UTC wall clock.
+ *
+ * The schedule history of a fixture (D-05, D-21) joins every stored provider payload with the kickoffs stored in trade
+ * receipts. A payload was seen at the earlier of its observation and the provider's own update time (both columns hold the
+ * UTC wall clock; a repeated manual synchronisation moves the first one forward). The kickoff stays text in SQL: provider
+ * JSON is untrusted and is parsed here. `queryReceiptFacts` reads the same history.
  */
 async function queryTrades(reader: Reader): Promise<readonly JournalTradeFact[]> {
   const rows = await reader.$queryRaw<TradeRow[]>`
+WITH sightings AS (
+  SELECT seen."fixtureId", jsonb_agg(jsonb_build_object('kickoff', seen.kickoff, 'seenAt', seen."seenAt")) AS sightings
+  FROM (
+    SELECT p."fixtureId", COALESCE(p."rawPayload" #>> '{utcDate}', p."rawPayload" #>> '{fixture,date}') AS kickoff,
+           LEAST(p."observedAt", p."sourceUpdatedAt") AT TIME ZONE 'UTC' AS "seenAt"
+    FROM "FixtureProvenance" p
+    WHERE p."fixtureId" IN (SELECT "fixtureId" FROM "PaperTrade")
+    UNION ALL
+    SELECT pt."fixtureId", pt.receipt ->> 'kickoffAtRecord', pt."recordedAt"
+    FROM "PaperTrade" pt
+  ) seen
+  WHERE seen.kickoff IS NOT NULL
+  GROUP BY seen."fixtureId"
+)
 SELECT t.id AS "tradeId", t."valueReceiptId" AS "receiptId", t.action, t."stakeMode", t."kellyFraction", t."supersedesPaperTradeId",
        t."correctionReason", t."stakeUnits", t."kellyOptimalFraction", t."bankrollBasisUnits", t."policyVersion", t."kellyVersion",
        (t."recordedAt" AT TIME ZONE 'UTC') AS "recordedAt", t."fixtureId", hteam.name AS "homeTeam", ateam.name AS "awayTeam",
@@ -153,13 +186,14 @@ SELECT t.id AS "tradeId", t."valueReceiptId" AS "receiptId", t.action, t."stakeM
          OR EXISTS (SELECT 1 FROM "SettlementReceipt" anyreceipt WHERE anyreceipt."fixtureId" = t."fixtureId")) AS "fixtureSettled",
        t.market, t.selection, sel."decimalOdds", vr."modelProbability", head.scoreability, t.receipt ->> 'kickoffAtRecord' AS "recordedKickoff",
        settled.result AS "settlementResult", settled."profitUnits" AS "settlementProfitUnits",
-       settled."policyVersion" AS "settlementPolicyVersion"
+       settled."policyVersion" AS "settlementPolicyVersion", COALESCE(sightings.sightings, '[]'::jsonb) AS "storedSightings"
 FROM "PaperTrade" t
 JOIN "ValueReceipt" vr ON vr.id = t."valueReceiptId"
 JOIN "Fixture" fx ON fx.id = t."fixtureId"
 JOIN "Team" hteam ON hteam.id = fx."homeTeamId"
 JOIN "Team" ateam ON ateam.id = fx."awayTeamId"
 JOIN "League" lg ON lg.id = fx."leagueId"
+LEFT JOIN sightings ON sightings."fixtureId" = t."fixtureId"
 LEFT JOIN "ManualOddsSelection" sel ON sel."oddsSnapshotId" = vr."oddsSnapshotId" AND sel.selection = vr.selection
 LEFT JOIN LATERAL (
   SELECT sr.id, sr.scoreability FROM "SettlementReceipt" sr
@@ -175,6 +209,12 @@ ORDER BY t."recordedAt" DESC, t.id DESC`;
   return rows.map(toTradeFact);
 }
 
+type ReceiptRow = Omit<JournalReceiptFacts, "scheduleSightings"> & { readonly storedSightings: readonly StoredSighting[] };
+
+function toReceiptFacts({ storedSightings, ...row }: ReceiptRow): JournalReceiptFacts {
+  return { ...row, scheduleSightings: sightingsOf(storedSightings) };
+}
+
 /**
  * The admission facts of the receipts in `ids` and, when `candidatesAfter` is given, of every VALUE_CANDIDATE receipt of a
  * scheduled fixture that starts later. "Superseded" is the scanner's definition (the latest receipt per fixture, market
@@ -187,7 +227,7 @@ async function queryReceiptFacts(reader: Reader, ids: readonly string[], candida
   const after = candidatesAfter ?? new Date(0);
   const marketOrder = [...SCANNER_MARKET_ORDER] as string[];
   const selectionOrder = [...SCANNER_SELECTION_ORDER] as string[];
-  return reader.$queryRaw<JournalReceiptFacts[]>`
+  const rows = await reader.$queryRaw<ReceiptRow[]>`
 WITH wanted AS (
   SELECT vr.id, vr."fixtureId"
   FROM "ValueReceipt" vr
@@ -201,6 +241,21 @@ latest AS (
   JOIN "ForecastSnapshot" fs ON fs.id = vr."forecastSnapshotId"
   WHERE fs.state = 'ISSUED' AND fs.origin = 'PRODUCTION' AND vr."fixtureId" IN (SELECT "fixtureId" FROM wanted)
   ORDER BY vr."fixtureId", vr.market, vr.selection, vr."createdAt" DESC, vr.id DESC
+),
+sightings AS (
+  SELECT seen."fixtureId", jsonb_agg(jsonb_build_object('kickoff', seen.kickoff, 'seenAt', seen."seenAt")) AS sightings
+  FROM (
+    SELECT p."fixtureId", COALESCE(p."rawPayload" #>> '{utcDate}', p."rawPayload" #>> '{fixture,date}') AS kickoff,
+           LEAST(p."observedAt", p."sourceUpdatedAt") AT TIME ZONE 'UTC' AS "seenAt"
+    FROM "FixtureProvenance" p
+    WHERE p."fixtureId" IN (SELECT "fixtureId" FROM wanted)
+    UNION ALL
+    SELECT pt."fixtureId", pt.receipt ->> 'kickoffAtRecord', pt."recordedAt"
+    FROM "PaperTrade" pt
+    WHERE pt."fixtureId" IN (SELECT "fixtureId" FROM wanted)
+  ) seen
+  WHERE seen.kickoff IS NOT NULL
+  GROUP BY seen."fixtureId"
 )
 SELECT vr.id AS "receiptId", vr."fixtureId", hteam.name AS "homeTeam", ateam.name AS "awayTeam", lg.name AS competition,
        vr.outcome, fs.state::text AS "forecastState", fs.origin::text AS "forecastOrigin", fs.kind::text AS "forecastKind",
@@ -211,7 +266,7 @@ SELECT vr.id AS "receiptId", vr."fixtureId", hteam.name AS "homeTeam", ateam.nam
        (EXISTS (SELECT 1 FROM "ResultVersion" rv WHERE rv."fixtureId" = vr."fixtureId")
          OR EXISTS (SELECT 1 FROM "SettlementReceipt" anyreceipt WHERE anyreceipt."fixtureId" = vr."fixtureId")) AS "fixtureSettled",
        vr.market, vr.selection, sel."decimalOdds", vr."modelProbability",
-       vr.receipt #> '{receipt,extended,breakdown}' AS "ahBreakdown"
+       vr.receipt #> '{receipt,extended,breakdown}' AS "ahBreakdown", COALESCE(sightings.sightings, '[]'::jsonb) AS "storedSightings"
 FROM wanted
 JOIN "ValueReceipt" vr ON vr.id = wanted.id
 JOIN "ForecastSnapshot" fs ON fs.id = vr."forecastSnapshotId"
@@ -221,9 +276,11 @@ JOIN "Team" hteam ON hteam.id = fx."homeTeamId"
 JOIN "Team" ateam ON ateam.id = fx."awayTeamId"
 JOIN "League" lg ON lg.id = fx."leagueId"
 LEFT JOIN latest ON latest."fixtureId" = vr."fixtureId" AND latest.market = vr.market AND latest.selection = vr.selection
+LEFT JOIN sightings ON sightings."fixtureId" = vr."fixtureId"
 LEFT JOIN "ManualOddsSelection" sel ON sel."oddsSnapshotId" = vr."oddsSnapshotId" AND sel.selection = vr.selection
 ORDER BY fx."kickoffUtc", vr."fixtureId", array_position(${marketOrder}::text[], split_part(vr.market, ':', 1)), vr.market,
          array_position(${selectionOrder}::text[], vr.selection), vr.selection, vr.id`;
+  return rows.map(toReceiptFacts);
 }
 
 async function receiptFactsOf(reader: Reader, receiptId: string): Promise<JournalReceiptFacts | null> {

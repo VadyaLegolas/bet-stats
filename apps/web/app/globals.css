@@ -1848,3 +1848,96 @@ details.scanner-stale[open] > summary { margin-block-end: var(--space-4); }
   .scanner-match, .scanner-counts > div { border: 1px solid CanvasText; }
   .scanner-row + .scanner-row { border-block-start-color: CanvasText; }
 }
+
+/* --- Журнал симуляции (Phase 16) ---------------------------------------------
+   Аддитивный блок только на существующих токенах: без новых цветов, без новых
+   custom properties, без переходов и анимаций. Размеры шрифта: 14, 16, 20 и 24 px.
+   Результаты не окрашиваются: знак и подпись несут смысл. */
+
+.journal h2 { margin-block: 0 var(--space-2); font-size: 24px; font-weight: 600; line-height: 1.2; }
+.journal h3, .journal h4 { font-size: 20px; font-weight: 600; line-height: 1.2; }
+.journal th { font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: normal; }
+.journal code { font-size: 14px; overflow-wrap: anywhere; }
+.journal button { font-weight: 600; }
+.journal button, .journal select, .journal summary { min-height: 44px; }
+.journal a { display: inline-flex; align-items: center; min-width: 0; min-height: 44px; }
+/* minmax(0, 1fr): без него длинное название в select растягивает колонку и всю страницу на 320 px. */
+.journal .panel--grid { grid-template-columns: minmax(0, 1fr); }
+.journal select, .journal fieldset { width: 100%; min-width: 0; }
+.journal-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.journal-facts > div { min-width: 0; }
+.journal-facts dt { font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--color-muted); overflow-wrap: normal; }
+.journal-facts dd { margin: 0; font-size: 16px; font-weight: 400; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.journal-facts dd.journal-key { font-family: var(--font-heading); font-size: 20px; font-weight: 600; line-height: 1.2; }
+.journal-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.journal-counts > div {
+  padding: var(--space-4);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  min-width: 0;
+}
+.journal-counts dt { font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--color-muted); overflow-wrap: normal; }
+.journal-counts dd {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.journal-choice { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
+/* Глобальное правило полей задаёт 44 px и отступы: радиокнопка внутри 44-пиксельной подписи остаётся 20 на 20 px. */
+.journal-choice input { flex: none; width: 20px; height: 20px; min-height: 20px; padding: 0; accent-color: var(--color-accent); }
+.journal-chains, .journal-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.journal-chains { gap: var(--space-6); }
+.journal-rows { gap: var(--space-4); }
+.journal-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+.journal-row + .journal-row { border-block-start: 1px solid var(--color-border); padding-block-start: var(--space-4); }
+.journal-chart { margin: 0; min-width: 0; }
+.journal-chart svg { display: block; width: 100%; height: 160px; }
+.journal-line { fill: none; stroke: var(--color-text); }
+.journal-baseline { fill: none; stroke: var(--color-muted); stroke-dasharray: 4 4; }
+/* Размерный контейнер: подпись занимает видимую ширину области, а .sr-only внутри неё имеет позиционированного предка. */
+.journal-scroll { position: relative; container-type: inline-size; }
+.journal-table { min-width: 40rem; }
+.journal-table caption { width: 100cqw; text-align: start; padding-block-end: var(--space-2); }
+.journal-table th, .journal-table td { padding: var(--space-3); }
+.journal-table td, .journal-table tbody th { font-size: 14px; line-height: 1.4; }
+.journal-actions, .journal-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; }
+.journal-ops-link a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.journal-actions a, .journal-links a, .journal-ops-link a { min-height: 44px; }
+.journal-actions a, .journal-links a { display: inline-flex; align-items: center; }
+.journal-correction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  padding: var(--space-4);
+}
+.journal-note { margin: 0; font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--color-text-secondary); }
+/* Перекрывает глобальные hover и active кнопки: опасное действие остаётся на своих цветах. */
+button.journal-danger, button.journal-danger:hover:not(:disabled), button.journal-danger:active:not(:disabled) {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-on-danger);
+}
+button.journal-danger:hover:not(:disabled) { text-decoration: underline; }
+
+@media (forced-colors: active) {
+  .journal-counts > div, .journal-correction { border: 1px solid CanvasText; }
+  .journal-row + .journal-row { border-block-start-color: CanvasText; }
+  .journal-line, .journal-baseline { stroke: CanvasText; }
+}

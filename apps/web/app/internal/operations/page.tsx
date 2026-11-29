@@ -83,7 +83,7 @@ export default function OperationsPage() {
   useEffect(() => { void load(); }, []);
 
   return <section className="page-stack">
-    <header><h1 tabIndex={-1}>Центр операций</h1><p>Только безопасные операционные метаданные. Сырые полезные нагрузки, учётные данные, заголовки, трассировки стека и журналы здесь недоступны никогда.</p><button disabled={loading} onClick={() => void load()}>{loading && overview ? "Обновление…" : "Обновить операционные данные"}</button></header>
+    <header><h1 tabIndex={-1}>Центр операций</h1><p>Только безопасные операционные метаданные. Сырые полезные нагрузки, учётные данные, заголовки, трассировки стека и журналы здесь недоступны никогда.</p><p className="journal-ops-link"><a href="/internal/journal">Журнал симуляции</a></p><button disabled={loading} onClick={() => void load()}>{loading && overview ? "Обновление…" : "Обновить операционные данные"}</button></header>
     <Block title="Алерты" loading={loading && !overview} error={error} empty={false} onRetry={() => void load()}>
       {overview && <AlertsBlock fact={{ alerts: overview.alerts, channel: overview.channelState }} page={alertPage} />}
     </Block>

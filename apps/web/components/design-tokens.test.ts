@@ -264,6 +264,80 @@ describe("design tokens: scanner block", () => {
   });
 });
 
+describe("design tokens: journal block", () => {
+  const start = css.indexOf(".journal h2");
+  const block = css.slice(start);
+  const rule = (selectorPattern: string) => new RegExp(`(?:^|\\})\\s*${selectorPattern}\\s*\\{([^}]*)\\}`, "m").exec(block)?.[1] ?? "";
+
+  it("is appended after the scanner block at the end of globals.css", () => {
+    expect(start).toBeGreaterThan(css.indexOf(".scanner-groups"));
+    expect(block).not.toMatch(/\.(?:scanner|market)-/);
+    for (const selector of [
+      ".journal-facts", ".journal-counts", ".journal-choice", ".journal-chains", ".journal-rows", ".journal-row", ".journal-chart", ".journal-line", ".journal-baseline",
+      ".journal-scroll", ".journal-table", ".journal-actions", ".journal-links", ".journal-ops-link", ".journal-correction", ".journal-note", ".journal-danger",
+    ]) {
+      expect(block, selector).toContain(selector);
+    }
+  });
+
+  it("introduces no hex colour values", () => {
+    expect(block.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
+  });
+
+  it("declares no new custom properties and adds no transition, animation or keyframes", () => {
+    expect(block.match(/(^|[;{\s])--[\w-]+\s*:/g) ?? []).toEqual([]);
+    expect(block).not.toMatch(/(?:^|[^-\w])(?:transition|animation|@keyframes)\b/);
+  });
+
+  it("uses only the 14, 16, 20 and 24 px font sizes", () => {
+    const sizes = [...block.matchAll(/font-size\s*:\s*([^;}]+)[;}]/g)].map((match) => match[1]!.trim());
+    expect(sizes.length).toBeGreaterThan(0);
+    for (const size of sizes) expect(["14px", "16px", "20px", "24px"], `font-size: ${size}`).toContain(size);
+    expect(rule("\\.journal h2")).toMatch(/font-size:\s*24px\s*;/);
+    expect(rule("\\.journal code")).toMatch(/font-size:\s*14px\s*;/);
+    expect(rule("\\.journal button")).toMatch(/font-weight:\s*600\s*;/);
+  });
+
+  it("lays the counts and the facts out from a 9.5rem minimum and lets stored values wrap anywhere", () => {
+    for (const selector of ["\\.journal-counts", "\\.journal-facts"]) {
+      expect(rule(selector)).toMatch(/grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*9\.5rem\),\s*1fr\)\)\s*;/);
+    }
+    expect(rule("\\.journal-facts dt")).toMatch(/overflow-wrap:\s*normal\s*;/);
+    expect(rule("\\.journal-facts dd")).toMatch(/overflow-wrap:\s*anywhere\s*;/);
+    expect(rule("\\.journal-facts > div")).toMatch(/min-width:\s*0\s*;/);
+    expect(block).not.toMatch(/text-overflow/);
+  });
+
+  it("gives table cells the 14px text and the space-3 padding", () => {
+    expect(rule("\\.journal-table th,\\s*\\.journal-table td")).toMatch(/padding:\s*var\(--space-3\)\s*;/);
+    const cells = rule("\\.journal-table td,\\s*\\.journal-table tbody th");
+    expect(cells).toMatch(/font-size:\s*14px\s*;/);
+    expect(cells).toMatch(/line-height:\s*1\.4\s*;/);
+  });
+
+  it("keeps controls, summaries, choices and links at least 44 px high and the radio 20 px", () => {
+    expect(rule("\\.journal button,\\s*\\.journal select,\\s*\\.journal summary")).toMatch(/min-height:\s*44px\s*;/);
+    expect(rule("\\.journal a")).toMatch(/min-height:\s*44px\s*;/);
+    expect(rule("\\.journal-choice")).toMatch(/min-height:\s*44px\s*;/);
+    expect(rule("\\.journal-actions a,\\s*\\.journal-links a,\\s*\\.journal-ops-link a")).toMatch(/min-height:\s*44px\s*;/);
+    const radio = rule("\\.journal-choice input");
+    for (const declaration of [/width:\s*20px\s*;/, /height:\s*20px\s*;/, /min-height:\s*20px\s*;/, /padding:\s*0\s*;/, /accent-color:\s*var\(--color-accent\)\s*;/]) expect(radio).toMatch(declaration);
+  });
+
+  it("makes the scroll region a size container and sizes the caption to its visible width", () => {
+    expect(rule("\\.journal-scroll")).toMatch(/container-type:\s*inline-size\s*;/);
+    expect(rule("\\.journal-table")).toMatch(/min-width:\s*40rem\s*;/);
+    expect(rule("\\.journal-table caption")).toMatch(/width:\s*100cqw\s*;/);
+  });
+
+  it("keeps tiles, rows, the correction panel and the chart lines visible in forced-colors mode", () => {
+    const forced = /@media \(forced-colors: active\)\s*\{([\s\S]*?)\n\}/.exec(block)?.[1] ?? "";
+    expect(forced).toMatch(/\.journal-counts > div,\s*\.journal-correction\s*\{[^}]*CanvasText/);
+    expect(forced).toMatch(/\.journal-row \+ \.journal-row\s*\{[^}]*CanvasText/);
+    expect(forced).toMatch(/\.journal-line,\s*\.journal-baseline\s*\{[^}]*stroke:\s*CanvasText/);
+  });
+});
+
 describe("design tokens: shape", () => {
   it.each([
     ["--radius-control", "12px"],

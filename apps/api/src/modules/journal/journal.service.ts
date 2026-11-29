@@ -152,10 +152,7 @@ export class JournalService implements OnModuleDestroy {
 
   async record(query: unknown): Promise<JournalMutationResult> {
     const command = parseJournalCommand(query);
-    // Only a record without a predecessor is accepted so far; corrections are not written yet.
-    if (!command || command.action !== "RECORD" || command.supersedesPaperTradeId !== null) {
-      throw new BadRequestException({ code: "INVALID_JOURNAL_COMMAND" });
-    }
+    if (!command) throw new BadRequestException({ code: "INVALID_JOURNAL_COMMAND" });
     if (!this.repository) throw new ServiceUnavailableException({ code: "JOURNAL_UNAVAILABLE" });
     try {
       return await this.repository.record(command);

@@ -107,6 +107,13 @@ const flat = (receiptId: string): Record<string, string> => ({ action: "RECORD",
 
 const kelly = (receiptId: string, kellyFraction: string): Record<string, string> => ({ action: "RECORD", valueReceiptId: receiptId, stakeMode: "KELLY", kellyFraction });
 
+const cancel = (receiptId: string, stakeMode: string, supersedesPaperTradeId: string, reasonCode: string): Record<string, string> =>
+  ({ action: "CANCEL", valueReceiptId: receiptId, stakeMode, supersedesPaperTradeId, reasonCode });
+
+/** A change to a Kelly fraction of the trade `supersedesPaperTradeId`. */
+const replacement = (receiptId: string, kellyFraction: string, supersedesPaperTradeId: string): Record<string, string> =>
+  ({ ...kelly(receiptId, kellyFraction), supersedesPaperTradeId, reasonCode: "CHANGED_MIND" });
+
 /** Fixture is the one table of these seeds that may change. kickoffUtc holds the UTC wall clock. */
 async function moveKickoff(stack: Stack, fixtureId: string, kickoff: Date): Promise<void> {
   await stack.db.$executeRawUnsafe(`UPDATE "Fixture" SET "kickoffUtc"=($2::timestamptz AT TIME ZONE 'UTC') WHERE id=$1`, fixtureId, kickoff.toISOString());
@@ -609,5 +616,193 @@ describe("journal API on real PostgreSQL", () => {
       expect(failure!.getResponse()).toEqual({ code: "FIXTURE_STARTED" });
       expect(await stack.db.paperTrade.count()).toBe(0);
     }, 60_000);
+  });
+
+  describe("corrections (D-21, D-22)", () => {
+    it("correction: a cancel adds one row, replays with 200 and cannot be repeated with other parameters", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "cancel");
+      const tradeId = await recorded(stack, flat(from.receiptId));
+      const original = await stack.db.paperTrade.findUniqueOrThrow({ where: { id: tradeId } });
+
+      const created = await post(stack, cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR"));
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      expect(created.body).toEqual({ created: true, tradeId: created.body.tradeId, action: "CANCEL", stakeMode: "FLAT", stakeUnits: null });
+      expect(await stack.db.paperTrade.count()).toBe(2);
+      const row = await stack.db.paperTrade.findUniqueOrThrow({ where: { id: created.body.tradeId as string } });
+      expect(row).toMatchObject({
+        action: "CANCEL", fixtureId: from.seed.fixtureId, market: "ONE_X_TWO", selection: "HOME", stakeMode: "FLAT", slotRevision: 2,
+        supersedesPaperTradeId: tradeId, correctionReason: "INPUT_ERROR", stakeUnits: null, kellyVersion: null, kellyFraction: null,
+        kellyOptimalFraction: null, bankrollBasisUnits: null,
+      });
+      expect(await stack.db.paperTrade.findUniqueOrThrow({ where: { id: tradeId } })).toEqual(original);
+
+      const replay = await post(stack, cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR"));
+      expect(replay).toMatchObject({ status: 200, body: { ...created.body, created: false } });
+      expect(await post(stack, cancel(from.receiptId, "FLAT", tradeId, "CHANGED_MIND"))).toMatchObject({ status: 409, body: { code: "TRADE_ALREADY_SUPERSEDED" } });
+      expect(await post(stack, replacement(from.receiptId, "QUARTER", tradeId))).toMatchObject({ status: 409, body: { code: "TRADE_ALREADY_SUPERSEDED" } });
+      // A cancel record is the end of its chain.
+      expect(await post(stack, cancel(from.receiptId, "FLAT", created.body.tradeId as string, "INPUT_ERROR"))).toMatchObject({ status: 422, body: { code: "TRADE_NOT_CORRECTABLE" } });
+      expect(await stack.db.paperTrade.count()).toBe(2);
+    }, 60_000);
+
+    it("correction: a foreign receipt, a wrong mode and an unknown predecessor are refused; a cancel needs no admission", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "foreign");
+      const other = await candidate(stack, "foreign-other");
+      const tradeId = await recorded(stack, flat(from.receiptId));
+      const refusals: ReadonlyArray<readonly [Record<string, string>, number, string]> = [
+        [cancel(other.receiptId, "FLAT", tradeId, "WRONG_RECEIPT"), 422, "TRADE_NOT_CORRECTABLE"],
+        [replacement(other.receiptId, "QUARTER", tradeId), 422, "TRADE_NOT_CORRECTABLE"],
+        [cancel(from.receiptId, "KELLY", tradeId, "INPUT_ERROR"), 422, "TRADE_NOT_CORRECTABLE"],
+        // The same mode and fraction would change nothing.
+        [{ ...flat(from.receiptId), supersedesPaperTradeId: tradeId, reasonCode: "CHANGED_MIND" }, 422, "TRADE_NOT_CORRECTABLE"],
+        [cancel(from.receiptId, "FLAT", "paper_missing", "INPUT_ERROR"), 404, "TRADE_NOT_FOUND"],
+        [replacement(from.receiptId, "QUARTER", "paper_missing"), 404, "TRADE_NOT_FOUND"],
+        [cancel("missing-receipt", "FLAT", tradeId, "INPUT_ERROR"), 404, "RECEIPT_NOT_FOUND"],
+      ];
+      for (const [params, status, code] of refusals) {
+        expect(await post(stack, params), JSON.stringify(params)).toMatchObject({ status, body: { code } });
+      }
+      expect(await stack.db.paperTrade.count()).toBe(1);
+
+      // The receipt is now superseded: a replacement passes the full selection rule and fails, the cancel is still possible.
+      await secondReceipt(stack, from, "newer", { outcome: "NO_VALUE" });
+      expect(await post(stack, replacement(from.receiptId, "QUARTER", tradeId))).toMatchObject({ status: 422, body: { code: "RECEIPT_SUPERSEDED" } });
+      expect((await post(stack, cancel(from.receiptId, "FLAT", tradeId, "WRONG_RECEIPT"))).status).toBe(201);
+      expect(await stack.db.paperTrade.count()).toBe(2);
+    }, 60_000);
+
+    it("correction: a change of mode or fraction adds one row whose stake is decided at that moment", async () => {
+      const stack = await startStack();
+      const moved = await candidate(stack, "to-kelly");
+      const flatId = await recorded(stack, flat(moved.receiptId));
+      const toEighth = await post(stack, replacement(moved.receiptId, "EIGHTH", flatId));
+      expect(toEighth.status, JSON.stringify(toEighth.body)).toBe(201);
+      expect(await stack.db.paperTrade.count()).toBe(2);
+      const eighth = await stack.db.paperTrade.findUniqueOrThrow({ where: { id: toEighth.body.tradeId as string } });
+      expect(eighth).toMatchObject({ stakeMode: "KELLY", kellyFraction: "EIGHTH", slotRevision: 1, bankrollBasisUnits: "100", supersedesPaperTradeId: flatId, correctionReason: "CHANGED_MIND" });
+      expect(toEighth.body.stakeUnits).toBe(eighth.stakeUnits);
+      expect(await post(stack, replacement(moved.receiptId, "EIGHTH", flatId))).toMatchObject({ status: 200, body: { created: false, tradeId: eighth.id, stakeUnits: eighth.stakeUnits } });
+      // The replacement freed the flat slot of the same receipt.
+      expect((await post(stack, flat(moved.receiptId))).status).toBe(201);
+
+      const refraction = await candidate(stack, "to-eighth");
+      const quarterId = await recorded(stack, kelly(refraction.receiptId, "QUARTER"));
+      const quarter = await stack.db.paperTrade.findUniqueOrThrow({ where: { id: quarterId } });
+      // Another Kelly trade settles in between, so the correction sees a different bankroll.
+      const winner = await candidate(stack, "winner");
+      await recorded(stack, kelly(winner.receiptId, "QUARTER"));
+      await recordResultAndSettle(stack.db, winner.seed, { homeGoals: 1, awayGoals: 0 });
+      expect(await post(stack, replacement(refraction.receiptId, "QUARTER", quarterId))).toMatchObject({ status: 422, body: { code: "TRADE_NOT_CORRECTABLE" } });
+
+      const before = await stack.db.paperTrade.count();
+      const corrected = await post(stack, replacement(refraction.receiptId, "EIGHTH", quarterId));
+      expect(corrected.status, JSON.stringify(corrected.body)).toBe(201);
+      expect(await stack.db.paperTrade.count()).toBe(before + 1);
+      const row = await stack.db.paperTrade.findUniqueOrThrow({ where: { id: corrected.body.tradeId as string } });
+      expect(row).toMatchObject({ kellyFraction: "EIGHTH", slotRevision: 2, supersedesPaperTradeId: quarterId });
+      expect(Number(row.bankrollBasisUnits)).toBeGreaterThan(100);
+      const receipt = await stack.db.valueReceipt.findUniqueOrThrow({ where: { id: refraction.receiptId } });
+      expect(decideJournalStake({ stakeMode: "KELLY", kellyFraction: "EIGHTH", bankrollUnits: row.bankrollBasisUnits!, pricing: { kind: "BINARY", probability: receipt.modelProbability!, decimalOdds: "2.4" } }))
+        .toMatchObject({ ok: true, stakeUnits: row.stakeUnits });
+      expect(await stack.db.paperTrade.findUniqueOrThrow({ where: { id: quarterId } })).toEqual(quarter);
+    }, 90_000);
+
+    it("correction: a replacement into an occupied slot answers 409", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "occupied");
+      const flatId = await recorded(stack, flat(from.receiptId));
+      const kellyId = await recorded(stack, kelly(from.receiptId, "QUARTER"));
+      expect(await post(stack, replacement(from.receiptId, "EIGHTH", flatId))).toMatchObject({ status: 409, body: { code: "SLOT_OCCUPIED" } });
+      expect(await post(stack, { ...flat(from.receiptId), supersedesPaperTradeId: kellyId, reasonCode: "CHANGED_MIND" })).toMatchObject({ status: 409, body: { code: "SLOT_OCCUPIED" } });
+      expect(await stack.db.paperTrade.count()).toBe(2);
+    }, 60_000);
+
+    it.each([
+      { moment: "kickoff", code: "FIXTURE_STARTED" },
+      { moment: "a result", code: "FIXTURE_SETTLED" },
+    ])("correction: after $moment neither a cancel nor a replacement is accepted ($code)", async ({ code }) => {
+      const stack = await startStack();
+      const from = await candidate(stack, "closed");
+      const tradeId = await recorded(stack, flat(from.receiptId));
+      if (code === "FIXTURE_STARTED") await moveKickoff(stack, from.seed.fixtureId, new Date(Date.now() - MINUTE));
+      else await insertResultVersion(stack, from);
+
+      for (const params of [cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR"), replacement(from.receiptId, "QUARTER", tradeId)]) {
+        expect(await post(stack, params), params.action).toMatchObject({ status: 422, body: { code } });
+      }
+      expect(await stack.db.paperTrade.count()).toBe(1);
+      expect(rowById(await read(stack), tradeId)).toMatchObject({ status: "PENDING", correctable: false, correctionPreviews: null });
+    }, 60_000);
+
+    it("correction: a cancel the database refuses is answered by the rule it broke", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "late-cancel");
+      const tradeId = await recorded(stack, flat(from.receiptId));
+      await moveKickoff(stack, from.seed.fixtureId, new Date(Date.now() - MINUTE));
+      // The application clock runs an hour behind, so only the table trigger sees that the match has started.
+      const slow = new JournalService(createPrismaJournalRepository({ database: stack.db, clock: () => new Date(Date.now() - HOUR) }));
+      const failure = await slow.record(cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR")).then(() => null, (error: unknown) => error as { getStatus(): number; getResponse(): unknown });
+      expect(failure!.getStatus()).toBe(422);
+      expect(failure!.getResponse()).toEqual({ code: "FIXTURE_STARTED" });
+      expect(await stack.db.paperTrade.count()).toBe(1);
+    }, 60_000);
+
+    it("correction: after a cancel the same receipt is recorded again with a new id and the next slot revision", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "again");
+      const firstId = await recorded(stack, flat(from.receiptId));
+      await recorded(stack, cancel(from.receiptId, "FLAT", firstId, "CHANGED_MIND"));
+      const again = await recorded(stack, flat(from.receiptId));
+      expect(again).not.toBe(firstId);
+      expect(await stack.db.paperTrade.findUniqueOrThrow({ where: { id: again } })).toMatchObject({ slotRevision: 3, supersedesPaperTradeId: null, correctionReason: null });
+      expect(await post(stack, flat(from.receiptId))).toMatchObject({ status: 200, body: { created: false, tradeId: again } });
+      expect(await stack.db.paperTrade.count()).toBe(3);
+      expect((await read(stack)).chains.map((chain) => chain.rows.map((row) => row.status))).toEqual([["PENDING"], ["CANCELLED", "CANCEL_RECORD"]]);
+    }, 60_000);
+
+    it("correction: the history keeps the whole chain and only its active end enters a series", async () => {
+      const stack = await startStack();
+      const dropped = await candidate(stack, "dropped");
+      const droppedFlat = await recorded(stack, flat(dropped.receiptId));
+      const droppedKelly = await recorded(stack, replacement(dropped.receiptId, "QUARTER", droppedFlat));
+      const droppedCancel = await recorded(stack, cancel(dropped.receiptId, "KELLY", droppedKelly, "WRONG_RECEIPT"));
+      const kept = await candidate(stack, "kept");
+      const keptFlat = await recorded(stack, flat(kept.receiptId));
+      const keptKelly = await recorded(stack, replacement(kept.receiptId, "EIGHTH", keptFlat));
+      await recordResultAndSettle(stack.db, kept.seed, { homeGoals: 1, awayGoals: 0 });
+
+      const journal = await read(stack);
+      expect(journal.chains.map((chain) => chain.chainId)).toEqual([keptFlat, droppedFlat]);
+      expect(journal.chains[1]!.rows.map((row) => [row.tradeId, row.status, row.correctionReason, row.cancellationReason])).toEqual([
+        [droppedFlat, "REPLACED", null, null],
+        [droppedKelly, "CANCELLED", "CHANGED_MIND", "WRONG_RECEIPT"],
+        [droppedCancel, "CANCEL_RECORD", "WRONG_RECEIPT", null],
+      ]);
+      expect(journal.chains[0]!.rows.map((row) => [row.tradeId, row.status])).toEqual([[keptFlat, "REPLACED"], [keptKelly, "SETTLED"]]);
+      // A replaced row never counts, although its receipt has a settlement.
+      expect(seriesOf(journal, "FLAT")).toMatchObject({ state: "NO_TRADES", realizedBankrollUnits: "100.0000", counts: { settled: 0, pending: 0, voided: 0, cancelled: 0 } });
+      expect(seriesOf(journal, "KELLY")).toMatchObject({ state: "AVAILABLE", counts: { settled: 1, pending: 0, voided: 0, cancelled: 1 } });
+      expect(splitOf(journal, "KELLY", "flat-one-unit-v1").stakedUnits).toBe(rowById(journal, keptKelly).stakeUnits);
+    }, 90_000);
+
+    it("correction: concurrent corrections of one trade add exactly one row", async () => {
+      const stack = await startStack();
+      for (let round = 0; round < 3; round += 1) {
+        const same = await candidate(stack, `twice-${round}`);
+        const sameId = await recorded(stack, flat(same.receiptId));
+        const params = cancel(same.receiptId, "FLAT", sameId, "INPUT_ERROR");
+        const identical = await Promise.all([post(stack, params), post(stack, params)]);
+        expect(identical.map((reply) => reply.status).sort(), `identical round ${round}`).toEqual([200, 201]);
+
+        const rival = await candidate(stack, `rival-${round}`);
+        const rivalId = await recorded(stack, flat(rival.receiptId));
+        const different = await Promise.all([post(stack, cancel(rival.receiptId, "FLAT", rivalId, "INPUT_ERROR")), post(stack, replacement(rival.receiptId, "QUARTER", rivalId))]);
+        expect(different.map((reply) => reply.status).sort(), `different round ${round}`).toEqual([201, 409]);
+        expect(different.find((reply) => reply.status === 409)!.body).toEqual({ code: "TRADE_ALREADY_SUPERSEDED" });
+        for (const { seed } of [same, rival]) expect(await stack.db.paperTrade.count({ where: { fixtureId: seed.fixtureId } })).toBe(2);
+      }
+    }, 90_000);
   });
 });

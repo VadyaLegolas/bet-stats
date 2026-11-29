@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 
 import type { PrismaClient } from "@bet-stats/database";
 import {
-  JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, SCANNER_MARKET_ORDER, SCANNER_SELECTION_ORDER, decideJournalStake, evaluateJournalAdmission, realizedBankrollUnits,
-  type JournalCommand, type JournalMutationResult, type JournalReceiptFacts, type JournalRefusalCode, type JournalStakeMode, type JournalTradeFact,
+  JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, SCANNER_MARKET_ORDER, SCANNER_SELECTION_ORDER,
+  decideJournalStake, evaluateJournalAdmission, evaluateJournalCorrection, realizedBankrollUnits,
+  type JournalCommand, type JournalCorrectionTarget, type JournalMutationResult, type JournalReceiptFacts, type JournalRefusalCode, type JournalStakeMode,
+  type JournalTradeFact,
 } from "@bet-stats/domain";
 
 /**
@@ -19,7 +21,7 @@ export interface JournalRepository {
   loadTrades(): Promise<readonly JournalTradeFact[]>;
   /** The facts of the receipts in `ids` and of every receipt that may still be recorded, in display order, in one statement. */
   loadReceiptFacts(input: { readonly ids: readonly string[]; readonly now: Date }): Promise<readonly JournalReceiptFacts[]>;
-  /** Records one flat or Kelly trade without a predecessor. Throws an error with a typed `code` on a refusal. */
+  /** Adds one row: a new trade, a replacement or a cancel. Throws an error with a typed `code` on a refusal. */
   record(command: JournalCommand): Promise<JournalMutationResult>;
 }
 
@@ -40,23 +42,56 @@ type SlotReader = Pick<PrismaClient, "paperTrade">;
 const TRANSACTION_MAX_WAIT_MS = 5_000;
 const TRANSACTION_TIMEOUT_MS = 8_000;
 
-function activeRecord(reader: SlotReader, slot: Slot) {
+/** The unsuperseded record of a slot, not counting the row a correction is about to supersede. */
+function activeRecord(reader: SlotReader, slot: Slot, replacedTradeId: string | null = null) {
   return reader.paperTrade.findFirst({
-    where: { ...slot, action: "RECORD", supersededBy: { is: null } },
+    where: { ...slot, action: "RECORD", supersededBy: { is: null }, ...(replacedTradeId === null ? {} : { id: { not: replacedTradeId } }) },
     select: { id: true, valueReceiptId: true, kellyFraction: true, stakeUnits: true },
   });
 }
 
 /**
- * The answer the stored rows already give to a command, or null when the slot is free: the same receipt and Kelly fraction
- * in the slot is a replay of the stored trade, anything else is a conflict (D-07).
+ * The answer the stored rows already give to a command, or null when there is none yet (D-07, D-22). A correction is
+ * answered by the successor of its target: the same parameters replay it, others find the trade already superseded. A new
+ * record is answered by the record of its slot: the same receipt and Kelly fraction replay it, anything else conflicts.
  */
 async function storedAnswer(reader: SlotReader, command: JournalCommand, slot: Slot): Promise<JournalMutationResult | null> {
+  const { action, stakeMode, supersedesPaperTradeId } = command;
+  if (supersedesPaperTradeId !== null) {
+    const successor = await reader.paperTrade.findUnique({
+      where: { supersedesPaperTradeId },
+      select: { id: true, action: true, valueReceiptId: true, stakeMode: true, kellyFraction: true, correctionReason: true, stakeUnits: true },
+    });
+    if (successor === null) return null;
+    const identical = successor.action === action && successor.valueReceiptId === command.valueReceiptId && successor.stakeMode === stakeMode
+      && successor.kellyFraction === command.kellyFraction && successor.correctionReason === command.reasonCode;
+    if (!identical) throw refusal("TRADE_ALREADY_SUPERSEDED");
+    return { created: false, tradeId: successor.id, action, stakeMode, stakeUnits: successor.stakeUnits };
+  }
   const existing = await activeRecord(reader, slot);
   if (existing === null) return null;
   if (existing.valueReceiptId !== command.valueReceiptId || existing.kellyFraction !== command.kellyFraction) throw refusal("SLOT_OCCUPIED");
-  return { created: false, tradeId: existing.id, action: "RECORD", stakeMode: command.stakeMode, stakeUnits: existing.stakeUnits };
+  return { created: false, tradeId: existing.id, action: "RECORD", stakeMode, stakeUnits: existing.stakeUnits };
 }
+
+/** A replacement may not move into a slot another trade holds; a new record has been answered by `storedAnswer`. */
+async function requireFreeReplacementSlot(reader: SlotReader, command: JournalCommand, slot: Slot): Promise<void> {
+  if (command.action !== "RECORD" || command.supersedesPaperTradeId === null) return;
+  if (await activeRecord(reader, slot, command.supersedesPaperTradeId) !== null) throw refusal("SLOT_OCCUPIED");
+}
+
+/** The facts of a stored row that a correction of it is judged by, or null when no such row exists. */
+function correctionTargetOf(trades: readonly JournalTradeFact[], tradeId: string): JournalCorrectionTarget | null {
+  const target = trades.find((trade) => trade.tradeId === tradeId);
+  if (!target) return null;
+  return {
+    tradeId, valueReceiptId: target.receiptId, action: target.action, stakeMode: target.stakeMode, kellyFraction: target.kellyFraction,
+    superseded: trades.some((trade) => trade.supersedesPaperTradeId === tradeId), kickoffAt: target.kickoffAt, fixtureSettled: target.fixtureSettled,
+  };
+}
+
+/** A cancel carries no stake of its own and needs no admission: it only closes its target (D-22). */
+const NO_STAKE = Object.freeze({ stakeUnits: null, kellyVersion: null, kellyFraction: null, kellyOptimalFraction: null, bankrollBasisUnits: null });
 
 /** Deterministic identity of a trade. The stake is not part of it; the slot revision keeps a re-recorded slot distinct. */
 function tradeIdOf(command: JournalCommand, slotRevision: number): string {
@@ -186,6 +221,33 @@ async function timingRefusal(reader: Reader, receiptId: string): Promise<"FIXTUR
   return facts.fixtureSettled ? "FIXTURE_SETTLED" : null;
 }
 
+/**
+ * The terms of a new record, decided at this moment: the full admission rule of the receipt (D-05) and the stake of the
+ * policy (D-11, D-12). Everything returned is stored with the trade and never recomputed (D-09). The Kelly basis is the
+ * realized bankroll of the Kelly series; a flat stake ignores it.
+ */
+async function recordTerms(reader: Reader, command: JournalCommand, trades: readonly JournalTradeFact[], now: Date) {
+  const facts = await receiptFactsOf(reader, command.valueReceiptId);
+  const admission = evaluateJournalAdmission(facts, now);
+  if (facts === null || !admission.ok) throw refusal(admission.ok ? "RECEIPT_NOT_FOUND" : admission.code);
+  const bankrollUnits = command.stakeMode === "KELLY" ? realizedBankrollUnits(trades, "KELLY") : "0";
+  const decision = decideJournalStake({ stakeMode: command.stakeMode, kellyFraction: command.kellyFraction, pricing: admission.pricing, bankrollUnits });
+  if (!decision.ok) throw refusal(decision.code);
+  return {
+    stake: {
+      stakeUnits: decision.stakeUnits,
+      kellyVersion: command.stakeMode === "KELLY" ? JOURNAL_KELLY_VERSION : null,
+      kellyFraction: command.kellyFraction,
+      kellyOptimalFraction: decision.kellyOptimalFraction,
+      bankrollBasisUnits: decision.bankrollBasisUnits,
+    },
+    priced: {
+      decimalOdds: admission.pricing.decimalOdds, modelProbability: facts.modelProbability,
+      ...(admission.pricing.kind === "ASIAN_HANDICAP" ? { ahBreakdown: { ...admission.pricing.breakdown } } : {}),
+    },
+  };
+}
+
 export function createPrismaJournalRepository(options: { database: PrismaClient; clock?: () => Date }): JournalRepository {
   const { database } = options;
   const clock = options.clock ?? (() => new Date());
@@ -209,51 +271,42 @@ export function createPrismaJournalRepository(options: { database: PrismaClient;
           // The same key as the table trigger: one lock per (fixture, market, selection) for both stake modes.
           await transaction.$executeRawUnsafe("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", `${slot.fixtureId}:${slot.market}:${slot.selection}:paper-trade`);
 
-          // Idempotency comes before any rule or stake: a repeated request answers with the stored trade.
+          // Idempotency comes before any rule or stake: a repeated request answers with the stored row.
           const stored = await storedAnswer(transaction, command, slot);
           if (stored !== null) return stored;
 
-          // The facts are read again under the lock and judged by the server clock (D-05).
-          const facts = await receiptFactsOf(transaction, command.valueReceiptId);
-          const admission = evaluateJournalAdmission(facts, clock());
-          if (facts === null || !admission.ok) throw refusal(admission.ok ? "RECEIPT_NOT_FOUND" : admission.code);
-
-          // D-11: the basis is the realized bankroll of the Kelly series at this moment; a flat stake ignores it.
-          const bankrollUnits = command.stakeMode === "KELLY" ? realizedBankrollUnits(await queryTrades(transaction), "KELLY") : "0";
-          const decision = decideJournalStake({ stakeMode: command.stakeMode, kellyFraction: command.kellyFraction, pricing: admission.pricing, bankrollUnits });
-          if (!decision.ok) throw refusal(decision.code);
+          const { action, supersedesPaperTradeId } = command;
+          const trades = supersedesPaperTradeId !== null || command.stakeMode === "KELLY" ? await queryTrades(transaction) : [];
+          // D-21: only the active end of a chain, on its own receipt, before kickoff and before any result.
+          if (supersedesPaperTradeId !== null) {
+            const correction = evaluateJournalCorrection(correctionTargetOf(trades, supersedesPaperTradeId), command, clock());
+            if (!correction.ok) throw refusal(correction.code);
+          }
+          // The facts of a record are read again under the lock and judged by the server clock.
+          const terms = action === "CANCEL" ? { stake: NO_STAKE, priced: {} } : await recordTerms(transaction, command, trades, clock());
+          await requireFreeReplacementSlot(transaction, command, slot);
 
           const latest = await transaction.paperTrade.aggregate({ where: { ...slot }, _max: { slotRevision: true } });
           const slotRevision = (latest._max.slotRevision ?? 0) + 1;
           const id = tradeIdOf(command, slotRevision);
-          // Everything a later read must never recompute (D-09, D-11, D-12).
-          const stake = {
-            stakeUnits: decision.stakeUnits,
-            kellyVersion: command.stakeMode === "KELLY" ? JOURNAL_KELLY_VERSION : null,
-            kellyFraction: command.kellyFraction,
-            kellyOptimalFraction: decision.kellyOptimalFraction,
-            bankrollBasisUnits: decision.bankrollBasisUnits,
-          };
+          const lineage = { supersedesPaperTradeId, correctionReason: command.reasonCode };
           attempted = slot;
+          // Always one new row: earlier rows are never changed (D-20, D-22).
           await transaction.paperTrade.create({
             data: {
-              id, ...slot, valueReceiptId: command.valueReceiptId, action: command.action, slotRevision, policyVersion: JOURNAL_POLICY_V1.version, ...stake,
-              receipt: {
-                policyVersion: JOURNAL_POLICY_V1.version, action: command.action, valueReceiptId: command.valueReceiptId, ...slot, ...stake,
-                decimalOdds: admission.pricing.decimalOdds, modelProbability: facts.modelProbability,
-                ...(admission.pricing.kind === "ASIAN_HANDICAP" ? { ahBreakdown: { ...admission.pricing.breakdown } } : {}),
-                supersedesPaperTradeId: null, correctionReason: null,
-              },
+              id, ...slot, valueReceiptId: command.valueReceiptId, action, slotRevision, policyVersion: JOURNAL_POLICY_V1.version, ...terms.stake, ...lineage,
+              receipt: { policyVersion: JOURNAL_POLICY_V1.version, action, valueReceiptId: command.valueReceiptId, ...slot, ...terms.stake, ...terms.priced, ...lineage },
             },
           });
-          return { created: true, tradeId: id, action: command.action, stakeMode: command.stakeMode, stakeUnits: decision.stakeUnits };
+          return { created: true, tradeId: id, action, stakeMode: command.stakeMode, stakeUnits: terms.stake.stakeUnits };
         }, { maxWait: TRANSACTION_MAX_WAIT_MS, timeout: TRANSACTION_TIMEOUT_MS });
       } catch (error) {
-        // The error text is never parsed. The facts are asked again: the slot first, then what the trigger refuses.
+        // The error text is never parsed. The facts are asked again: the stored rows first, then what the trigger refuses.
         const slot = attempted as Slot | null;
         if (slot === null) throw error;
         const stored = await storedAnswer(database, command, slot);
         if (stored !== null) return stored;
+        await requireFreeReplacementSlot(database, command, slot);
         const late = await timingRefusal(database, command.valueReceiptId);
         if (late !== null) throw refusal(late);
         throw error;

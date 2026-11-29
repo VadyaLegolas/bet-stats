@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Completed 16-08-PLAN.md
-last_updated: "2026-11-29T00:12:24.444Z"
+stopped_at: Completed 16-09-PLAN.md
+last_updated: "2026-11-29T00:29:18.241Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 16 execution started
-state_head: c9b98bca9a94960a616ea005e94e599d9599ab78
+state_head: 11c0aaf10944ce4b8107383395efe1b8fcca0f00
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 64
-  completed_plans: 59
+  completed_plans: 60
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 ## Current Position
 
 Phase: 16 (Paper-Trading Journal) — EXECUTING
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 16 execution started
@@ -167,6 +167,7 @@ Progress: [████████░░] 80%
 | Phase 16 P02 | 18min | 3 tasks | 7 files |
 | Phase 16 P03 | 12min | 2 tasks | 4 files |
 | Phase 16 P08 | 14min | 2 tasks | 3 files |
+| Phase 16 P09 | 11min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -359,6 +360,8 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: journal-isolation also flags the quoted delegate name paperTrade (bracket access); a destructured delegate is not caught (16-03)
 - [Phase 16]: journal proxy route.ts left unchanged: the signature and same-origin matrix found no defect (16-03)
 - [Phase 16]: 16-08: migration 20261128_phase16_paper_trades passed every direct-SQL proof unchanged and is frozen; a fix is a new migration (D-20)
+- [Phase 16]: 16-09: model-card-v1.5.0 takes effect 2026-11-29; the journal texts live in MODEL_CARD.journal and take numbers and versions from the journal domain constants
+- [Phase 16]: 16-09: journal web directories and MODEL_CARD.journal are scanned with every Russian category plus money operations; only the existing disclosure is allowed, comments included in the scan
 
 ### Pending Todos
 
@@ -477,6 +480,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T00:12:20.748Z
-Stopped at: Completed 16-08-PLAN.md
+Last session: 2026-11-29T00:29:13.959Z
+Stopped at: Completed 16-09-PLAN.md
 Resume file: None

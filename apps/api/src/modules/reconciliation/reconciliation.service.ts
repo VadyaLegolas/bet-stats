@@ -4,7 +4,9 @@ import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
 import { TheSportsDbSuggestionClient } from "@bet-stats/football-data";
 import { ProviderLogoService } from "../media/provider-logo.service.js";
 
-type DecisionKind = "approve" | "manual-link" | "reject-create" | "correction";
+const DECISION_KINDS = ["approve", "manual-link", "reject-create", "correction"] as const;
+type DecisionKind = (typeof DECISION_KINDS)[number];
+const isDecisionKind = (value: string): value is DecisionKind => (DECISION_KINDS as readonly string[]).includes(value);
 type Command = { caseId: string; expectedVersion: number; idempotencyKey: string; note: string; candidateId?: string; canonicalEntityId?: string; canonicalName?: string; countryCode?: string; supersedesDecisionId?: string };
 
 function decisionId(command: Command, kind: DecisionKind): string {
@@ -71,8 +73,8 @@ export class ReconciliationService implements OnModuleDestroy {
     return { items: (await this.suggestions.searchTeams(query)).map(({ logoCandidate, ...item }) => ({ ...item, logoRef: logoCandidate ? this.logos.issueReference(logoCandidate) : null })) };
   }
 
-  async decide(kind: DecisionKind, command: Command, actor: string) {
-    if (!command.note || command.note.trim().length < 10 || !command.idempotencyKey || command.idempotencyKey.length > 100) throw new NotFoundException("Invalid review command");
+  async decide(kind: string, command: Command, actor: string) {
+    if (!isDecisionKind(kind) || !command.note || command.note.trim().length < 10 || !command.idempotencyKey || command.idempotencyKey.length > 100) throw new NotFoundException("Invalid review command");
     const id = decisionId(command, kind);
     const database = this.db(); const prior = await database.reconciliationDecision.findUnique({ where: { id } });
     if (prior) return { decision: projectionDecision(prior), version: command.expectedVersion + 1 };

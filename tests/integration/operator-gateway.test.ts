@@ -590,6 +590,131 @@ describe("operator gateway frame boundary", () => {
       await gateway.close();
     }
   });
+
+  it("frame: overrides weaker upstream headers on every protected path and keeps the upstream policy", async () => {
+    const upstreamPolicy = "default-src 'self'; frame-ancestors *";
+    const upstream = createServer((request, response) => {
+      request.resume();
+      response.writeHead(200, { "x-frame-options": "SAMEORIGIN", "content-security-policy": upstreamPolicy });
+      response.end("ok");
+    });
+    const gateway = await startGateway(await listen(upstream));
+
+    try {
+      for (const [method, path] of [
+        ["GET", "/internal/journal"],
+        ["GET", "/internal-api/journal"],
+        ["POST", `${journalWritePath}${journalWriteSearch}`],
+        ["GET", "/internal/operations"],
+        ["GET", "/internal-api/operations/overview"],
+        ["GET", "/internal/pipeline/replay"],
+        ["GET", "/internal-api/pipeline/replay/preview"],
+      ] as const) {
+        const response = await fetch(`${gateway.origin}${path}`, { method, headers: { authorization: operatorAuthorization } });
+        expect(response.status, `${method} ${path}`).toBe(200);
+        expect(response.headers.get("x-frame-options"), `${method} ${path}`).toBe("DENY");
+        expect(response.headers.get("content-security-policy"), `${method} ${path}`).toBe(`${upstreamPolicy}, ${denyFramingPolicy}`);
+        await response.text();
+      }
+    } finally {
+      await stop(gateway.process);
+      await new Promise<void>((resolveClose, rejectClose) => upstream.close((error) => error ? rejectClose(error) : resolveClose()));
+    }
+  });
+
+  it("frame: denies framing on the 401 challenge and on the operator_token redirect", async () => {
+    const gateway = await startRecordedGateway();
+    try {
+      const refused = await fetch(`${gateway.origin}/internal/journal`);
+      expect(refused.status).toBe(401);
+      expect(refused.headers.get("www-authenticate")).toBe('Basic realm="Bet Stats Operator", charset="UTF-8"');
+      expectFrameDenied(refused.headers, "401");
+
+      const login = await fetch(`${gateway.origin}/internal/journal?operator_token=${operatorToken}`, { redirect: "manual" });
+      expect(login.status).toBe(302);
+      expect(login.headers.get("location")).toBe("/internal/journal");
+      expect(login.headers.getSetCookie()).toEqual([`operator_session=${operatorToken}; Path=/; HttpOnly; SameSite=Lax`]);
+      expectFrameDenied(login.headers, "302");
+      expect(gateway.requests).toHaveLength(0);
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("frame: denies framing on the 502 answer for an unavailable upstream", async () => {
+    const gateway = await startGateway(await unusedOrigin());
+    try {
+      const response = await fetch(`${gateway.origin}/internal/journal`, { headers: { authorization: operatorAuthorization } });
+      expect(response.status).toBe(502);
+      expectFrameDenied(response.headers, "502");
+    } finally {
+      await stop(gateway.process);
+    }
+  });
+
+  it("frame: denies framing on the 504 answer for a stalled upstream", async () => {
+    const upstream = createServer((request, response) => {
+      if (request.url === "/health") return response.end("ok");
+      request.resume();
+    });
+    const gateway = await startGateway(await listen(upstream));
+    try {
+      const response = await fetch(`${gateway.origin}/internal/journal`, { headers: { authorization: operatorAuthorization } });
+      expect(response.status).toBe(504);
+      expectFrameDenied(response.headers, "504");
+    } finally {
+      await stop(gateway.process);
+      await new Promise<void>((resolveClose, rejectClose) => upstream.close((error) => error ? rejectClose(error) : resolveClose()));
+    }
+  }, 20_000);
+
+  it("frame: denies framing on the 400 answer for a protocol-relative target", async () => {
+    const gateway = await startRecordedGateway();
+    const client = connectRaw(gateway.origin);
+    try {
+      await client.connected;
+      client.socket.write("GET //evil.example/x HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+      await client.received.waitUntil((value) => value.includes("Invalid request target"));
+      const text = client.received.text();
+      expect(text).toMatch(/^HTTP\/1\.1 400 /);
+      expect(text).toMatch(/\r\nx-frame-options: DENY\r\n/i);
+      expect(text).toMatch(/\r\ncontent-security-policy: frame-ancestors 'none'\r\n/i);
+      expect(gateway.requests).toHaveLength(0);
+    } finally {
+      client.socket.destroy();
+      await gateway.close();
+    }
+  });
+
+  it("frame: denies framing on a public path and keeps both upstream cookies", async () => {
+    const cookies = ["first=value; Path=/", "second=value; Path=/"];
+    const upstream = createServer((request, response) => {
+      request.resume();
+      response.writeHead(200, { "set-cookie": cookies });
+      response.end("ok");
+    });
+    const gateway = await startGateway(await listen(upstream));
+    try {
+      const response = await fetch(`${gateway.origin}/fixtures`);
+      expect(response.status).toBe(200);
+      expectFrameDenied(response.headers, "public path");
+      expect(response.headers.getSetCookie()).toEqual(cookies);
+    } finally {
+      await stop(gateway.process);
+      await new Promise<void>((resolveClose, rejectClose) => upstream.close((error) => error ? rejectClose(error) : resolveClose()));
+    }
+  });
+
+  // Headers only: how the gateway classifies these paths is not part of this contract, so no status is pinned (P-05).
+  it.each(["/internal/%6Aournal", "/internal%2Fjournal"])("frame: denies framing on the percent-encoded variant %s", async (path) => {
+    const gateway = await startRecordedGateway();
+    try {
+      const response = await fetch(`${gateway.origin}${path}`, { headers: { authorization: operatorAuthorization } });
+      expectFrameDenied(response.headers, path);
+    } finally {
+      await gateway.close();
+    }
+  });
 });
 
 // Each value is an invalid percent-encoding that makes decodeURIComponent throw.

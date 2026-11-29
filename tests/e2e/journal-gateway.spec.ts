@@ -322,6 +322,50 @@ test("gateway: another origin is refused with 403 and an unsigned or anonymous r
   expect(await countTrades()).toBe(rowsBefore);
 });
 
+test("gateway: another page cannot frame the journal", async ({ page }, testInfo) => {
+  const CONTROL_TEXT = "Контрольный фрейм загружен";
+  const journalUrl = `${gatewayOrigin}/internal/journal`;
+  // Next may open the protected page through this path, which the gateway classifies as public (P-05).
+  const encodedUrl = `${gatewayOrigin}/internal/%6Aournal`;
+  // The browser holds working Basic credentials for the gateway before it visits the foreign page.
+  await openJournal(page);
+
+  // Another origin of the same site (another port of the same host, D-03): the SameSite=Lax cookie does not stop its frames.
+  const foreign = createHttpServer((incoming, response) => {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(incoming.url === "/control"
+      ? `<!doctype html><meta charset="utf-8"><title>control</title><p>${CONTROL_TEXT}</p>`
+      : `<!doctype html><meta charset="utf-8"><title>foreign</title><iframe name="control" src="/control"></iframe><iframe name="journal" src="${journalUrl}"></iframe><iframe name="encoded" src="${encodedUrl}"></iframe>`);
+  });
+  await new Promise<void>((resolveListen) => foreign.listen(0, "127.0.0.1", resolveListen));
+  try {
+    const address = foreign.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    await page.goto(`http://127.0.0.1:${port}/`);
+    // Positive control: this browser does load frames on this page.
+    await expect(page.frameLocator('iframe[name="control"]').getByText(CONTROL_TEXT, { exact: true })).toBeVisible();
+
+    for (const name of ["journal", "encoded"]) {
+      const selector = `iframe[name="${name}"]`;
+      // A refused frame ends on the error page of the browser, never on the document of the application.
+      await expect.poll(async () => (await (await page.locator(selector).elementHandle())?.contentFrame())?.url() ?? "", { message: `${name} frame is refused` })
+        .toMatch(/^chrome-error:/);
+      await expect(page.frameLocator(selector).getByRole("heading", { name: "Журнал симуляции" }), `${name} frame`).toHaveCount(0);
+    }
+  } finally {
+    foreign.closeAllConnections();
+    await new Promise<void>((resolveClose) => foreign.close(() => resolveClose()));
+  }
+
+  const journal = await page.request.get(journalUrl, { headers: { authorization: BASIC } });
+  expect(journal.status()).toBe(200);
+  expect(journal.headers()["x-frame-options"]).toBe("DENY");
+  expect(journal.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  const encoded = await page.request.get(encodedUrl, { headers: { authorization: BASIC } });
+  // Recorded, not asserted: how this path is classified and routed is not part of the framing contract.
+  testInfo.annotations.push({ type: "encoded-journal-status", description: String(encoded.status()) });
+});
+
 test("gateway: a 403 answer to the page is shown in Russian without the raw code", async ({ page }) => {
   await page.route("**/internal-api/journal/trades?*", (route) =>
     route.request().method() === "POST"

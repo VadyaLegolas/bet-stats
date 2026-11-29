@@ -86,12 +86,19 @@ function correctionTargetOf(trades: readonly JournalTradeFact[], tradeId: string
   if (!target) return null;
   return {
     tradeId, valueReceiptId: target.receiptId, action: target.action, stakeMode: target.stakeMode, kellyFraction: target.kellyFraction,
-    superseded: trades.some((trade) => trade.supersedesPaperTradeId === tradeId), kickoffAt: target.kickoffAt, fixtureSettled: target.fixtureSettled,
+    superseded: trades.some((trade) => trade.supersedesPaperTradeId === tradeId), kickoffAt: target.kickoffAt, recordedKickoffAt: target.recordedKickoffAt,
+    fixtureSettled: target.fixtureSettled,
   };
 }
 
 /** A cancel carries no stake of its own and needs no admission: it only closes its target (D-22). */
 const NO_STAKE = Object.freeze({ stakeUnits: null, kellyVersion: null, kellyFraction: null, kellyOptimalFraction: null, bankrollBasisUnits: null });
+
+/** The terms of a cancel. It stores the kickoff its decision was made by: that of the trade it closes. */
+function cancelTerms(target: JournalCorrectionTarget | null) {
+  if (target === null) throw refusal("TRADE_NOT_FOUND");
+  return { stake: NO_STAKE, priced: {}, kickoffAt: target.kickoffAt };
+}
 
 /** Deterministic identity of a trade. The stake is not part of it; the slot revision keeps a re-recorded slot distinct. */
 function tradeIdOf(command: JournalCommand, slotRevision: number): string {
@@ -101,7 +108,19 @@ function tradeIdOf(command: JournalCommand, slotRevision: number): string {
 
 type Reader = Pick<PrismaClient, "$queryRaw">;
 
-type TradeRow = Omit<JournalTradeFact, "settlement" | "decimalOdds" | "modelProbability"> & {
+/**
+ * An instant as this repository and the providers write it: date, time and an explicit offset. Anything else, a time
+ * without an offset included, becomes an Invalid Date, which every time rule of the domain treats as reached.
+ */
+const STORED_INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/;
+
+function storedInstant(text: string): Date {
+  return new Date(STORED_INSTANT_PATTERN.test(text) ? text : Number.NaN);
+}
+
+type TradeRow = Omit<JournalTradeFact, "settlement" | "decimalOdds" | "modelProbability" | "recordedKickoffAt"> & {
+  /** The `kickoffAtRecord` key of the stored receipt as text; null when the receipt has none. */
+  readonly recordedKickoff: string | null;
   readonly decimalOdds: string | null;
   readonly modelProbability: string | null;
   readonly settlementResult: string | null;
@@ -110,12 +129,12 @@ type TradeRow = Omit<JournalTradeFact, "settlement" | "decimalOdds" | "modelProb
 };
 
 /** A stored row that cannot be shown fails the whole read: no trade disappears from the journal silently. */
-function toTradeFact({ settlementResult, settlementProfitUnits, settlementPolicyVersion, decimalOdds, modelProbability, ...row }: TradeRow): JournalTradeFact {
+function toTradeFact({ settlementResult, settlementProfitUnits, settlementPolicyVersion, decimalOdds, modelProbability, recordedKickoff, ...row }: TradeRow): JournalTradeFact {
   if (decimalOdds === null || modelProbability === null) throw Object.assign(new Error("JOURNAL_ROW_INCOMPLETE"), { code: "JOURNAL_ROW_INCOMPLETE" });
   const settlement = settlementResult === null || settlementProfitUnits === null || settlementPolicyVersion === null
     ? null
     : { result: settlementResult, profitUnits: settlementProfitUnits, policyVersion: settlementPolicyVersion };
-  return { ...row, decimalOdds, modelProbability, settlement };
+  return { ...row, decimalOdds, modelProbability, settlement, recordedKickoffAt: recordedKickoff === null ? null : storedInstant(recordedKickoff) };
 }
 
 /**
@@ -132,7 +151,7 @@ SELECT t.id AS "tradeId", t."valueReceiptId" AS "receiptId", t.action, t."stakeM
        lg.name AS competition, fx."kickoffUtc" AS "kickoffAt", fx.status AS "fixtureStatus",
        (EXISTS (SELECT 1 FROM "ResultVersion" rv WHERE rv."fixtureId" = t."fixtureId")
          OR EXISTS (SELECT 1 FROM "SettlementReceipt" anyreceipt WHERE anyreceipt."fixtureId" = t."fixtureId")) AS "fixtureSettled",
-       t.market, t.selection, sel."decimalOdds", vr."modelProbability", head.scoreability,
+       t.market, t.selection, sel."decimalOdds", vr."modelProbability", head.scoreability, t.receipt ->> 'kickoffAtRecord' AS "recordedKickoff",
        settled.result AS "settlementResult", settled."profitUnits" AS "settlementProfitUnits",
        settled."policyVersion" AS "settlementPolicyVersion"
 FROM "PaperTrade" t
@@ -222,9 +241,9 @@ async function timingRefusal(reader: Reader, receiptId: string): Promise<"FIXTUR
 }
 
 /**
- * The terms of a new record, decided at this moment: the full admission rule of the receipt (D-05) and the stake of the
- * policy (D-11, D-12). Everything returned is stored with the trade and never recomputed (D-09). The Kelly basis is the
- * realized bankroll of the Kelly series; a flat stake ignores it.
+ * The terms of a new record, decided at this moment: the full admission rule of the receipt (D-05), the kickoff it was
+ * judged by and the stake of the policy (D-11, D-12). Everything returned is stored with the trade and never recomputed
+ * (D-09). The Kelly basis is the realized bankroll of the Kelly series; a flat stake ignores it.
  */
 async function recordTerms(reader: Reader, command: JournalCommand, trades: readonly JournalTradeFact[], now: Date) {
   const facts = await receiptFactsOf(reader, command.valueReceiptId);
@@ -234,6 +253,7 @@ async function recordTerms(reader: Reader, command: JournalCommand, trades: read
   const decision = decideJournalStake({ stakeMode: command.stakeMode, kellyFraction: command.kellyFraction, pricing: admission.pricing, bankrollUnits });
   if (!decision.ok) throw refusal(decision.code);
   return {
+    kickoffAt: facts.kickoffAt,
     stake: {
       stakeUnits: decision.stakeUnits,
       kellyVersion: command.stakeMode === "KELLY" ? JOURNAL_KELLY_VERSION : null,
@@ -277,13 +297,14 @@ export function createPrismaJournalRepository(options: { database: PrismaClient;
 
           const { action, supersedesPaperTradeId } = command;
           const trades = supersedesPaperTradeId !== null || command.stakeMode === "KELLY" ? await queryTrades(transaction) : [];
-          // D-21: only the active end of a chain, on its own receipt, before kickoff and before any result.
+          // D-21: only the active end of a chain, on its own receipt, while no kickoff froze it and before any result.
+          const target = supersedesPaperTradeId === null ? null : correctionTargetOf(trades, supersedesPaperTradeId);
           if (supersedesPaperTradeId !== null) {
-            const correction = evaluateJournalCorrection(correctionTargetOf(trades, supersedesPaperTradeId), command, clock());
+            const correction = evaluateJournalCorrection(target, command, clock());
             if (!correction.ok) throw refusal(correction.code);
           }
           // The facts of a record are read again under the lock and judged by the server clock.
-          const terms = action === "CANCEL" ? { stake: NO_STAKE, priced: {} } : await recordTerms(transaction, command, trades, clock());
+          const terms = action === "CANCEL" ? cancelTerms(target) : await recordTerms(transaction, command, trades, clock());
           await requireFreeReplacementSlot(transaction, command, slot);
 
           const latest = await transaction.paperTrade.aggregate({ where: { ...slot }, _max: { slotRevision: true } });
@@ -295,7 +316,11 @@ export function createPrismaJournalRepository(options: { database: PrismaClient;
           await transaction.paperTrade.create({
             data: {
               id, ...slot, valueReceiptId: command.valueReceiptId, action, slotRevision, policyVersion: JOURNAL_POLICY_V1.version, ...terms.stake, ...lineage,
-              receipt: { policyVersion: JOURNAL_POLICY_V1.version, action, valueReceiptId: command.valueReceiptId, ...slot, ...terms.stake, ...terms.priced, ...lineage },
+              receipt: {
+                policyVersion: JOURNAL_POLICY_V1.version, action, valueReceiptId: command.valueReceiptId, ...slot, ...terms.stake, ...terms.priced, ...lineage,
+                // The only record of this instant: synchronisation rewrites the kickoff of the fixture (D-21).
+                kickoffAtRecord: terms.kickoffAt.toISOString(),
+              },
             },
           });
           return { created: true, tradeId: id, action, stakeMode: command.stakeMode, stakeUnits: terms.stake.stakeUnits };

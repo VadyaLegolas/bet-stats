@@ -51,6 +51,8 @@ export interface JournalCorrectionTarget {
   readonly kellyFraction: JournalKellyFraction | null;
   readonly superseded: boolean;
   readonly kickoffAt: Date;
+  /** The kickoff the trade was decided by, as stored with it; null for a trade stored without one. */
+  readonly recordedKickoffAt: Date | null;
   readonly fixtureSettled: boolean;
 }
 
@@ -136,9 +138,20 @@ export function evaluateJournalAdmission(facts: JournalReceiptFacts | null, now:
 }
 
 /**
- * Whether `target` may be corrected by `command` (D-21): only the active end of a chain, on the same receipt, before
- * kickoff and before any result. A cancel keeps the stake mode; a replacement changes the mode or the Kelly fraction.
- * The fixture status is deliberately not asked: a postponed fixture that has not started can still be cancelled.
+ * A trade is immutable once the kickoff stored with it or the current kickoff is reached (D-21). Synchronisation rewrites
+ * the kickoff of a fixture, so a started match that is moved into the future must not open its trades again. This also
+ * holds for a postponement announced in advance: after the previous time the journal does not reopen a stored trade. A
+ * trade stored without a kickoff is judged by the current one.
+ */
+export function isJournalTradeFrozen(trade: Pick<JournalCorrectionTarget, "kickoffAt" | "recordedKickoffAt">, now: Date): boolean {
+  return !isBefore(now, trade.kickoffAt) || (trade.recordedKickoffAt !== null && !isBefore(now, trade.recordedKickoffAt));
+}
+
+/**
+ * Whether `target` may be corrected by `command` (D-21): only the active end of a chain, on the same receipt, while the
+ * trade is not frozen by a kickoff and before any result. A cancel keeps the stake mode; a replacement changes the mode
+ * or the Kelly fraction. The fixture status is deliberately not asked: a postponed fixture that has not started can still
+ * be cancelled.
  */
 export function evaluateJournalCorrection(target: JournalCorrectionTarget | null, command: JournalCommand, now: Date): JournalCorrectionDecision {
   if (target === null) return refuse("TRADE_NOT_FOUND");
@@ -147,7 +160,7 @@ export function evaluateJournalCorrection(target: JournalCorrectionTarget | null
   const sameMode = command.stakeMode === target.stakeMode;
   const unchanged = sameMode && command.kellyFraction === target.kellyFraction;
   if (command.valueReceiptId !== target.valueReceiptId || (command.action === "CANCEL" ? !sameMode : unchanged)) return refuse("TRADE_NOT_CORRECTABLE");
-  if (!isBefore(now, target.kickoffAt)) return refuse("FIXTURE_STARTED");
+  if (isJournalTradeFrozen(target, now)) return refuse("FIXTURE_STARTED");
   if (target.fixtureSettled) return refuse("FIXTURE_SETTLED");
   return { ok: true };
 }

@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { MODEL_CARD } from "../../packages/domain/src/methodology/model-card.js";
+
 const DISCLOSURE = "Вероятности — это оценки, а не гарантии. Вы можете потерять деньги при ставках.";
 
 const PROHIBITED_CLAIMS = {
@@ -54,6 +56,42 @@ function scannerSurfaceSources(): readonly string[] {
     .map((file) => `${directory}/${file.replaceAll("\\", "/")}`);
   return [...files, "apps/web/components/release-navigation.tsx"];
 }
+
+// Словарь симуляции (Phase 16, D-24, JRN-03): журнал не должен читаться как денежный счёт. Категория действует только
+// на поверхности журнала, вместе со всеми категориями PROHIBITED_RU; единственное исключение это дисклеймер.
+const PROHIBITED_JOURNAL_RU = {
+  ...PROHIBITED_RU,
+  money: [ruPattern("пополн|вывод|снят|депозит|кошел[её]к|кошельк|баланс\\s+сч[её]т")],
+} as const;
+
+function scanJournalRu(source: string): readonly string[] {
+  const scannable = source.replaceAll(DISCLOSURE, "");
+  return Object.entries(PROHIBITED_JOURNAL_RU)
+    .filter(([, patterns]) => patterns.some((pattern) => pattern.test(scannable)))
+    .map(([category]) => category);
+}
+
+interface SurfaceSource {
+  readonly file: string;
+  readonly source: string;
+}
+
+/** Поверхность журнала: все .ts/.tsx (не тесты) двух каталогов журнала в web и тексты блока методологии. Страница методологии целиком не сканируется. */
+function journalSurfaceSources(): readonly SurfaceSource[] {
+  const files = ["apps/web/app/internal/journal", "apps/web/app/internal-api/journal"].flatMap((directory) =>
+    readdirSync(resolve(directory), { recursive: true })
+      .map(String)
+      .filter((file) => /\.tsx?$/u.test(file) && !/\.(?:test\.tsx?|d\.ts)$/u.test(file))
+      .map((file) => `${directory}/${file.replaceAll("\\", "/")}`),
+  );
+  return [
+    ...files.map((file) => ({ file, source: readFileSync(resolve(file), "utf8") })),
+    { file: "MODEL_CARD.journal", source: JSON.stringify(MODEL_CARD.journal) },
+  ];
+}
+
+const journalFindings = (sources: readonly SurfaceSource[]) =>
+  sources.flatMap(({ file, source }) => scanJournalRu(source).map((category) => ({ file, category })));
 
 function userFacingSources(): readonly string[] {
   return ["apps/web/app", "apps/web/components"].flatMap((directory) =>
@@ -143,6 +181,60 @@ describe("responsible user-facing copy", () => {
         scanRu(readFileSync(resolve(file), "utf8")).map((category) => ({ file, category })),
       );
       expect(findings).toEqual([]);
+    });
+  });
+
+  describe("simulation vocabulary on the journal surface", () => {
+    it.each([
+      ["Пополнить счёт", "дополнить запись"],
+      ["Вывод средств", "привод"],
+      ["Снятие средств", "снимок прогноза"],
+      ["Внести депозит", "симуляция"],
+      ["Ваш кошелёк", "кошка"],
+      ["Баланс счёта", "реализованный банкролл"],
+    ])("flags %s as a money operation and does not flag %s", (prohibited, allowed) => {
+      expect(scanJournalRu(prohibited)).toEqual(["money"]);
+      expect(scanJournalRu(allowed)).toEqual([]);
+    });
+
+    it.each(["Пополнение", "ПОПОЛНИТЬ", "выводится", "сделка снята", "в кошельке", "кошелек", "баланс счета"])(
+      "flags the word form %s",
+      (copy) => {
+        expect(scanJournalRu(copy)).toContain("money");
+      },
+    );
+
+    it.each([
+      ["Лучшие сделки", "ranking"],
+      ["Гарантированный результат", "certainty"],
+      ["Успей записать", "urgency"],
+      ["Советуем эту квитанцию", "advice"],
+      ["Прибыль серии", "profit"],
+    ])("keeps the earlier categories: flags %s under %s", (copy, category) => {
+      expect(scanJournalRu(copy)).toContain(category);
+    });
+
+    it("allows only the disclosure: the scanner's other approved sentence stays prohibited here", () => {
+      expect(scanJournalRu(DISCLOSURE)).toEqual([]);
+      expect(scanJournalRu(APPROVED_RU[0])).toContain("profit");
+      expect(scanJournalRu(`${DISCLOSURE} Пополнить счёт.`)).toEqual(["money"]);
+    });
+
+    it("scans both journal directories and the methodology block, and the surface is clean", () => {
+      const sources = journalSurfaceSources();
+      const files = sources.map(({ file }) => file);
+      expect(files).toEqual(
+        expect.arrayContaining([
+          "apps/web/app/internal/journal/journal-client.tsx",
+          "apps/web/app/internal/journal/page.tsx",
+          "apps/web/app/internal-api/journal/[[...path]]/route.ts",
+          "MODEL_CARD.journal",
+        ]),
+      );
+      expect(files.some((file) => /\.test\.tsx?$/u.test(file))).toBe(false);
+      expect(sources.find(({ file }) => file === "MODEL_CARD.journal")?.source).toContain(MODEL_CARD.journal.intro);
+      expect(journalFindings(sources)).toEqual([]);
+      expect(journalFindings([...sources, { file: "synthetic", source: "<button>Вывод средств</button>" }])).toEqual([{ file: "synthetic", category: "money" }]);
     });
   });
 

@@ -42,7 +42,8 @@ result: [pending]
 
 ### 7. Выполнить tests/e2e/journal-gateway.spec.ts и tests/e2e/methodology.spec.ts на release-стеке на текущем коде (truths 07-1, 07-3, 07-4, 07-6; фокус из 05-12 и 06-10)
 expected: Все тесты проходят в обоих проектах; фокус и предвыбор квитанции ведут себя по описанию; запрос записи при предвыборе не отправляется
-result: [pending]
+result: pass
+source: автоматический прогон ассистента по просьбе пользователя, 2026-11-29, HEAD 09aacf6: pnpm build и playwright (playwright.phase06.config.ts, NEXT_DIST_DIR=.next-e2e) journal-gateway.spec.ts + methodology.spec.ts — 14 passed (desktop-chromium и mobile-chromium). Спецификация проверяет предвыбор и фокус на select и отсутствие записи по матчу до нажатия кнопки, переходы фокуса в панелях исправления.
 
 ### 8. Задержать ответ записи и проверить кнопки при успехе, отказе и обрыве сети (truth 05-5)
 expected: Все мутации отключены на время запроса и включаются после него
@@ -59,9 +60,9 @@ result: [pending]
 ## Summary
 
 total: 10
-passed: 0
+passed: 1
 issues: 0
-pending: 10
+pending: 9
 skipped: 0
 blocked: 0
 

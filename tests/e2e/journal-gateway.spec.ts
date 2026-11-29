@@ -3,11 +3,12 @@ import { createServer as createHttpServer, request as httpRequest } from "node:h
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 
-import { expect, test, type Page, type Response } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
 
 import { createPrismaClient } from "../../packages/database/src/index.js";
 import type { JournalChain, JournalMutationResult, JournalResponse, JournalSeries, JournalStakeMode } from "../../packages/domain/src/index.js";
-import { seedJournalCandidate, type JournalCandidate } from "../helpers/journal-seed.js";
+import { recordResultAndSettle, seedJournalCandidate, type JournalCandidate } from "../helpers/journal-seed.js";
 import { readLiveReleaseState } from "./live-release-stack.js";
 
 /*
@@ -335,4 +336,265 @@ test("gateway: a 403 answer to the page is shown in Russian without the raw code
   await expect(page.getByRole("main")).not.toContainText("SAME_ORIGIN_REQUIRED");
   await expect(page.getByRole("button", { name: SUBMIT })).toBeEnabled();
   expect(await countTrades()).toBe(rowsBefore);
+});
+
+const WIDTHS = [320, 375, 768, 1440] as const;
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function violations(page: Page) {
+  const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  return result.violations.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target.join(" ")) }));
+}
+
+async function openAllDetails(page: Page): Promise<void> {
+  await page.locator("main details").evaluateAll((elements) => { for (const element of elements) (element as HTMLDetailsElement).open = true; });
+}
+
+/** Moves the focus forward with the keyboard only, until the target holds it. */
+async function tabTo(page: Page, target: Locator, limit = 25): Promise<void> {
+  for (let step = 0; step < limit; step += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error("KEYBOARD_TARGET_NOT_REACHED");
+}
+
+/** The next Tab stop is exactly the expected control. */
+async function tabNext(page: Page, expected: Locator): Promise<void> {
+  await page.keyboard.press("Tab");
+  await expect(expected).toBeFocused();
+}
+
+/**
+ * Nothing leaves the viewport: neither the document nor any box or text line of main. The content of the scrolling table
+ * is the one permitted exception; the scrolling region itself is checked. A mobile browser widens its layout viewport
+ * around overflowing content, so both widths of the document are compared with the requested width.
+ */
+async function expectContained(page: Page, width: number, step: string): Promise<void> {
+  const root = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  expect(root.client, `${step}: layout viewport`).toBeLessThanOrEqual(width);
+  expect(root.scroll, `${step}: document width`).toBeLessThanOrEqual(width + 1);
+  const offenders = await page.locator("main").evaluate((main, viewport) => {
+    const found: string[] = [];
+    const describe = (element: Element) => `${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""} «${(element.textContent ?? "").slice(0, 40)}»`;
+    for (const element of main.querySelectorAll("*")) {
+      if (element.closest(".sr-only") || element.closest(".journal-scroll table")) continue;
+      const boxes = [element.getBoundingClientRect()];
+      for (const node of element.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        boxes.push(...Array.from(range.getClientRects()));
+      }
+      if (boxes.some((box) => box.width > 0 && (box.left < -0.5 || box.right > viewport + 0.5))) found.push(describe(element));
+    }
+    return found;
+  }, width);
+  expect(offenders, `${step}: boxes outside the viewport`).toEqual([]);
+}
+
+/** 200 percent text: the journal sizes are in px, so every computed size is doubled, and the root size for rem spacing. */
+async function doubleText(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const elements = [document.documentElement, ...document.querySelectorAll<HTMLElement>("main, main *")];
+    const sizes = elements.map((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    elements.forEach((element, index) => { element.style.fontSize = `${sizes[index]! * 2}px`; });
+  });
+}
+
+async function expectTargets(page: Page, step: string): Promise<void> {
+  const result = await page.locator(".journal").evaluate((journal) => {
+    const small: string[] = [];
+    let checked = 0;
+    for (const target of journal.querySelectorAll("a, button, summary, select, label.journal-choice")) {
+      if (!target.checkVisibility()) continue;
+      checked += 1;
+      const height = target.getBoundingClientRect().height;
+      if (height < 43.5) small.push(`${height.toFixed(1)}px «${(target.textContent ?? "").slice(0, 40)}»`);
+    }
+    return { checked, small };
+  });
+  // At least the refresh button, the receipt select, its links, the submit button and the table summary.
+  expect(result.checked, `${step}: targets found`).toBeGreaterThan(8);
+  expect(result.small, `${step}: targets below 44 px`).toEqual([]);
+}
+
+/** Every table region scrolls its own content from the keyboard. */
+async function expectTableScrolls(page: Page, step: string): Promise<void> {
+  const regions = page.locator("main .journal-scroll");
+  const count = await regions.count();
+  expect(count, `${step}: table regions`).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const region = regions.nth(index);
+    const size = await region.evaluate((element) => { element.scrollLeft = 0; return { scroll: element.scrollWidth, client: element.clientWidth }; });
+    expect(size.scroll, `${step}: the table is wider than its region`).toBeGreaterThan(size.client);
+    await region.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => region.evaluate((element) => element.scrollLeft), { message: `${step}: the region scrolls` }).toBeGreaterThan(0);
+  }
+}
+
+const flatSeries = (page: Page) => page.locator('section[aria-labelledby="journal-series-flat-heading"]');
+
+test.describe("backstop: settled journal", () => {
+  // The second test reads the settled series that the first one produces.
+  test.describe.configure({ mode: "serial" });
+
+  test("backstop: the correction panels work from the keyboard before the result, and the settled series shows it", async ({ page }) => {
+    const card = chainCard(page, settledMatch);
+    const panel = page.locator("#journal-correction-panel");
+    const cancelTrigger = card.getByRole("button", { name: "Отменить сделку" });
+    const modeTrigger = card.getByRole("button", { name: "Изменить режим ставки" });
+
+    // Record a fixed-stake trade from the keyboard: the address preselects the receipt and focuses the select.
+    await openJournal(page, settledMatch);
+    await expect(page.locator("main select")).toBeFocused();
+    await tabTo(page, page.getByRole("button", { name: SUBMIT }));
+    const recorded = tradeWrite(page);
+    await page.keyboard.press("Enter");
+    expect((await recorded).status()).toBe(201);
+    await expect(page.getByRole("status").getByText("Сделка записана в симуляцию.", { exact: true })).toBeFocused();
+    await expect(card.locator("li.journal-row")).toHaveCount(1);
+
+    // Both panels, while the match has no result and the trade can still be corrected (D-21). Nothing is confirmed.
+    await modeTrigger.focus();
+    await tabNext(page, cancelTrigger);
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("heading", { name: "Отмена сделки" })).toBeFocused();
+    await expect(cancelTrigger).toHaveAttribute("aria-expanded", "true");
+    expect(await violations(page), "cancel panel open").toEqual([]);
+    const cancelReason = panel.getByRole("radio", { name: "ошибка ввода" });
+    await tabNext(page, cancelReason);
+    await page.keyboard.press("Space");
+    await expect(cancelReason).toBeChecked();
+    await tabNext(page, panel.getByRole("button", { name: "Подтвердить отмену сделки" }));
+    await tabNext(page, panel.getByRole("button", { name: "Оставить сделку" }));
+    await page.keyboard.press("Enter");
+    await expect(panel).toHaveCount(0);
+    await expect(cancelTrigger).toBeFocused();
+    await expect(cancelTrigger).toHaveAttribute("aria-expanded", "false");
+
+    await page.keyboard.press("Shift+Tab");
+    await expect(modeTrigger).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("heading", { name: "Изменение режима ставки" })).toBeFocused();
+    await expect(modeTrigger).toHaveAttribute("aria-expanded", "true");
+    expect(await violations(page), "mode panel open").toEqual([]);
+    await expect(panel.getByRole("radio", { name: "Фиксированная ставка: 1 юнит" })).toBeDisabled();
+    const quarter = panel.getByRole("radio", { name: "Дробный Келли ¼" });
+    await tabNext(page, quarter);
+    await page.keyboard.press("Space");
+    await expect(quarter).toBeChecked();
+    const modeReason = panel.getByRole("radio", { name: "ошибка ввода" });
+    await tabNext(page, modeReason);
+    await page.keyboard.press("Space");
+    await expect(modeReason).toBeChecked();
+    await tabNext(page, panel.getByRole("button", { name: "Подтвердить новый режим" }));
+    await tabNext(page, panel.getByRole("button", { name: "Не изменять" }));
+
+    // The open panel with its long preview texts stays inside a narrow screen, also with doubled text.
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: 900 });
+    await expectContained(page, 320, "mode panel at 320 px");
+    await expectTargets(page, "mode panel at 320 px");
+    await doubleText(page);
+    await expectContained(page, 320, "mode panel at 320 px, 200 percent text");
+    await page.setViewportSize(viewport);
+    await panel.getByRole("button", { name: "Не изменять" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(panel).toHaveCount(0);
+    await expect(modeTrigger).toBeFocused();
+    await expect(modeTrigger).toHaveAttribute("aria-expanded", "false");
+    expect(await countTrades({ fixtureId: settledMatch.seed.fixtureId })).toBe(1);
+
+    // Read immediately before the result: the other browser project may already have settled its own trade.
+    const before = await readJournal(page);
+    expect(ownChain(before, settledMatch).rows.map((row) => [row.status, row.stakeMode, row.correctable])).toEqual([["PENDING", "FLAT", true]]);
+    const settledBefore = seriesOf(before, "FLAT").policySplits.find((split) => split.policyVersion === "flat-one-unit-v1")!.settledCount;
+
+    await recordResultAndSettle(database!, settledMatch.seed);
+    await page.reload();
+    await expect(card.locator("li.journal-row .state-chip").first()).toHaveText("Рассчитана");
+    await expect(card.getByRole("button")).toHaveCount(0);
+
+    const after = await readJournal(page);
+    const flat = seriesOf(after, "FLAT");
+    const settledRow = ownChain(after, settledMatch).rows[0]!;
+    expect(settledRow.status).toBe("SETTLED");
+    await expect(card.getByText(`+${settledRow.resultUnits}`, { exact: true })).toBeVisible();
+
+    const section = flatSeries(page);
+    await expect(section.locator("dd.journal-key")).toHaveText(flat.realizedBankrollUnits);
+    const split = section.locator("div.panel--grid").filter({ has: page.getByRole("heading", { level: 4, name: "Правила v1: 1X2, тотал 2.5, обе забьют" }) });
+    const figure = (label: string) => split.locator("dl > div").filter({ has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) }).locator("dd").first();
+    await expect(figure("Yield")).toHaveText(`Недостаточно данных: ${settledBefore + 1} из 30`);
+    await expect(figure("ROI на стартовый банкролл")).toHaveText(`Недостаточно данных: ${settledBefore + 1} из 30`);
+    await expect(section.locator("figure.journal-chart svg[role='img']")).toHaveCount(2);
+    await expect(section.getByRole("heading", { level: 3, name: "Кривая банкролла" })).toBeVisible();
+    await expect(section.getByRole("heading", { level: 3, name: "Кривая в юнитах (ставка 1 на сделку)" })).toBeVisible();
+    const summary = section.locator("summary", { hasText: "Значения кривых таблицей" });
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(section.locator("table.journal-table")).toBeVisible();
+    expect(flat.points.length).toBeGreaterThanOrEqual(2);
+    await expect(section.locator("table.journal-table tbody tr")).toHaveCount(flat.points.length);
+  });
+
+  test("backstop: four widths and 200 percent text, light, dark and forced colors, axe and 44 px targets", async ({ page }) => {
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      // The traded match offers its receipt again after the cancel: its long names and long price are in the form.
+      await openJournal(page, tradedMatch);
+      await expect(page.locator("main select")).toHaveValue(tradedMatch.receiptId);
+      await expect(flatSeries(page).locator("figure.journal-chart")).toHaveCount(2);
+      await page.locator("label.journal-choice", { hasText: "Дробный Келли" }).click();
+      await openAllDetails(page);
+      await expect(page.getByRole("main").getByText(LONG_ODDS, { exact: true }).first()).toBeVisible();
+
+      await expectContained(page, width, `${width} px`);
+      await expectTargets(page, `${width} px`);
+      // From 768 px the table of minimum 40rem may fit its panel; on phones it has to scroll.
+      if (width < 768) await expectTableScrolls(page, `${width} px`);
+
+      await doubleText(page);
+      await expectContained(page, width, `${width} px, 200 percent text`);
+      if (width <= 768) await expectTableScrolls(page, `${width} px, 200 percent text`);
+    }
+
+    for (const scheme of ["light", "dark", "forced colors"] as const) {
+      // The theme is read while the page loads, so the media is emulated before it opens.
+      await page.emulateMedia(scheme === "forced colors" ? { colorScheme: "light", forcedColors: "active" } : { colorScheme: scheme, forcedColors: "none" });
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await openJournal(page, tradedMatch);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", scheme === "dark" ? "dark" : "light");
+        expect(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(scheme === "forced colors");
+        await expect(flatSeries(page).locator("figure.journal-chart")).toHaveCount(2);
+        await openAllDetails(page);
+
+        const strokes = await page.locator("main .journal-chart path").evaluateAll((paths) => paths.map((path) => {
+          const style = getComputedStyle(path);
+          return {
+            kind: path.getAttribute("class"), stroke: style.stroke, dash: style.strokeDasharray, width: path.getBoundingClientRect().width,
+            background: getComputedStyle(path.closest(".panel")!).backgroundColor,
+          };
+        }));
+        const lines = strokes.filter((entry) => entry.kind === "journal-line");
+        const baselines = strokes.filter((entry) => entry.kind === "journal-baseline");
+        // Two charts, each with its curve, its last point and at least one dashed baseline.
+        expect(lines.length).toBeGreaterThanOrEqual(4);
+        expect(baselines.length).toBeGreaterThanOrEqual(2);
+        for (const entry of [...lines, ...baselines]) {
+          expect(entry.stroke, `${scheme}, ${width} px`).not.toBe("none");
+          expect(entry.stroke, `${scheme}, ${width} px: stroke differs from the panel`).not.toBe(entry.background);
+        }
+        for (const entry of baselines) {
+          expect(entry.dash, `${scheme}, ${width} px`).not.toBe("none");
+          expect(entry.width, `${scheme}, ${width} px`).toBeGreaterThan(0);
+        }
+        // axe measures contrast from the authored colors, which forced colors replace.
+        if (scheme !== "forced colors") expect(await violations(page), `${scheme}, ${width} px`).toEqual([]);
+      }
+    }
+  });
 });

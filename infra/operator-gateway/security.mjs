@@ -35,6 +35,19 @@ export function authenticateBasic(header, expectedUsername, expectedPassword) {
   return equalText(decoded, `${expectedUsername}:${expectedPassword}`);
 }
 
+// Headers that forbid any page, including one on the same site, to show the response in a frame. Keys are lower case,
+// as Node delivers them. The policy is appended and never replaced: a browser enforces every policy it receives, so the
+// application keeps its own one and cannot weaken this one with it.
+export function withFrameProtection(headers) {
+  const upstreamPolicy = headers["content-security-policy"];
+  const denyFraming = "frame-ancestors 'none'";
+  return {
+    ...headers,
+    "x-frame-options": "DENY",
+    "content-security-policy": upstreamPolicy === undefined ? denyFraming : [upstreamPolicy, denyFraming].flat(),
+  };
+}
+
 export function stripOperatorHeaders(input) {
   const output = new Headers(input);
   for (const name of operatorHeaders) output.delete(name);

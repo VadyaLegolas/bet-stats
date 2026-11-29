@@ -4,7 +4,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { pipeline } from "node:stream";
 
-import { authenticateBasic, isProtectedPath, signedOperatorHeaders } from "./security.mjs";
+import { authenticateBasic, isProtectedPath, signedOperatorHeaders, withFrameProtection } from "./security.mjs";
 
 const hopByHopHeaders = new Set([
   "connection",
@@ -190,6 +190,11 @@ function verifyOperatorToken(token, config) {
 
 function createGateway(config) {
   const server = createServer((incoming, response) => {
+    // Every path, not only the protected ones (P-05): Next also opens a protected page through a percent-encoded path
+    // that the gateway classifies as public. Set before any answer, so the gateway's own 400, 401, 302, 502 and 504
+    // carry the headers too.
+    for (const [name, value] of Object.entries(withFrameProtection({}))) response.setHeader(name, value);
+
     const target = requestTarget(incoming.url, config.webOrigin);
     if (!target) return invalidTarget(response);
 
@@ -233,7 +238,8 @@ function createGateway(config) {
       method: incoming.method,
       headers,
     }, (upstreamResponse) => {
-      response.writeHead(upstreamResponse.statusCode ?? 502, forwardHeaders(upstreamResponse.headers));
+      // Headers passed to writeHead override the ones set above, so the relayed upstream headers need the protection as well.
+      response.writeHead(upstreamResponse.statusCode ?? 502, withFrameProtection(forwardHeaders(upstreamResponse.headers)));
       pipeline(upstreamResponse, response, (error) => {
         if (error && !response.destroyed) unavailable(response);
       });

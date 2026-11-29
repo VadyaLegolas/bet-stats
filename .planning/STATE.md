@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
-current_plan: 7
+current_plan: 8
 status: executing
-stopped_at: Completed 16-04-PLAN.md
-last_updated: "2026-11-29T01:03:48.799Z"
+stopped_at: Completed 16-05-PLAN.md
+last_updated: "2026-11-29T01:33:03.426Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 16 execution started
-state_head: e75bf19195867d9a0519ac4b2e80a82e2643ec12
+state_head: a453bee10bb4c16554281800c20a4ef95a82576a
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 64
-  completed_plans: 61
+  completed_plans: 62
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 ## Current Position
 
 Phase: 16 (Paper-Trading Journal) — EXECUTING
-Current Plan: 7
+Current Plan: 8
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 16 execution started
@@ -169,6 +169,7 @@ Progress: [████████░░] 80%
 | Phase 16 P08 | 14min | 2 tasks | 3 files |
 | Phase 16 P09 | 11min | 2 tasks | 6 files |
 | Phase 16 P04 | 19min | 3 tasks | 6 files |
+| Phase 16 P05 | 25min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -367,6 +368,8 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: A stored trade without odds or model probability fails the journal read with JOURNAL_UNAVAILABLE instead of disappearing
 - [Phase 16]: A journal replay needs the same receipt and Kelly fraction in the slot and is answered before admission, also after kickoff
 - [Phase 16]: A cancel needs no admission; a replacement passes the correction rule, full admission and the free-slot check
+- [Phase 16]: 16-05: the submitted stake mode stays selected after a write, so the form never switches to another mode of the same receipt by itself
+- [Phase 16]: 16-05: a 2xx write answer without a readable body is reported as unanswered; the journal parser also rejects inconsistent response shapes
 
 ### Pending Todos
 
@@ -485,6 +488,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T01:03:44.746Z
-Stopped at: Completed 16-04-PLAN.md
+Last session: 2026-11-29T01:32:58.800Z
+Stopped at: Completed 16-05-PLAN.md
 Resume file: None

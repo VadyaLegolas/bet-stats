@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 29
 waived_count: 0
-fixed_count: 2
-total_count: 31
-last_updated: 2026-11-29T01:02:56.234Z
+fixed_count: 3
+total_count: 32
+last_updated: 2026-11-29T01:31:08.003Z
 ---
 
 # Broken Windows Ledger
@@ -45,7 +45,8 @@ last_updated: 2026-11-29T01:02:56.234Z
 | 28 | 07 | deviation | .gitattributes |  | Line-ending renormalization deferred by 07-02: 887 tracked files (390 under .planning/) would change under the new LF rule; zero staged, full list at TEMP/gsd-0702-renormalize.txt; separate follow-up decision | open |  | 2026-10-20T21:16:28.599Z |  |
 | 29 | 16 | stub | apps/api/src/modules/journal/journal.repository.ts |  | Journal read returns every row as a separate PENDING chain without settlement or corrections; resolved by plan 16-04 | fixed |  | 2026-11-28T23:08:21.924Z | 2026-11-29T01:02:55.093Z |
 | 30 | 16 | stub | apps/api/src/modules/journal/journal.service.ts |  | Only a flat record is accepted and admission (supersession, fixture status, forecast kind and kickoff codes) is incomplete; resolved by plan 16-04 | fixed |  | 2026-11-28T23:08:22.992Z | 2026-11-29T01:02:56.234Z |
-| 31 | 16 | stub | apps/web/app/internal/journal/journal-client.tsx |  | Minimal journal page body (chains and stake only); replaced by the full view in plan 16-05 | open |  | 2026-11-28T23:08:24.053Z |  |
+| 31 | 16 | stub | apps/web/app/internal/journal/journal-client.tsx |  | Minimal journal page body (chains and stake only); replaced by the full view in plan 16-05 | fixed |  | 2026-11-28T23:08:24.053Z | 2026-11-29T01:31:06.716Z |
+| 32 | 16 | stub | apps/web/app/internal/journal/journal-view.tsx |  | Journal page does not render the two series or the trade history yet; plan 16-06 adds them after the entry form | open |  | 2026-11-29T01:31:08.003Z |  |
 
 ````json
 [
@@ -420,9 +421,22 @@ last_updated: 2026-11-29T01:02:56.234Z
     "file": "apps/web/app/internal/journal/journal-client.tsx",
     "line": null,
     "description": "Minimal journal page body (chains and stake only); replaced by the full view in plan 16-05",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-11-28T23:08:24.053Z",
+    "resolved_at": "2026-11-29T01:31:06.716Z",
+    "milestone": "v1.1"
+  },
+  {
+    "id": 32,
+    "kind": "stub",
+    "phase": "16",
+    "file": "apps/web/app/internal/journal/journal-view.tsx",
+    "line": null,
+    "description": "Journal page does not render the two series or the trade history yet; plan 16-06 adds them after the entry form",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-29T01:31:08.003Z",
     "resolved_at": null,
     "milestone": "v1.1"
   }

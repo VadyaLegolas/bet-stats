@@ -237,7 +237,7 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
   3. Trades are append-only with supersession corrections (a mutation-rejection test proves it in CI), the journal is clearly labeled as a simulation with Russian units/simulation vocabulary and no deposit or withdrawal verbs, and journal data never leaks into public read models or the privacy-sensitive contour.
 
 **Notes / research flags**: `PaperTrade` append-only DDL with FK Restrict to `valueReceiptId`; JournalModule behind the existing OperatorGuard contour; `/internal/journal` page. Kelly ≤ ¼ is descriptive, never advice. Extend the RG copy suite in this phase.
-**Plans**: 9/9 plans executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07)
+**Plans**: 11 plans: 9 executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07), 2 gap closure plans pending (16-10, then 16-11)
 
 Plans:
 **Wave 1**
@@ -258,6 +258,11 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [x] 16-07-PLAN.md — Real-stack gateway e2e with visual and keyboard backstops, operator note, phase gate
+
+**Gap closure** (wave 1: 16-10; wave 2: 16-11, blocked on 16-10)
+
+- [ ] 16-10-PLAN.md — WR-01 / D-21: recorded kickoff in the trade receipt and schedule history freeze a rescheduled started fixture; operator texts and note
+- [ ] 16-11-PLAN.md — Explicit timeouts for the four calibration integration tests and a full phase gate re-run
 
 **UI hint**: yes
 

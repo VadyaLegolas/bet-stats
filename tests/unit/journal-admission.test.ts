@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import * as domain from "../../packages/domain/src/index.js";
 import {
-  evaluateJournalAdmission, evaluateJournalCorrection, isJournalTradeFrozen, journalKickoffReached,
-  type JournalCorrectionTarget, type JournalReceiptFacts, type JournalScheduleSighting,
+  JOURNAL_VOIDING_FIXTURE_STATUSES, evaluateJournalAdmission, evaluateJournalCorrection, isJournalSlotReleasable, isJournalTradeFrozen,
+  isJournalTradeVoidedBySchedule, journalKickoffReached, type JournalCorrectionTarget, type JournalReceiptFacts, type JournalScheduleSighting,
 } from "../../packages/domain/src/journal/admission.js";
 import { JOURNAL_REFUSAL_CODES, type JournalCommand } from "../../packages/domain/src/journal/contract.js";
+import { JOURNAL_SCHEDULE_VOID_RULE } from "../../packages/domain/src/journal/policy.js";
 
 const NOW = new Date("2026-12-01T12:00:00.000Z");
 const KICKOFF = new Date("2026-12-02T18:00:00.000Z");
@@ -315,10 +316,128 @@ describe("journal schedule history (D-05, D-21)", () => {
   });
 });
 
-describe("journal slot release of a schedule-voided record (D-21 exception, plan 16-13)", () => {
+/** The window of the schedule void rule, measured from the kickoff a trade was decided by. */
+const WINDOW_MS = JOURNAL_SCHEDULE_VOID_RULE.windowHours * 3_600_000;
+const DAY_MS = 86_400_000;
+const after = (base: Date, milliseconds: number): Date => new Date(base.getTime() + milliseconds);
+const DEADLINE = after(KICKOFF, WINDOW_MS);
+const PAST_DEADLINE = after(DEADLINE, 1);
+const LONG_PAST = after(DEADLINE, 30 * DAY_MS);
+
+/** A trade decided by KICKOFF whose fixture still shows that time. */
+const decided = (overrides: Partial<JournalCorrectionTarget> = {}) => target({ recordedKickoffAt: KICKOFF, ...overrides });
+/** The match has a scoreable result that kicked off at `resultKickoffAt`. */
+const played = (resultKickoffAt: Date): Partial<JournalCorrectionTarget> => ({ resultKickoffAt, fixtureSettled: true, scoreability: "SCOREABLE", fixtureStatus: "FINISHED" });
+const voided = (trade: JournalCorrectionTarget, now: Date): boolean => isJournalTradeVoidedBySchedule(trade, now);
+
+describe("journal schedule void (D-13 as amended)", () => {
+  it("names its version, its window and the statuses that void a match without a result", () => {
+    expect(JOURNAL_SCHEDULE_VOID_RULE).toEqual({ version: "schedule-void-v1", windowHours: 48 });
+    expect(Object.isFrozen(JOURNAL_SCHEDULE_VOID_RULE)).toBe(true);
+    expect(JOURNAL_VOIDING_FIXTURE_STATUSES).toEqual(["POSTPONED", "CANCELLED"]);
+  });
+
+  it.each(["POSTPONED", "CANCELLED"])("keeps a %s match without a result pending at the deadline and voids it a millisecond later", (fixtureStatus) => {
+    const off = decided({ fixtureStatus });
+    expect(voided(off, KICKOFF)).toBe(false);
+    expect(voided(off, DEADLINE)).toBe(false);
+    expect(voided(off, PAST_DEADLINE)).toBe(true);
+  });
+
+  it.each<[string, (kickoff: Date) => Partial<JournalCorrectionTarget>]>([
+    ["the schedule", (kickoffAt) => ({ kickoffAt })],
+    ["the result", played],
+  ])("counts a kickoff on the deadline as played in time and one a millisecond later as not, as %s says", (_label, shows) => {
+    for (const now of [PAST_DEADLINE, LONG_PAST]) expect(voided(decided(shows(DEADLINE)), now)).toBe(false);
+    // Nothing is voided before the deadline, even a match already moved past it.
+    for (const now of [KICKOFF, DEADLINE]) expect(voided(decided(shows(PAST_DEADLINE)), now)).toBe(false);
+    expect(voided(decided(shows(PAST_DEADLINE)), PAST_DEADLINE)).toBe(true);
+  });
+
+  it.each(["SCHEDULED", "IN_PLAY", "PAUSED", "FINISHED"])("never voids a %s match without a result whose kickoff is inside the window", (fixtureStatus) => {
+    for (const facts of [{}, { fixtureSettled: true }, { fixtureSettled: true, scoreability: "PENDING" }]) {
+      expect(voided(decided({ fixtureStatus, kickoffAt: DEADLINE, ...facts }), LONG_PAST)).toBe(false);
+    }
+  });
+
+  it("lets the time of the result decide over the status and the schedule", () => {
+    const cancelledAndMoved = decided({ ...played(DEADLINE), fixtureStatus: "CANCELLED", kickoffAt: after(DEADLINE, DAY_MS) });
+    expect(voided(cancelledAndMoved, LONG_PAST)).toBe(false);
+    const playedLate = decided({ ...played(PAST_DEADLINE), kickoffAt: KICKOFF });
+    expect(voided(playedLate, LONG_PAST)).toBe(true);
+  });
+
+  it("voids a postponed match with only a pending receipt and waits for a result that has no receipt yet", () => {
+    expect(voided(decided({ fixtureStatus: "POSTPONED", fixtureSettled: true, scoreability: "PENDING" }), PAST_DEADLINE)).toBe(true);
+    expect(voided(decided({ fixtureStatus: "POSTPONED", fixtureSettled: true, scoreability: null }), LONG_PAST)).toBe(false);
+  });
+
+  it("measures a trade stored without a kickoff from the current one", () => {
+    const unkeyed = (overrides: Partial<JournalCorrectionTarget> = {}) => target({ recordedKickoffAt: null, ...overrides });
+    // A move of the schedule moves the anchor with it, so by itself it voids nothing.
+    const moved = unkeyed({ kickoffAt: after(KICKOFF, 30 * DAY_MS) });
+    for (const now of [PAST_DEADLINE, after(moved.kickoffAt, WINDOW_MS + DAY_MS)]) expect(voided(moved, now)).toBe(false);
+    for (const fixtureStatus of ["POSTPONED", "CANCELLED"]) {
+      const off = unkeyed({ fixtureStatus, kickoffAt: moved.kickoffAt });
+      expect(voided(off, after(moved.kickoffAt, WINDOW_MS)), fixtureStatus).toBe(false);
+      expect(voided(off, after(moved.kickoffAt, WINDOW_MS + 1)), fixtureStatus).toBe(true);
+    }
+    expect(voided(unkeyed(played(DEADLINE)), LONG_PAST)).toBe(false);
+    expect(voided(unkeyed(played(PAST_DEADLINE)), LONG_PAST)).toBe(true);
+  });
+
+  it("voids nothing it cannot read: the stored kickoff, the result kickoff or the clock", () => {
+    const unreadable = new Date("nonsense");
+    for (const fixtureStatus of ["SCHEDULED", "CANCELLED"]) {
+      expect(voided(decided({ fixtureStatus, recordedKickoffAt: unreadable, kickoffAt: PAST_DEADLINE }), LONG_PAST)).toBe(false);
+      expect(voided(decided({ fixtureStatus, recordedKickoffAt: unreadable, ...played(PAST_DEADLINE) }), LONG_PAST)).toBe(false);
+    }
+    expect(voided(decided(played(unreadable)), LONG_PAST)).toBe(false);
+    expect(voided(decided({ fixtureStatus: "CANCELLED" }), unreadable)).toBe(false);
+  });
+
+  it("is exported from the domain barrel", () => {
+    expect(domain.isJournalTradeVoidedBySchedule).toBe(isJournalTradeVoidedBySchedule);
+    expect(domain.isJournalSlotReleasable).toBe(isJournalSlotReleasable);
+    expect(domain.JOURNAL_VOIDING_FIXTURE_STATUSES).toBe(JOURNAL_VOIDING_FIXTURE_STATUSES);
+    expect(domain.JOURNAL_SCHEDULE_VOID_RULE).toBe(JOURNAL_SCHEDULE_VOID_RULE);
+  });
+});
+
+describe("journal slot release of a schedule-voided record (D-21 exception)", () => {
+  const MOVED = after(DEADLINE, 7 * DAY_MS);
+  /** The previous time passed and the move was never announced, so the schedule history freezes the record as well. */
+  const released = decided({ kickoffAt: MOVED, scheduleSightings: [{ kickoffAt: KICKOFF, seenAt: after(KICKOFF, -DAY_MS) }] });
+  const started = { ok: false, code: "FIXTURE_STARTED" };
+
   it("allows the cancel of a releasable record and still refuses its replacement", () => {
-    const released = target({ recordedKickoffAt: new Date("2026-11-26T12:00:00.000Z"), kickoffAt: new Date("2026-12-09T18:00:00.000Z") });
-    expect(evaluateJournalCorrection(released, cancel(), NOW)).toEqual({ ok: true });
-    expect(evaluateJournalCorrection(released, replace(), NOW)).toEqual({ ok: false, code: "FIXTURE_STARTED" });
+    for (const now of [PAST_DEADLINE, after(MOVED, -1)]) {
+      expect(isJournalSlotReleasable(released, now)).toBe(true);
+      expect(isJournalTradeFrozen(released, now)).toBe(true);
+      expect(evaluateJournalCorrection(released, cancel(), now)).toEqual({ ok: true });
+      expect(evaluateJournalCorrection(released, replace(), now)).toEqual(started);
+    }
+  });
+
+  it.each<[string, JournalCorrectionTarget, Date]>([
+    ["the stored kickoff has passed but the window has not", released, DEADLINE],
+    ["the current kickoff is reached", released, MOVED],
+    ["the current kickoff has passed", released, after(MOVED, DAY_MS)],
+    ["a postponed fixture keeps its passed kickoff", decided({ fixtureStatus: "POSTPONED" }), PAST_DEADLINE],
+    ["the fixture has a result", decided({ kickoffAt: MOVED, fixtureSettled: true, scoreability: "PENDING", fixtureStatus: "POSTPONED" }), PAST_DEADLINE],
+    ["the match was played late and a later time is shown", decided({ ...played(PAST_DEADLINE), kickoffAt: MOVED }), after(PAST_DEADLINE, 1)],
+    ["the stored kickoff is unreadable", decided({ recordedKickoffAt: new Date("nonsense"), kickoffAt: MOVED }), PAST_DEADLINE],
+    ["the clock is unreadable", released, new Date("nonsense")],
+  ])("refuses both actions when %s", (_label, record, now) => {
+    expect(isJournalSlotReleasable(record, now)).toBe(false);
+    for (const command of [cancel(), replace()]) expect(evaluateJournalCorrection(record, command, now)).toEqual(started);
+  });
+
+  it("changes no other refusal and no refusal order", () => {
+    expect(evaluateJournalCorrection({ ...released, action: "CANCEL" }, cancel(), PAST_DEADLINE)).toEqual({ ok: false, code: "TRADE_NOT_CORRECTABLE" });
+    expect(evaluateJournalCorrection({ ...released, superseded: true }, cancel(), PAST_DEADLINE)).toEqual({ ok: false, code: "TRADE_ALREADY_SUPERSEDED" });
+    for (const command of [cancel({ stakeMode: "KELLY" }), cancel({ valueReceiptId: "value_2" })]) {
+      expect(evaluateJournalCorrection(released, command, PAST_DEADLINE)).toEqual({ ok: false, code: "TRADE_NOT_CORRECTABLE" });
+    }
   });
 });

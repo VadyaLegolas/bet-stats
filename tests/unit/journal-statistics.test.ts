@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import * as domain from "../../packages/domain/src/index.js";
+import { JOURNAL_SCHEDULE_VOID_RULE } from "../../packages/domain/src/journal/policy.js";
 import { buildJournalChains, buildJournalSeries, journalStateOf, realizedBankrollUnits, type JournalTradeFact } from "../../packages/domain/src/journal/statistics.js";
 
 const KICKOFF = new Date("2026-12-02T18:00:00.000Z");
@@ -346,10 +347,74 @@ describe("journal chains (D-21, D-22)", () => {
   });
 });
 
-describe("journal schedule void in the read model (D-13 as amended, plan 16-13)", () => {
+describe("journal schedule void in the read model (D-13 as amended)", () => {
+  /** The last instant of the window of a trade decided by KICKOFF. */
+  const DEADLINE = hours(KICKOFF, JOURNAL_SCHEDULE_VOID_RULE.windowHours);
+  const LATE = new Date(DEADLINE.getTime() + 1);
+  const NOW = hours(DEADLINE, 720);
+  const KELLY: Partial<JournalTradeFact> = { stakeMode: "KELLY", kellyFraction: "QUARTER", stakeUnits: "5" };
+
+  /** A match without a result, postponed past the window and still ahead at NOW. */
+  const moved = (tradeId: string, overrides: Partial<JournalTradeFact> = {}) => trade(tradeId, { recordedKickoffAt: KICKOFF, kickoffAt: hours(NOW, 168), ...overrides });
+  /** A won match whose result says it kicked off at `resultKickoffAt`. */
+  const won = (tradeId: string, resultKickoffAt: Date, overrides: Partial<JournalTradeFact> = {}) =>
+    settled(tradeId, "WIN", "1.4", { recordedKickoffAt: KICKOFF, kickoffAt: resultKickoffAt, resultKickoffAt, ...overrides });
+  const rowsAt = (facts: readonly JournalTradeFact[], now: Date) => Object.fromEntries(buildJournalChains(facts, now).flatMap((chain) => chain.rows).map((row) => [row.tradeId, row]));
+
   it("voids a trade on a match moved past the window and keeps it out of pending, curves and denominators", () => {
-    const moved = trade("m", { recordedKickoffAt: hours(BEFORE_KICKOFF, -120), kickoffAt: hours(BEFORE_KICKOFF, 168) });
-    expect(buildJournalSeries([moved], "FLAT", BEFORE_KICKOFF)).toMatchObject({ state: "NOTHING_SETTLED", pendingStakeUnits: "0.0000", points: [], counts: { settled: 0, pending: 0, voided: 1, cancelled: 0 } });
-    expect(buildJournalChains([moved], BEFORE_KICKOFF)[0]!.rows[0]).toMatchObject({ status: "VOIDED", voidReason: "SCHEDULE", releasable: true, correctable: false });
+    expect(buildJournalSeries([moved("m")], "FLAT", NOW)).toMatchObject({ state: "NOTHING_SETTLED", pendingStakeUnits: "0.0000", points: [], counts: { settled: 0, pending: 0, voided: 1, cancelled: 0 } });
+    expect(rowsAt([moved("m")], NOW).m).toMatchObject({ status: "VOIDED", voidReason: "SCHEDULE", releasable: true, correctable: false, outcome: null, resultUnits: null });
+  });
+
+  it("keeps the trade pending with its stake until the deadline has passed", () => {
+    expect(buildJournalSeries([moved("m", { stakeUnits: "2" })], "FLAT", DEADLINE)).toMatchObject({ pendingStakeUnits: "2.0000", counts: { pending: 1, voided: 0 } });
+    expect(rowsAt([moved("m")], DEADLINE).m).toMatchObject({ status: "PENDING", voidReason: null, releasable: false });
+    expect(buildJournalSeries([moved("m", { stakeUnits: "2" })], "FLAT", LATE)).toMatchObject({ pendingStakeUnits: "0.0000", counts: { pending: 0, voided: 1 } });
+  });
+
+  it("leaves a late result out of every figure and settles a result on the deadline, in both series", () => {
+    const facts = [won("flat_in", DEADLINE), won("flat_late", LATE), won("kelly_in", DEADLINE, KELLY), won("kelly_late", LATE, KELLY), moved("kelly_open", KELLY)];
+    for (const [stakeMode, bankroll, staked] of [["FLAT", "101.4000", "1.0000"], ["KELLY", "107.0000", "5.0000"]] as const) {
+      const series = buildJournalSeries(facts, stakeMode, NOW);
+      expect(series.counts.settled).toBe(1);
+      expect(series.pendingStakeUnits).toBe("0.0000");
+      expect(series.realizedBankrollUnits).toBe(bankroll);
+      expect(series.points).toHaveLength(2);
+      expect(series.policySplits[0]).toMatchObject({ settledCount: 1, stakedUnits: staked });
+    }
+    // The Kelly basis of the next trade ignores the late win.
+    expect(realizedBankrollUnits(facts, "KELLY", NOW)).toBe("107");
+    const rows = rowsAt(facts, NOW);
+    expect(rows.flat_late).toMatchObject({ status: "VOIDED", voidReason: "SCHEDULE", releasable: false, outcome: null, resultUnits: null, settlementPolicyVersion: null });
+    expect(rows.flat_in).toMatchObject({ status: "SETTLED", voidReason: null, releasable: false });
+  });
+
+  it("settles a result inside the window although the fixture is cancelled and shows a later time", () => {
+    const facts = [won("a", DEADLINE, { fixtureStatus: "CANCELLED", kickoffAt: hours(DEADLINE, 24) })];
+    expect(rowsAt(facts, NOW).a).toMatchObject({ status: "SETTLED", voidReason: null });
+  });
+
+  it("names the result as the reason of a non-scored or void outcome", () => {
+    const nonScored = moved("n", { fixtureStatus: "CANCELLED", fixtureSettled: true, scoreability: "NON_SCORED" });
+    const voidResult = settled("v", "VOID", "0", { recordedKickoffAt: KICKOFF });
+    const rows = rowsAt([nonScored, voidResult], NOW);
+    for (const row of [rows.n, rows.v]) expect(row).toMatchObject({ status: "VOIDED", voidReason: "RESULT", releasable: false });
+  });
+
+  it("still fails on an unknown scoreability when the schedule rule would void the trade", () => {
+    const facts = [moved("a", { fixtureStatus: "CANCELLED", scoreability: "MAYBE" })];
+    const expected = expect.objectContaining({ code: "UNKNOWN_SCOREABILITY" });
+    expect(() => buildJournalSeries(facts, "FLAT", NOW)).toThrow(expected);
+    expect(() => buildJournalChains(facts, NOW)).toThrow(expected);
+    expect(() => realizedBankrollUnits(facts, "FLAT", NOW)).toThrow(expected);
+  });
+
+  it("counts a released record as cancelled and offers no further release", () => {
+    const original = moved("a");
+    const facts = [original, cancelOf(original, "b")];
+    expect(buildJournalSeries(facts, "FLAT", NOW).counts).toEqual({ settled: 0, pending: 0, voided: 0, cancelled: 1 });
+    const rows = rowsAt(facts, NOW);
+    expect(rows.a).toMatchObject({ status: "CANCELLED", voidReason: null, releasable: false });
+    expect(rows.b).toMatchObject({ status: "CANCEL_RECORD", voidReason: null, releasable: false });
   });
 });

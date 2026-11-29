@@ -1083,5 +1083,71 @@ describe("journal API on real PostgreSQL", () => {
       expect(rowById(after, againId)).toMatchObject({ status: "PENDING", voidReason: null, releasable: false, correctable: true });
       expect(seriesOf(after, "FLAT")).toMatchObject({ pendingStakeUnits: "1.0000", counts: { settled: 0, pending: 1, voided: 0, cancelled: 1 } });
     }, 90_000);
+
+    it.each([{ status: "POSTPONED" }, { status: "CANCELLED" }])(
+      "void: a $status fixture without a result stays pending until the window has passed and then takes no correction",
+      async ({ status }) => {
+        const stack = await startStack();
+        const from = await candidate(stack, "void-off");
+        const tradeId = await recorded(stack, flat(from.receiptId));
+        await stack.db.fixture.update({ where: { id: from.seed.fixtureId }, data: { status } });
+        expect(rowById(await read(stack), tradeId)).toMatchObject({ status: "PENDING", voidReason: null, releasable: false, correctable: true });
+
+        // Five days ahead: the window of a kickoff two hours from the seed has passed, and so has the current kickoff.
+        const later = serviceAhead(stack, 5 * DAY);
+        const journal = await later.read({});
+        expect(rowById(journal, tradeId)).toMatchObject({ status: "VOIDED", voidReason: "SCHEDULE", releasable: false, correctable: false, correctionPreviews: null });
+        expect(seriesOf(journal, "FLAT")).toMatchObject({ pendingStakeUnits: "0.0000", counts: { settled: 0, pending: 0, voided: 1, cancelled: 0 } });
+        expect((await refusalOf(later, cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR")))!.getResponse()).toEqual({ code: "FIXTURE_STARTED" });
+        // A repeated flat request would answer with the stored row, so the other stake mode is asked.
+        expect((await refusalOf(later, kelly(from.receiptId, "QUARTER")))!.getResponse()).toEqual({ code: "FIXTURE_NOT_SCHEDULED" });
+        expect(await stack.db.paperTrade.count()).toBe(1);
+      },
+      90_000,
+    );
+
+    it("void: a match moved past the window stays pending and correctable by the earlier rules until the window has passed", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "void-early");
+      const tradeId = await recorded(stack, flat(from.receiptId));
+      await moveKickoff(stack, from.seed.fixtureId, ahead(7 * DAY));
+
+      const open = await read(stack);
+      expect(rowById(open, tradeId)).toMatchObject({ status: "PENDING", voidReason: null, releasable: false, correctable: true });
+      expect(seriesOf(open, "FLAT")).toMatchObject({ pendingStakeUnits: "1.0000", counts: { pending: 1, voided: 0 } });
+      // Past the stored kickoff, still inside the window: frozen and not releasable.
+      const frozen = serviceAhead(stack, 3 * HOUR);
+      expect(rowById(await frozen.read({}), tradeId)).toMatchObject({ status: "PENDING", voidReason: null, releasable: false, correctable: false });
+      expect((await refusalOf(frozen, cancel(from.receiptId, "FLAT", tradeId, "INPUT_ERROR")))!.getResponse()).toEqual({ code: "FIXTURE_STARTED" });
+      expect(await stack.db.paperTrade.count()).toBe(1);
+    }, 90_000);
+
+    it("void: a match played after the window stays voided, also against the saved schedule, and one played in time settles", async () => {
+      const stack = await startStack();
+      const late = await candidate(stack, "void-late");
+      const inTime = await candidate(stack, "void-in-time");
+      const decidedBy = ago(5 * DAY);
+      for (const [id, from, kickoff] of [["void-late-trade", late, decidedBy], ["void-in-time-trade", inTime, ago(HOUR)]] as const) {
+        await insertPaperTradeRow(stack.db, {
+          id, fixtureId: from.seed.fixtureId, valueReceiptId: from.receiptId,
+          receipt: { valueReceiptId: from.receiptId, action: "RECORD", stakeMode: "FLAT", stakeUnits: "1", kickoffAtRecord: kickoff.toISOString() },
+        });
+      }
+      for (const { seed } of [late, inTime]) await recordResultAndSettle(stack.db, seed, { homeGoals: 1, awayGoals: 0 });
+      expect(await stack.db.valueSettlement.count()).toBe(2);
+
+      const expectFigures = (journal: JournalResponse): void => {
+        expect(rowById(journal, "void-late-trade")).toMatchObject({ status: "VOIDED", voidReason: "SCHEDULE", releasable: false, outcome: null, resultUnits: null, settlementPolicyVersion: null });
+        expect(rowById(journal, "void-in-time-trade")).toMatchObject({ status: "SETTLED", voidReason: null, releasable: false, outcome: "WIN", resultUnits: "1.4000" });
+        expect(seriesOf(journal, "FLAT")).toMatchObject({ state: "AVAILABLE", realizedBankrollUnits: "101.4000", pendingStakeUnits: "0.0000", counts: { settled: 1, pending: 0, voided: 1, cancelled: 0 } });
+        expect(splitOf(journal, "FLAT", "flat-one-unit-v1")).toMatchObject({ settledCount: 1, stakedUnits: "1.0000", resultUnits: "1.4000" });
+      };
+      expectFigures(await read(stack));
+
+      // Synchronisation did not follow the match: the fixture shows the saved time again, the result still says when it was played.
+      await moveKickoff(stack, late.seed.fixtureId, decidedBy);
+      expect((await storedKickoff(stack, late.seed.fixtureId)).toISOString()).toBe(decidedBy.toISOString());
+      expectFigures(await read(stack));
+    }, 120_000);
   });
 });

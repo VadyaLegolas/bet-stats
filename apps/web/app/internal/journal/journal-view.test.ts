@@ -261,7 +261,7 @@ describe("refusal and result texts (D-19, D-24)", () => {
     ["an unconfirmed access", record, answered(404), "failure", "Операторский доступ не подтверждён или запись не найдена. Обновите журнал через операторский шлюз."],
     ["a malformed request", record, answered(400), "failure", "Запрос составлен неверно, запись не создана."],
     ["a typed malformed request", record, answered(400, "INVALID_JOURNAL_COMMAND"), "failure", "Запрос составлен неверно, запись не создана."],
-    ["a rule refusal", record, answered(422, "FIXTURE_STARTED"), "failure", "Матч уже начался: записать или изменить сделку нельзя."],
+    ["a rule refusal", record, answered(422, "FIXTURE_STARTED"), "failure", "Матч начался или прежнее время его начала уже наступило: записать или изменить сделку нельзя."],
     ["an unknown refusal", record, answered(418), "failure", FALLBACK],
     ["a network failure", record, { kind: "network" }, "failure", UNANSWERED],
     ["a server failure", record, answered(500), "failure", UNANSWERED],
@@ -549,8 +549,8 @@ describe("JournalEntryForm: a new record (Section A, D-06, D-08)", () => {
     const success = formPage(TWO_FIXTURES, { result: { tone: "success", text: "Сделка записана в симуляцию." } });
     expect(success).toMatch(/<div role="status" class="status-line"><p[^>]*tabindex="-1"[^>]*>Сделка записана в симуляцию\.<\/p><\/div>/i);
     expect(alerts(success)).toBe(0);
-    const failure = formPage(TWO_FIXTURES, { result: { tone: "failure", text: "Матч уже начался: записать или изменить сделку нельзя." } });
-    expect(failure).toMatch(/<div role="status" class="status-line"><p[^>]*role="alert"[^>]*>Матч уже начался/);
+    const failure = formPage(TWO_FIXTURES, { result: { tone: "failure", text: "Матч начался или прежнее время его начала уже наступило: записать или изменить сделку нельзя." } });
+    expect(failure).toMatch(/<div role="status" class="status-line"><p[^>]*role="alert"[^>]*>Матч начался или прежнее время/);
     expect(alerts(failure)).toBe(1);
   });
 
@@ -958,7 +958,7 @@ const ROW_EXPECTATIONS: readonly (readonly [string, string, string, string | nul
 ];
 
 const POSTPONED_NOTE = "Итог по такому матчу сейчас не загружается: сделка остаётся в ожидании.";
-const IMMUTABLE_NOTE = "Матч начался или рассчитан: запись неизменна.";
+const IMMUTABLE_NOTE = "Матч начался, прежнее время его начала уже наступило или матч рассчитан: запись неизменна.";
 
 describe("JournalTrades: correction chains (D-13, D-14, D-21, D-22)", () => {
   it.each(ROW_EXPECTATIONS)("shows the %s row with its chip, outcome, result and note", (id, chip, tone, outcome, result, note) => {
@@ -1099,7 +1099,7 @@ describe("JournalTrades: correction chains (D-13, D-14, D-21, D-22)", () => {
     expect(chainOf(success, "b")).not.toContain("Отмена записана");
     expect(alerts(success)).toBe(0);
     const failure = page(ready(data), {}, false, { result: { chainId: "b", message: { tone: "failure", text: JOURNAL_REFUSAL_TEXT.FIXTURE_STARTED } } });
-    expect(chainOf(failure, "b")).toMatch(/<p tabindex="-1" role="alert" class="state-notice tone-warning">Матч уже начался/i);
+    expect(chainOf(failure, "b")).toMatch(/<p tabindex="-1" role="alert" class="state-notice tone-warning">Матч начался или прежнее время/i);
     expect(alerts(failure)).toBe(1);
   });
 });

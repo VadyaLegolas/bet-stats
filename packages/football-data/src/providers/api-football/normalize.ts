@@ -14,10 +14,11 @@ function status(value: string): NormalizedFixture["status"] {
   switch (value) {
     case "TBD": case "NS": return "SCHEDULED";
     case "1H": case "2H": case "ET": case "BT": case "P": case "LIVE": return "IN_PLAY";
-    case "HT": case "INT": return "PAUSED";
+    case "HT": return "PAUSED";
     case "FT": case "AET": case "PEN": return "FINISHED";
     case "PST": return "POSTPONED";
-    case "CANC": case "ABD": case "AWD": case "WO": return "CANCELLED";
+    // Stopped without a regular result, including suspended and interrupted ones: a later sync restores a resumed match.
+    case "CANC": case "SUSP": case "INT": case "ABD": case "AWD": case "WO": return "CANCELLED";
     default: throw new Error("Unknown API-Football fixture status");
   }
 }

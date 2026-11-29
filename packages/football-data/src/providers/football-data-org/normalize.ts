@@ -9,8 +9,10 @@ function normalizeStatus(status: string): CanonicalFixtureStatus {
     case "PAUSED": return "PAUSED";
     case "FINISHED": return "FINISHED";
     case "POSTPONED": return "POSTPONED";
+    // A suspended or awarded match has no regular result: read it as cancelled, and never fail the whole window on it.
     case "CANCELLED":
-    case "SUSPENDED": return "CANCELLED";
+    case "SUSPENDED":
+    case "AWARDED": return "CANCELLED";
     default: throw new ProviderPayloadError(`Unknown fixture status: ${status}`);
   }
 }

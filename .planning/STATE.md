@@ -5,16 +5,16 @@ current_phase: 16
 current_phase_name: Paper-Trading Journal
 current_plan: 12
 status: executing
-stopped_at: Completed 16-12-PLAN.md
-last_updated: "2026-11-29T15:27:07.537Z"
+stopped_at: Completed 16-13-PLAN.md
+last_updated: "2026-11-29T15:53:41.253Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 16 execution started
-state_head: b9b554d3bbaf10e697601a43dcf526f14f53713f
+state_head: 6b0b77ecfdd55e3c7e7e3006cce849bc99914551
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 69
-  completed_plans: 67
+  completed_plans: 68
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -175,6 +175,7 @@ Progress: [████████░░] 80%
 | Phase 16 P10 | 25min | 3 tasks | 11 files |
 | Phase 16 P11 | 64min | 2 tasks | 5 files |
 | Phase 16 P12 | 10min | 2 tasks | 5 files |
+| Phase 16 P13 | 17min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -390,6 +391,8 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: 16-11: повторный полный гейт на 3d6a60c зелёный (896/896) после quick-задачи 261129-gee; первый, красный прогон сохранён в SUMMARY
 - [Phase 16]: 16-12 P-05: the operator gateway sets X-Frame-Options DENY and frame-ancestors 'none' on every HTTP handler response, not only protected paths, because the gateway and Next classify percent-encoded paths differently
 - [Phase 16]: 16-12 P-06: no second framing layer in Next headers(): direct web access without the gateway signature yields neither journal data nor writes
+- [Phase 16]: Контрольная точка 16-13 (2026-11-29): void-final-release, 48 часов; сделка по несыгранному в срок матчу аннулируется при чтении (schedule-void-v1), слот освобождается только отменой
+- [Phase 16]: 16-13 P-07..P-09: срок считается от kickoffAtRecord (без него от текущего начала), статус не хранится, запланированный матч без результата остаётся в ожидании
 
 ### Pending Todos
 
@@ -511,6 +514,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T15:27:03.301Z
-Stopped at: Completed 16-12-PLAN.md
+Last session: 2026-11-29T15:53:36.785Z
+Stopped at: Completed 16-13-PLAN.md
 Resume file: None

@@ -10,6 +10,7 @@ import { createElement, type FormEvent, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { curveGeometry } from "./journal-charts";
 import { fetchJournal, nextJournalView } from "./journal-client";
 import { JournalEntryForm, defaultStakeChoice, type JournalEntryFormProps, type JournalEntryState } from "./journal-entry-form";
 import { JOURNAL_COPY, JOURNAL_REFUSAL_TEXT, journalFixtureStatusLabel, journalMutationMessage, journalRefusalText, signedUnits } from "./journal-labels";
@@ -416,6 +417,7 @@ const TWO_FIXTURES: readonly JournalReceiptOption[] = [
 ];
 
 const formPage = (receipts: readonly JournalReceiptOption[], overrides: Partial<JournalEntryState> = {}) => page(ready(response([], receipts)), overrides);
+const entrySection = (markup: string): string => /<section[^>]*aria-labelledby="journal-new-heading"[^>]*>[\s\S]*?<\/section>/.exec(markup)?.[0] ?? "";
 
 describe("JournalEntryForm: a new record (Section A, D-06, D-08)", () => {
   it("offers the receipts grouped by fixture in the order of the API without a preselection", () => {
@@ -457,7 +459,8 @@ describe("JournalEntryForm: a new record (Section A, D-06, D-08)", () => {
   });
 
   it("previews the flat stake from the response and enables the button", () => {
-    const markup = formPage(TWO_FIXTURES, SELECTED);
+    // Ниже формы на странице есть серия Келли со своей подписью, поэтому проверяется только раздел «Новая запись».
+    const markup = entrySection(formPage(TWO_FIXTURES, SELECTED));
     expect(markup).toContain('<p id="journal-preview" aria-live="polite">');
     expect(previewOf(markup)).toBe("Ставка, если записать сейчас: 1.0000 юн.");
     expect(markup).toContain("Окончательное значение рассчитывает сервер в момент записи. Открытые позиции из банкролла-основы не вычитаются.");
@@ -642,5 +645,273 @@ describe("journal page sources (D-01, D-08)", () => {
 
   it("reads nothing on the server", () => {
     expect(source("./page.tsx")).not.toMatch(/fetch\(|async|searchParams|cookies|headers/);
+  });
+});
+
+type SeriesName = "flat" | "kelly";
+
+/** Разметка одной серии: вложенных section внутри неё нет. */
+const seriesOf = (markup: string, name: SeriesName): string =>
+  new RegExp(`<section[^>]*aria-labelledby="journal-series-${name}-heading"[^>]*>[\\s\\S]*?</section>`).exec(markup)?.[0] ?? "";
+const escaped = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Тексты всех значений с этой подписью; несколько dd одной подписи соединяются через « | ». */
+const factsOf = (markup: string, label: string): string[] =>
+  [...markup.matchAll(new RegExp(`<dt>${escaped(label)}</dt>((?:<dd[^>]*>(?:(?!</dd>)[\\s\\S])*</dd>)+)`, "g"))]
+    .map((match) => [...match[1]!.matchAll(/<dd[^>]*>([\s\S]*?)<\/dd>/g)].map((value) => value[1]!.replace(/<[^>]*>/g, "")).join(" | "));
+const occurrences = (markup: string, needle: string): number => markup.split(needle).length - 1;
+const svgsOf = (markup: string): string[] => markup.match(/<svg[\s\S]*?<\/svg>/g) ?? [];
+
+const LOSS: Partial<JournalTradeFact> = { ...SETTLED, settlement: { result: "LOSS", profitUnits: "-1", policyVersion: "flat-one-unit-v1" } };
+const AH_WIN: Partial<JournalTradeFact> = { ...SETTLED, market: "ASIAN_HANDICAP:-0.75", settlement: { result: "HALF_WIN", profitUnits: "0.45", policyVersion: "flat-one-unit-v2" } };
+const VOIDED: Partial<JournalTradeFact> = { scoreability: "NON_SCORED" };
+const KELLY: Partial<JournalTradeFact> = { stakeMode: "KELLY", kellyFraction: "QUARTER", stakeUnits: "2", kellyOptimalFraction: "0.08", bankrollBasisUnits: "100", kellyVersion: "kelly-v1" };
+
+/** `count` рассчитанных сделок с разными матчами и временем начала по порядку. */
+const settledRun = (count: number, prefix: string, overrides: Partial<JournalTradeFact> = {}): JournalTradeFact[] =>
+  Array.from({ length: count }, (_, index) => trade(`${prefix}${String(index).padStart(2, "0")}`, {
+    ...SETTLED, kickoffAt: new Date(KICKOFF.getTime() + index * 60_000), ...overrides,
+  }));
+
+const seriesPage = (trades: readonly JournalTradeFact[]): string => page(ready(response(trades)));
+
+const GATE_NOTE = "Кривые и просадка показаны как факты и ничего не говорят о качестве модели.";
+const NOTHING_SETTLED_TEXT = "Записи есть, но ни одна ещё не получила итог, поэтому кривых, просадки, yield и ROI нет.";
+const NOT_POSITIVE = "Реализованный банкролл серии не больше нуля. Процент просадки может превышать 100.";
+
+describe("JournalSeriesSection: counts and states (D-10, D-14, D-19)", () => {
+  it("shows both series in a fixed order after the form, with zero counts in an empty journal", () => {
+    const markup = seriesPage([]);
+    const order = ["Новая запись", "В журнале пока нет записей", "Серия: фиксированная ставка 1 юнит", "Серия: дробный Келли", "Как считаются показатели"].map((text) => markup.indexOf(`>${text}<`));
+    expect(order.every((index) => index > 0)).toBe(true);
+    expect([...order].sort((left, right) => left - right)).toEqual(order);
+    for (const name of ["flat", "kelly"] as const) {
+      const series = seriesOf(markup, name);
+      expect(series).toContain('<dl class="journal-counts">');
+      for (const label of ["Рассчитано", "В ожидании", "Аннулировано", "Отменено оператором"]) expect(factsOf(series, label)).toEqual(["0"]);
+      expect(factsOf(series, "Сумма ставок в ожидании, юн.")).toEqual(["0.0000"]);
+      expect(series).toContain("В этой серии записей нет.");
+      for (const absent of ["journal-facts", "<svg", "Yield", "ROI", "Ничего не рассчитано", "Малая выборка"]) expect(series).not.toContain(absent);
+    }
+    expect(seriesOf(markup, "kelly")).toContain("Келли это описание модели, а не совет.");
+    expect(seriesOf(markup, "flat")).not.toContain("Келли это описание модели");
+  });
+
+  it("keeps the series states independent and tells nothing settled from no records", () => {
+    const markup = seriesPage([trade("a")]);
+    const flat = seriesOf(markup, "flat");
+    expect(flat).toContain("Ничего не рассчитано");
+    expect(flat).toContain(NOTHING_SETTLED_TEXT);
+    expect(flat).not.toContain("В этой серии записей нет.");
+    expect(factsOf(flat, "В ожидании")).toEqual(["1"]);
+    expect(factsOf(flat, "Сумма ставок в ожидании, юн.")).toEqual(["1.0000"]);
+    for (const absent of ["journal-facts", "<svg", "Yield", "ROI", "Значения кривых таблицей"]) expect(flat).not.toContain(absent);
+    const kelly = seriesOf(markup, "kelly");
+    expect(kelly).toContain("В этой серии записей нет.");
+    expect(kelly).not.toContain("Ничего не рассчитано");
+    expect(markup).not.toContain("Журнал сейчас недоступен");
+    expect(markup).not.toContain("В журнале пока нет записей");
+  });
+
+  it("shows no series while loading or unavailable and links the methodology only beside the data", () => {
+    for (const view of [{ kind: "loading" }, { kind: "unavailable" }] as const) {
+      const markup = page(view);
+      expect(markup).not.toContain("Серия:");
+      expect(markup).not.toContain("Как считаются показатели");
+    }
+    expect(seriesPage([])).toContain('<a href="/methodology#journal">Как считаются показатели</a>');
+  });
+
+  it("counts pending, voided and cancelled trades but keeps them out of the curves", () => {
+    const stopped = trade("c");
+    const flat = seriesOf(seriesPage([
+      ...settledRun(1, "w"), trade("p"), trade("v", VOIDED), stopped,
+      { ...stopped, tradeId: "x", action: "CANCEL", supersedesPaperTradeId: "c", correctionReason: "CHANGED_MIND", stakeUnits: null },
+    ]), "flat");
+    for (const label of ["Рассчитано", "В ожидании", "Аннулировано", "Отменено оператором"]) expect(factsOf(flat, label)).toEqual(["1"]);
+    expect(occurrences(flat, '<th scope="row">')).toBe(2);
+    expect(svgsOf(flat)[0]).toContain("рассчитанных сделок 1,");
+  });
+});
+
+describe("JournalSeriesSection: figures and the sample gate (D-15, D-16, D-17)", () => {
+  it("shows «Недостаточно данных: 29 из 30» instead of yield and ROI below the gate, with the sums visible", () => {
+    const flat = seriesOf(seriesPage(settledRun(29, "w")), "flat");
+    expect(factsOf(flat, "Yield")).toEqual(["Недостаточно данных: 29 из 30 | результат ÷ сумма рассчитанных ставок", "Недостаточно данных: 0 из 30 | результат ÷ сумма рассчитанных ставок"]);
+    expect(factsOf(flat, "ROI на стартовый банкролл")).toEqual(["Недостаточно данных: 29 из 30 | результат ÷ 100.0000", "Недостаточно данных: 0 из 30 | результат ÷ 100.0000"]);
+    expect(flat).not.toMatch(/140\.00|40\.60 %/);
+    expect(flat).toContain("Малая выборка");
+    expect(flat).toContain(`Рассчитано 29 из 30. ${GATE_NOTE}`);
+    expect(factsOf(flat, "Сумма рассчитанных ставок, юн.")).toEqual(["29.0000", "0.0000"]);
+    expect(factsOf(flat, "Результат в юнитах")).toEqual(["+40.6000", "0.0000"]);
+    expect(svgsOf(flat)).toHaveLength(2);
+    expect(flat).not.toMatch(/<dd class="journal-key">Недостаточно/);
+  });
+
+  it("shows the figures from 30 settled trades in a split and keeps the other split gated", () => {
+    const flat = seriesOf(seriesPage(settledRun(30, "w")), "flat");
+    expect(factsOf(flat, "Yield")).toEqual(["+140.00 % | результат ÷ сумма рассчитанных ставок", "Недостаточно данных: 0 из 30 | результат ÷ сумма рассчитанных ставок"]);
+    expect(factsOf(flat, "ROI на стартовый банкролл")).toEqual(["+42.00 % | результат ÷ 100.0000", "Недостаточно данных: 0 из 30 | результат ÷ 100.0000"]);
+    expect(flat).not.toContain("Малая выборка");
+  });
+
+  it("takes the threshold from the response and shows no figure for a split below it", () => {
+    const data = response(settledRun(30, "w"));
+    const flat = seriesOf(page(ready({ ...data, policy: { ...data.policy, sampleGate: 50 } })), "flat");
+    expect(factsOf(flat, "Yield")[0]).toBe("Недостаточно данных: 30 из 50 | результат ÷ сумма рассчитанных ставок");
+    expect(factsOf(flat, "ROI на стартовый банкролл")[0]).toBe("Недостаточно данных: 30 из 50 | результат ÷ 100.0000");
+    expect(flat).not.toContain("140.00");
+  });
+
+  it("signs a losing result with the minus sign", () => {
+    const flat = seriesOf(seriesPage(settledRun(30, "l", LOSS)), "flat");
+    expect(factsOf(flat, "Результат в юнитах")[0]).toBe("−30.0000");
+    expect(factsOf(flat, "Yield")[0]).toBe("−100.00 % | результат ÷ сумма рассчитанных ставок");
+  });
+
+  it("names both settlement policies in order with their versions and the counts behind the denominator", () => {
+    const flat = seriesOf(seriesPage([...settledRun(1, "w"), trade("h", { ...AH_WIN, kickoffAt: new Date(KICKOFF.getTime() + 3_600_000) })]), "flat");
+    expect(flat).toContain("<h3>Показатели по правилам расчёта</h3>");
+    expect([...flat.matchAll(/<h4>([^<]*)<\/h4>/g)].map((match) => match[1])).toEqual(["Правила v1: 1X2, тотал 2.5, обе забьют", "Правила v2: азиатский гандикап и точный счёт"]);
+    expect([...flat.matchAll(/<code>(flat-one-unit-v\d)<\/code>/g)].map((match) => match[1])).toEqual(["flat-one-unit-v1", "flat-one-unit-v2"]);
+    expect(factsOf(flat, "Рассчитано сделок")).toEqual(["1 | из них возвратов ставки: 0, половинных исходов: 0", "1 | из них возвратов ставки: 0, половинных исходов: 1"]);
+    expect(flat).toContain("В кривых и просадке все рассчитанные сделки серии: правила v1: 1, правила v2: 1.");
+  });
+
+  it("shows the realised bankroll large and four drawdown values with the note about two maxima", () => {
+    const flat = seriesOf(seriesPage([...settledRun(1, "w"), trade("l", { ...LOSS, kickoffAt: new Date(KICKOFF.getTime() + 3_600_000) })]), "flat");
+    expect(flat).toContain('<dt>Реализованный банкролл, юн.</dt><dd class="journal-key">100.4000</dd>');
+    expect(factsOf(flat, "Реализованный банкролл, юн.")).toEqual(["100.4000 | старт 100.0000"]);
+    expect(factsOf(flat, "Максимальная просадка, юн.")).toEqual(["1.0000"]);
+    expect(factsOf(flat, "Максимальная просадка, % от пика")).toEqual(["0.99"]);
+    expect(factsOf(flat, "Текущая просадка")).toEqual(["1.0000 юн. | 0.99 % от пика"]);
+    expect(flat).toContain("Два максимума просадки считаются независимо и могут относиться к разным точкам кривой.");
+    expect(flat).not.toContain(NOT_POSITIVE);
+    expect(flat).not.toContain("Нижний пунктир");
+  });
+
+  it.each([["-50.0000", "150"], ["0.0000", "100"]])("warns and draws a zero line when the realised bankroll is %s", (bankroll, stake) => {
+    const markup = seriesPage([trade("f", { ...LOSS, stakeUnits: stake }), trade("k", { ...LOSS, ...KELLY, stakeUnits: stake })]);
+    const flat = seriesOf(markup, "flat");
+    expect(factsOf(flat, "Реализованный банкролл, юн.")[0]).toBe(`${bankroll} | старт 100.0000`);
+    expect(flat).toContain(`<p class="state-notice tone-warning">${NOT_POSITIVE}</p>`);
+    expect(flat).not.toContain("Новые записи в режиме Келли не создаются.");
+    expect(seriesOf(markup, "kelly")).toContain(`<p class="state-notice tone-warning">${NOT_POSITIVE} Новые записи в режиме Келли не создаются.</p>`);
+    const [bankrollSvg, unitSvg] = svgsOf(flat);
+    expect(occurrences(bankrollSvg ?? "", 'class="journal-baseline"')).toBe(2);
+    expect(occurrences(unitSvg ?? "", 'class="journal-baseline"')).toBe(1);
+    expect(occurrences(flat, "Нижний пунктир: ноль.")).toBe(1);
+  });
+
+  it("has no common yield, ROI or sum of the two series", () => {
+    const markup = seriesPage([...settledRun(30, "w"), ...settledRun(30, "k", KELLY)]);
+    expect(occurrences(markup, "<dt>Yield</dt>")).toBe(4);
+    expect(occurrences(markup, "<dt>ROI на стартовый банкролл</dt>")).toBe(4);
+    expect(factsOf(markup, "Реализованный банкролл, юн.")).toEqual(["142.0000 | старт 100.0000", "184.0000 | старт 100.0000"]);
+    for (const total of ["326.0000", "126.0000", "Итого", "Всего", "Общий"]) expect(markup).not.toContain(total);
+  });
+
+  it("colours no result and gives every chip the medium size", () => {
+    const markup = seriesPage([...settledRun(2, "w"), trade("l", { ...LOSS, ...KELLY }), trade("p")]);
+    expect(markup).not.toMatch(/tone-(?:positive|danger)/);
+    const chips = [...markup.matchAll(/class="([^"]*\bstate-chip\b[^"]*)"/g)];
+    expect(chips.length).toBeGreaterThan(0);
+    for (const [, classes] of chips) expect(classes).toContain("state-chip--md");
+    expect(seriesOf(markup, "flat")).toContain("state-chip state-chip--md tone-warning");
+  });
+});
+
+describe("curveGeometry: pure curve geometry (D-16)", () => {
+  const bankroll = (values: readonly string[], min: string, max: string) => curveGeometry({ values, min, max, start: "100.0000", markZero: true });
+
+  it("draws one settled trade as two points from the start, two units inside the view box", () => {
+    expect(bankroll(["100.0000", "101.4000"], "100.0000", "101.4000")).toEqual({ points: [{ x: 2, y: 38 }, { x: 98, y: 2 }], baselineY: 38, zeroY: null });
+  });
+
+  it("spaces the points evenly by their number", () => {
+    expect(bankroll(["100", "110", "100", "120", "120"], "100", "120")?.points.map((point) => point.x)).toEqual([2, 26, 50, 74, 98]);
+  });
+
+  it("widens a flat curve to plus and minus one", () => {
+    expect(curveGeometry({ values: ["0.0000", "0.0000", "0.0000"], min: "0.0000", max: "0.0000", start: "0.0000", markZero: false }))
+      .toEqual({ points: [{ x: 2, y: 20 }, { x: 50, y: 20 }, { x: 98, y: 20 }], baselineY: 20, zeroY: null });
+  });
+
+  it("marks zero on the bankroll curve only when the minimum is not above zero", () => {
+    expect(bankroll(["100", "-50"], "-50", "100")).toEqual({ points: [{ x: 2, y: 2 }, { x: 98, y: 38 }], baselineY: 2, zeroY: 26 });
+    expect(bankroll(["100", "0"], "0", "100")?.zeroY).toBe(38);
+    expect(bankroll(["100", "1"], "1", "100")?.zeroY).toBeNull();
+    expect(curveGeometry({ values: ["0", "-1"], min: "-1", max: "0", start: "0", markZero: false })?.zeroY).toBeNull();
+  });
+
+  it("keeps the starting value inside the drawn range", () => {
+    expect(curveGeometry({ values: ["1", "2"], min: "1", max: "2", start: "0", markZero: false })?.baselineY).toBe(38);
+  });
+
+  it.each<[string, readonly string[], string]>([
+    ["no points", [], "101"],
+    ["the starting point alone", ["100"], "100"],
+    ["an unreadable value", ["100", "abc"], "101"],
+    ["an empty value", ["100", ""], "101"],
+    ["an unreadable range", ["100", "101"], "Infinity"],
+  ])("draws nothing for %s", (_label, values, max) => {
+    expect(curveGeometry({ values, min: "100", max, start: "100", markZero: true })).toBeNull();
+  });
+});
+
+describe("JournalCurves: graphs and the table (D-16, D-19)", () => {
+  const trades = [
+    ...settledRun(1, "w", { homeTeam: "Arsenal", awayTeam: "Chelsea" }),
+    trade("l", { ...LOSS, homeTeam: "Inter", awayTeam: "Milan", kickoffAt: new Date("2026-12-03T19:45:00.000Z") }),
+  ];
+  const flat = () => seriesOf(seriesPage(trades), "flat");
+
+  it("labels each graph for assistive technology and keeps all text outside the SVG", () => {
+    const svgs = svgsOf(flat());
+    expect(svgs).toHaveLength(2);
+    expect(svgs[0]).toContain('role="img"');
+    expect(svgs[0]).toContain('viewBox="0 0 100 40"');
+    expect(svgs[0]).toContain('preserveAspectRatio="none"');
+    expect(svgs[0]).toContain('aria-label="Кривая банкролла: рассчитанных сделок 2, старт 100.0000, сейчас 100.4000, минимум 100.0000, максимум 101.4000. Значения приведены в таблице."');
+    expect(svgs[1]).toContain('aria-label="Кривая в юнитах (ставка 1 на сделку): рассчитанных сделок 2, старт 0.0000, сейчас +0.4000, минимум 0.0000, максимум +1.4000. Значения приведены в таблице."');
+    for (const svg of svgs) {
+      expect(svg).not.toMatch(/<text|<title|<animate|onmouse|onpointer/i);
+      expect(occurrences(svg, 'vector-effect="non-scaling-stroke"')).toBe(occurrences(svg, "<path"));
+      expect(svg).toMatch(/<path class="journal-line" d="M [\d. L]+" stroke-width="2"/);
+      // Последняя точка: отрезок нулевой длины с круглым концом.
+      expect(svg).toMatch(/<path class="journal-line" d="M ([\d.]+) ([\d.]+) L \1 \2" stroke-width="8" stroke-linecap="round"/);
+    }
+  });
+
+  it("puts the extremes and the captions in HTML around each graph", () => {
+    const markup = flat();
+    expect(markup).toContain("<h3>Кривая банкролла</h3>");
+    expect(markup).toContain("<h3>Кривая в юнитах (ставка 1 на сделку)</h3>");
+    expect([...markup.matchAll(/<figure class="journal-chart"><p[^>]*>([^<]*)<\/p><svg[\s\S]*?<\/svg><p[^>]*>([^<]*)<\/p><figcaption[^>]*>([^<]*)<\/figcaption><\/figure>/g)].map((match) => match.slice(1, 4))).toEqual([
+      ["Максимум: 101.4000", "Минимум: 100.0000", "Пунктир: старт 100.0000. По горизонтали порядковый номер рассчитанной сделки, не время."],
+      ["Максимум: +1.4000", "Минимум: 0.0000", "Пунктир: старт 0.0000. По горизонтали порядковый номер рассчитанной сделки, не время."],
+    ]);
+  });
+
+  it("repeats every point in one table per series, including the start", () => {
+    const markup = flat();
+    expect(occurrences(markup, "<details")).toBe(1);
+    expect(markup).toContain("<summary>Значения кривых таблицей</summary>");
+    expect(markup).toMatch(/<div class="scroll-x journal-scroll" role="region" aria-label="Фиксированная ставка: значения кривых" tabindex="0"><table class="journal-table">/i);
+    expect(markup).toContain("<caption>Фиксированная ставка: точки кривых</caption>");
+    expect([...markup.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((match) => match[1])).toEqual(["№", "Матч", "Начало", "Банкролл, юн.", "Накоплено на ставку 1, юн.", "Просадка, юн."]);
+    const rows = [...(/<tbody>([\s\S]*)<\/tbody>/.exec(markup)?.[1] ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
+      .map((row) => [...(row[1] ?? "").matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((cell) => (cell[1] ?? "").replace(/<[^>]*>/g, "")));
+    expect(rows).toEqual([
+      ["0", "Старт", "Не применимо", "100.0000", "0.0000", "0.0000"],
+      ["1", "Arsenal — Chelsea", "ср, 2 декабря, 19:00", "101.4000", "+1.4000", "0.0000"],
+      ["2", "Inter — Milan", "чт, 3 декабря, 20:45", "100.4000", "+0.4000", "1.0000"],
+    ]);
+    expect(occurrences(markup, '<th scope="row">')).toBe(rows.length);
+  });
+
+  it("gives the Kelly series its own table", () => {
+    const kelly = seriesOf(seriesPage([trade("k", { ...SETTLED, ...KELLY })]), "kelly");
+    expect(kelly).toContain('aria-label="Дробный Келли: значения кривых"');
+    expect(occurrences(kelly, '<th scope="row">')).toBe(2);
   });
 });

@@ -98,7 +98,7 @@ function fakeDatabase() {
         findUnique: async ({ where }: any) => audit.find((row) => row.id === where.id) ?? null,
         create: async ({ data }: any) => { const row = { ...data, decidedAt: new Date(), confidence: { toString: () => String(data.confidence) } }; audit.push(row); return row; },
       },
-      team: { create: async ({ data }: any) => ({ id: "created-team", ...data }) },
+      team: { create: async ({ data }: any) => ({ id: "created-team", ...data }), findUnique: async ({ where }: any) => ({ id: where.id }) },
     }),
   };
   return db;

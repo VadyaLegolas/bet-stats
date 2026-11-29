@@ -64,14 +64,15 @@ severity: major
 
 ### 10. После разрешённой отправки ветки проверить задание integration в CI
 expected: Набор проходит и укладывается в предел задания
-result: [pending]
+result: pass
+source: проверка ассистентом через gh, 2026-11-29: CI run 46287480575 на f0c3362 (push из другой сессии пользователя) — задание integration success, 17:03:59Z–17:12:43Z, предел 25 минут; quality, performance-budget и e2e-portable тоже success. Изменения после f0c3362 не затрагивают код.
 
 ## Summary
 
 total: 10
-passed: 5
+passed: 6
 issues: 2
-pending: 3
+pending: 2
 skipped: 0
 blocked: 0
 

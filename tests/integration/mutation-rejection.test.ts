@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
+import { insertPaperTradeRow, seedJournalCandidate } from "../helpers/journal-seed.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
@@ -113,6 +114,11 @@ describe("raw SQL mutation rejection across guarded tables", () => {
       id("mut-value-settlement"), id("mut-settlement-receipt"), id("mut-value-receipt"), id("mut-odds-selection"), id("mut-closing"), null,
     );
     expect(valueSettlements).toHaveLength(1);
+    // A journal row needs a fixture that has not started and has no result, so it gets a seed of its own.
+    const journal = await seedJournalCandidate(prisma, { prefix: id("mut-journal") });
+    await expect(insertPaperTradeRow(prisma, {
+      id: id("mut-paper-trade"), fixtureId: journal.seed.fixtureId, valueReceiptId: journal.receiptId,
+    })).resolves.toBe(1);
   });
 
   afterAll(async () => prisma?.$disconnect());
@@ -171,5 +177,12 @@ describe("raw SQL mutation rejection across guarded tables", () => {
     await expect(prisma.$executeRawUnsafe(`UPDATE "BackupVerificationReceipt" SET overall='VERIFIED' WHERE id=$1`, id("mut-verification-receipt"))).rejects.toThrow(/immutable/i);
     await expectRowExists("BackupVerificationReceipt", id("mut-verification-receipt"));
     await expect(prisma.$executeRawUnsafe(`DELETE FROM "BackupVerificationReceipt" WHERE id=$1`, id("mut-verification-receipt"))).rejects.toThrow(/immutable/i);
+  });
+
+  it("rejects PaperTrade mutation and removal as immutable", async () => {
+    await expect(prisma.$executeRawUnsafe(`UPDATE "PaperTrade" SET "stakeUnits"='99' WHERE id=$1`, id("mut-paper-trade"))).rejects.toThrow(/immutable/i);
+    await expectRowExists("PaperTrade", id("mut-paper-trade"));
+    await expect(prisma.$executeRawUnsafe(`DELETE FROM "PaperTrade" WHERE id=$1`, id("mut-paper-trade"))).rejects.toThrow(/immutable/i);
+    await expectRowExists("PaperTrade", id("mut-paper-trade"));
   });
 });

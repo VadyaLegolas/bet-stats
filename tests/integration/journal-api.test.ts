@@ -1043,4 +1043,45 @@ describe("journal API on real PostgreSQL", () => {
       expect((await post(stack, flat(unrelated.receiptId))).status).toBe(201);
     }, 60_000);
   });
+
+  describe("schedule void (D-13 as amended, the D-21 exception)", () => {
+    it("void: a trade on a match postponed past the window reads as voided and a cancel frees its slot for a new record", async () => {
+      const stack = await startStack();
+      const from = await candidate(stack, "void-moved");
+      const movedTo = ahead(7 * DAY);
+      await scheduleRow(stack, from.seed.fixtureId, { kickoff: movedTo, announced: ago(6 * DAY) });
+      await moveKickoff(stack, from.seed.fixtureId, movedTo);
+      const tradeId = "void-moved-trade";
+      await insertPaperTradeRow(stack.db, {
+        id: tradeId, fixtureId: from.seed.fixtureId, valueReceiptId: from.receiptId,
+        receipt: { valueReceiptId: from.receiptId, action: "RECORD", stakeMode: "FLAT", stakeUnits: "1", kickoffAtRecord: ago(5 * DAY).toISOString() },
+      });
+      const original = await stack.db.paperTrade.findUniqueOrThrow({ where: { id: tradeId } });
+
+      const journal = await read(stack);
+      expect(journal.policy).toMatchObject({ scheduleVoidVersion: "schedule-void-v1", scheduleVoidWindowHours: 48 });
+      expect(rowById(journal, tradeId)).toMatchObject({ status: "VOIDED", voidReason: "SCHEDULE", releasable: true, outcome: null, resultUnits: null, correctable: false, correctionPreviews: null });
+      expect(seriesOf(journal, "FLAT")).toMatchObject({ state: "NOTHING_SETTLED", pendingStakeUnits: "0.0000", realizedBankrollUnits: "100.0000", points: [], counts: { settled: 0, pending: 0, voided: 1, cancelled: 0 } });
+
+      // The slot stays taken until the operator cancels the voided record.
+      const newer = await secondReceipt(stack, from, "after-move");
+      const occupied = await read(stack, `?receipt=${newer}`);
+      expect(occupied.availableReceipts.find((option) => option.receiptId === newer)!.previews[0]).toMatchObject({ stakeMode: "FLAT", occupied: true });
+      expect(await post(stack, flat(newer))).toMatchObject({ status: 409, body: { code: "SLOT_OCCUPIED" } });
+      // Releasing is a cancel only: a change of stake mode stays refused.
+      expect(await post(stack, replacement(from.receiptId, "QUARTER", tradeId))).toMatchObject({ status: 422, body: { code: "FIXTURE_STARTED" } });
+
+      const cancelId = await recorded(stack, cancel(from.receiptId, "FLAT", tradeId, "CHANGED_MIND"));
+      const againId = await recorded(stack, flat(newer));
+      for (const id of [cancelId, againId]) expect(await receiptKickoff(stack, id)).toBe(movedTo.toISOString());
+      const rows = await stack.db.paperTrade.findMany({ orderBy: { slotRevision: "asc" } });
+      expect(rows.map((row) => [row.id, row.slotRevision])).toEqual([[tradeId, 1], [cancelId, 2], [againId, 3]]);
+      expect(rows[0]).toEqual(original);
+
+      const after = await read(stack);
+      expect(rowById(after, tradeId)).toMatchObject({ status: "CANCELLED", voidReason: null, releasable: false });
+      expect(rowById(after, againId)).toMatchObject({ status: "PENDING", voidReason: null, releasable: false, correctable: true });
+      expect(seriesOf(after, "FLAT")).toMatchObject({ pendingStakeUnits: "1.0000", counts: { settled: 0, pending: 1, voided: 0, cancelled: 1 } });
+    }, 90_000);
+  });
 });

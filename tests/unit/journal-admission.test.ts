@@ -312,3 +312,11 @@ describe("journal schedule history (D-05, D-21)", () => {
     expect(domain.journalKickoffReached).toBe(journalKickoffReached);
   });
 });
+
+describe("journal slot release of a schedule-voided record (D-21 exception, plan 16-13)", () => {
+  it("allows the cancel of a releasable record and still refuses its replacement", () => {
+    const released = target({ recordedKickoffAt: new Date("2026-11-26T12:00:00.000Z"), kickoffAt: new Date("2026-12-09T18:00:00.000Z") });
+    expect(evaluateJournalCorrection(released, cancel(), NOW)).toEqual({ ok: true });
+    expect(evaluateJournalCorrection(released, replace(), NOW)).toEqual({ ok: false, code: "FIXTURE_STARTED" });
+  });
+});

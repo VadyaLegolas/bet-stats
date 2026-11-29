@@ -345,3 +345,11 @@ describe("journal chains (D-21, D-22)", () => {
     expect([domain.buildJournalSeries, domain.buildJournalChains, domain.realizedBankrollUnits, domain.journalStateOf]).toEqual([buildJournalSeries, buildJournalChains, realizedBankrollUnits, journalStateOf]);
   });
 });
+
+describe("journal schedule void in the read model (D-13 as amended, plan 16-13)", () => {
+  it("voids a trade on a match moved past the window and keeps it out of pending, curves and denominators", () => {
+    const moved = trade("m", { recordedKickoffAt: hours(BEFORE_KICKOFF, -120), kickoffAt: hours(BEFORE_KICKOFF, 168) });
+    expect(buildJournalSeries([moved], "FLAT", BEFORE_KICKOFF)).toMatchObject({ state: "NOTHING_SETTLED", pendingStakeUnits: "0.0000", points: [], counts: { settled: 0, pending: 0, voided: 1, cancelled: 0 } });
+    expect(buildJournalChains([moved], BEFORE_KICKOFF)[0]!.rows[0]).toMatchObject({ status: "VOIDED", voidReason: "SCHEDULE", releasable: true, correctable: false });
+  });
+});

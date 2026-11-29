@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
-current_plan: 6
+current_plan: 7
 status: executing
-stopped_at: Completed 16-09-PLAN.md
-last_updated: "2026-11-29T00:29:18.241Z"
+stopped_at: Completed 16-04-PLAN.md
+last_updated: "2026-11-29T01:03:48.799Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 16 execution started
-state_head: 11c0aaf10944ce4b8107383395efe1b8fcca0f00
+state_head: e75bf19195867d9a0519ac4b2e80a82e2643ec12
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 64
-  completed_plans: 60
+  completed_plans: 61
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 ## Current Position
 
 Phase: 16 (Paper-Trading Journal) — EXECUTING
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 16 execution started
@@ -168,6 +168,7 @@ Progress: [████████░░] 80%
 | Phase 16 P03 | 12min | 2 tasks | 4 files |
 | Phase 16 P08 | 14min | 2 tasks | 3 files |
 | Phase 16 P09 | 11min | 2 tasks | 6 files |
+| Phase 16 P04 | 19min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -362,6 +363,10 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: 16-08: migration 20261128_phase16_paper_trades passed every direct-SQL proof unchanged and is frozen; a fix is a new migration (D-20)
 - [Phase 16]: 16-09: model-card-v1.5.0 takes effect 2026-11-29; the journal texts live in MODEL_CARD.journal and take numbers and versions from the journal domain constants
 - [Phase 16]: 16-09: journal web directories and MODEL_CARD.journal are scanned with every Russian category plus money operations; only the existing disclosure is allowed, comments included in the scan
+- [Phase 16]: JournalRepository exposes now(), so journal reads and writes share one injected clock
+- [Phase 16]: A stored trade without odds or model probability fails the journal read with JOURNAL_UNAVAILABLE instead of disappearing
+- [Phase 16]: A journal replay needs the same receipt and Kelly fraction in the slot and is answered before admission, also after kickoff
+- [Phase 16]: A cancel needs no admission; a replacement passes the correction rule, full admission and the free-slot check
 
 ### Pending Todos
 
@@ -480,6 +485,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T00:29:13.959Z
-Stopped at: Completed 16-09-PLAN.md
+Last session: 2026-11-29T01:03:44.746Z
+Stopped at: Completed 16-04-PLAN.md
 Resume file: None

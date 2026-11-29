@@ -1,12 +1,20 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import {
   JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, JOURNAL_REFUSAL_CODES, JOURNAL_REQUEST_ERROR_CODES, JOURNAL_STAKE_MODES,
   buildJournalChains, buildJournalSeries, evaluateJournalAdmission, journalStateOf, previewJournalStakes, realizedBankrollUnits,
   type JournalCommand, type JournalReceiptFacts, type JournalReceiptOption, type JournalResponse, type JournalTradeFact,
 } from "@bet-stats/domain";
+import { createElement, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { fetchJournal, nextJournalView } from "./journal-client";
+import { JournalEntryForm, defaultStakeChoice, type JournalEntryFormProps, type JournalEntryState } from "./journal-entry-form";
 import { JOURNAL_COPY, JOURNAL_REFUSAL_TEXT, journalFixtureStatusLabel, journalMutationMessage, journalRefusalText, signedUnits } from "./journal-labels";
 import { buildJournalTradeSearch, parseJournalMutationResult, parseJournalResponse, readJournalAddress, submitJournalTrade, type JournalSubmitOutcome } from "./journal-types";
+import { JournalView, type JournalViewState } from "./journal-view";
 
 /* Фикстуры строятся теми же функциями домена, что и ответ API: строгий разбор обязан принимать настоящую форму. */
 
@@ -281,5 +289,358 @@ describe("refusal and result texts (D-19, D-24)", () => {
     expect(journalFixtureStatusLabel("POSTPONED")).toBe("перенесён");
     expect(journalFixtureStatusLabel("ABANDONED")).toBe("статус неизвестен");
     expect(journalFixtureStatusLabel("toString")).toBe("статус неизвестен");
+  });
+});
+
+const NOTICE = "Симуляция: реальные ставки не делаются и деньги не участвуют.";
+const DISCLOSURE = "Вероятности — это оценки, а не гарантии. Вы можете потерять деньги при ставках.";
+
+const entryState = (overrides: Partial<JournalEntryState> = {}): JournalEntryState => ({
+  selectedReceiptId: null, choice: null, addressInvalid: false, pending: false, result: null,
+  onSelect: () => {}, onChoose: () => {}, onSubmit: () => {},
+  ...overrides,
+});
+
+const ready = (data: JournalResponse, stale = false): JournalViewState => ({ kind: "ready", data, stale });
+
+const page = (view: JournalViewState, overrides: Partial<JournalEntryState> = {}, refreshing = false): string =>
+  renderToStaticMarkup(createElement(JournalView, { view, refreshing, onRefresh: () => {}, entry: entryState(overrides) }));
+
+const SELECTED = { selectedReceiptId: "value_one" } as const;
+const submitButton = (markup: string): string => /<button[^>]*type="submit"[^>]*>[^<]*<\/button>/.exec(markup)?.[0] ?? "";
+const isDisabled = (element: string): boolean => element.includes('disabled=""');
+const previewOf = (markup: string): string => /<p id="journal-preview"[^>]*>(.*?)<\/p>/.exec(markup)?.[1] ?? "";
+const radio = (markup: string, value: string): string => new RegExp(`<input[^>]*value="${value}"[^>]*>`).exec(markup)?.[0] ?? "";
+const alerts = (markup: string): number => markup.split('role="alert"').length - 1;
+
+const FIVE_STATES: readonly (readonly [string, JournalViewState])[] = [
+  ["loading", { kind: "loading" }],
+  ["empty", ready(response())],
+  ["nothing settled", ready(response([trade("a")]))],
+  ["data", ready(response(FULL_TRADES))],
+  ["unavailable", { kind: "unavailable" }],
+];
+
+describe("JournalView: page states (D-19, D-24)", () => {
+  it.each(FIVE_STATES)("keeps the simulation notice and the risk disclosure in the %s state", (_label, view) => {
+    const markup = page(view);
+    expect(markup).toContain('<h1 class="page-title">Журнал симуляции</h1>');
+    expect(markup).toContain(NOTICE);
+    expect(markup).toContain("state-notice tone-info");
+    expect(markup).toContain(DISCLOSURE);
+    expect(markup).toContain("Europe/Warsaw");
+  });
+
+  it.each(FIVE_STATES)("raises an alert only when the journal is unavailable: %s", (label, view) => {
+    expect(alerts(page(view))).toBe(label === "unavailable" ? 1 : 0);
+  });
+
+  it("announces the first load and shows neither a form nor an empty journal", () => {
+    const markup = page({ kind: "loading" });
+    expect(markup).toMatch(/<p role="status">Загрузка журнала…<\/p>/);
+    expect(markup).not.toContain("<form");
+    expect(markup).not.toContain("В журнале пока нет записей");
+    expect(markup).not.toContain("Журнал сейчас недоступен");
+  });
+
+  it("shows only the header, the notices and the error block when the journal is unavailable", () => {
+    const markup = page({ kind: "unavailable" });
+    for (const copy of ["Журнал сейчас недоступен", "Недоступно", "Не удалось получить данные журнала. Это не значит, что записей нет.", "Откройте страницу через операторский шлюз и повторите запрос.", "Повторить запрос"]) {
+      expect(markup).toContain(copy);
+    }
+    expect(markup).not.toContain("<form");
+    expect(markup).not.toContain("Новая запись");
+    expect(markup).not.toContain("В журнале пока нет записей");
+  });
+
+  it("invites to the first record in an empty journal with recordable receipts", () => {
+    const markup = page(ready(response()));
+    expect(markup).toContain("В журнале пока нет записей");
+    expect(markup).toContain("Пусто");
+    expect(markup).toContain("Выберите квитанцию в блоке «Новая запись» и запишите первую сделку симуляции.");
+    expect(markup).not.toContain("Записать пока нечего");
+    expect(markup).toContain("<form");
+    expect(markup.indexOf("Новая запись")).toBeLessThan(markup.indexOf("В журнале пока нет записей"));
+  });
+
+  it("uses another text for an empty journal without receipts and renders no form", () => {
+    const markup = page(ready(response([], [])));
+    expect(markup).toContain("В журнале пока нет записей");
+    expect(markup).toContain("Записать пока нечего: квитанций, доступных для записи, нет. Они появляются после ручного ввода коэффициентов на странице матча.");
+    expect(markup).not.toContain("запишите первую сделку симуляции");
+    expect(markup).toContain("Квитанций, доступных для записи: 0");
+    expect(markup).toContain("Сейчас нет квитанций, доступных для записи.");
+    expect(markup).toContain("Квитанции кандидатов value появляются после ручного ввода коэффициентов на странице матча. Записать можно только до начала матча.");
+    expect(markup).toContain('<a href="/fixtures">Открыть матчи</a>');
+    expect(markup).not.toContain("<form");
+    expect(markup).not.toContain("<select");
+  });
+
+  it("shows no empty section once there are stored trades", () => {
+    for (const trades of [[trade("a")], FULL_TRADES]) expect(page(ready(response(trades)))).not.toContain("В журнале пока нет записей");
+  });
+
+  it("keeps the data during a refresh and marks the busy button", () => {
+    const markup = page(ready(response()), {}, true);
+    expect(markup).toContain("<form");
+    expect(markup).toMatch(/<button[^>]*aria-busy="true"[^>]*>Обновление…<\/button>/);
+    expect(page(ready(response()))).toMatch(/<button[^>]*>Обновить журнал<\/button>/);
+    expect(page(ready(response()))).not.toContain("aria-busy");
+  });
+
+  it("keeps stale data with an alert and the data time, and disables the record", () => {
+    const markup = page(ready(response(), true), SELECTED);
+    expect(alerts(markup)).toBe(1);
+    expect(markup).toContain("Не удалось обновить журнал. Показаны данные на ");
+    expect(markup).toContain(`<time dateTime="${NOW.toISOString()}">01.12.2026, 13:00</time>`);
+    expect(markup).toContain("Запись и исправления отключены до успешного обновления.");
+    expect(markup).toContain("<form");
+    expect(isDisabled(submitButton(markup))).toBe(true);
+    expect(submitButton(markup)).toContain('aria-describedby="journal-stale-alert"');
+    expect(markup).toContain('id="journal-stale-alert"');
+  });
+
+  it("gives every state chip the medium size", () => {
+    for (const [, view] of FIVE_STATES) {
+      for (const [, classes] of page(view).matchAll(/class="([^"]*\bstate-chip\b[^"]*)"/g)) expect(classes).toContain("state-chip--md");
+    }
+    expect(page({ kind: "unavailable" })).toContain("state-chip state-chip--md tone-warning");
+    expect(page(ready(response()))).toContain("state-chip state-chip--md tone-neutral");
+  });
+});
+
+const TWO_FIXTURES: readonly JournalReceiptOption[] = [
+  option(receiptFacts("value_one")),
+  option(receiptFacts("value_ah", { market: "ASIAN_HANDICAP:-0.75", decimalOdds: "1.9", ahBreakdown: { WIN: "0.5", HALF_WIN: "0.1", PUSH: "0", HALF_LOSS: "0.1", LOSS: "0.3" } })),
+  option(receiptFacts("value_late", { fixtureId: "fixture_b", homeTeam: "Inter", awayTeam: "Milan", kickoffAt: new Date("2026-12-03T19:45:00.000Z"), selection: "AWAY" })),
+];
+
+const formPage = (receipts: readonly JournalReceiptOption[], overrides: Partial<JournalEntryState> = {}) => page(ready(response([], receipts)), overrides);
+
+describe("JournalEntryForm: a new record (Section A, D-06, D-08)", () => {
+  it("offers the receipts grouped by fixture in the order of the API without a preselection", () => {
+    const markup = formPage(TWO_FIXTURES);
+    expect(markup).toContain("Квитанций, доступных для записи: 3");
+    expect([...markup.matchAll(/<optgroup label="([^"]*)"/g)].map((match) => match[1])).toEqual(["ср, 2 декабря, 19:00 · Arsenal — Chelsea", "чт, 3 декабря, 20:45 · Inter — Milan"]);
+    expect([...markup.matchAll(/<option value="([^"]*)"/g)].map((match) => match[1])).toEqual(["", "value_one", "value_ah", "value_late"]);
+    expect(markup).toContain("1X2 · Хозяева · коэффициент 2.4");
+    expect(markup).toContain('<option value="" selected="">Выберите квитанцию</option>');
+    expect(markup).not.toContain("journal-facts");
+    expect(previewOf(markup)).toBe("Чтобы увидеть предпросмотр и записать сделку, выберите квитанцию.");
+    expect(isDisabled(submitButton(markup))).toBe(true);
+    expect(submitButton(markup)).toContain('aria-describedby="journal-preview"');
+  });
+
+  it("shows the stored facts of the selected receipt with both links", () => {
+    const markup = formPage(TWO_FIXTURES, SELECTED);
+    for (const label of ["Матч", "Начало", "Рынок и выбор", "Коэффициент из квитанции", "Вероятность модели", "Вид прогноза", "Квитанция"]) expect(markup).toContain(`<dt>${label}</dt>`);
+    expect(markup).toContain('<a href="/fixtures/fixture_a">Arsenal — Chelsea</a>');
+    expect(markup).toContain('<a href="/fixtures/fixture_a">Страница матча</a>');
+    expect(markup).toContain('<time dateTime="2026-12-02T18:00:00.000Z">ср, 2 декабря, 19:00</time>');
+    expect(markup).toContain("<dd>2.4</dd>");
+    expect(markup).toContain("<dd>0.6</dd>");
+    expect(markup).toContain("<dd>предматчевый</dd>");
+    expect(markup).toContain("<code>value_one</code>");
+    expect(markup).toMatch(/<a href="\/internal-api\/value\/value_one" target="_blank" rel="noopener noreferrer">Квитанция \(JSON\)<\/a>/);
+    expect(formPage(TWO_FIXTURES, { selectedReceiptId: "value_ah" })).toContain("<dt>Эффективная вероятность выигрыша</dt>");
+  });
+
+  it("has only a select and radio buttons: no odds, probability, stake, time or free text field", () => {
+    for (const choice of [null, { stakeMode: "KELLY", kellyFraction: "EIGHTH" } as const]) {
+      const markup = formPage(TWO_FIXTURES, { ...SELECTED, choice });
+      const inputs = [...markup.matchAll(/<input\b[^>]*>/g)].map((match) => match[0]);
+      expect(inputs.length).toBeGreaterThanOrEqual(2);
+      for (const input of inputs) expect(input).toContain('type="radio"');
+      expect(markup).not.toMatch(/<textarea|contenteditable|type="(?:text|number|datetime-local|date|time|hidden)"/i);
+      expect(markup).not.toMatch(/<form[^>]*method=/i);
+    }
+  });
+
+  it("previews the flat stake from the response and enables the button", () => {
+    const markup = formPage(TWO_FIXTURES, SELECTED);
+    expect(markup).toContain('<p id="journal-preview" aria-live="polite">');
+    expect(previewOf(markup)).toBe("Ставка, если записать сейчас: 1.0000 юн.");
+    expect(markup).toContain("Окончательное значение рассчитывает сервер в момент записи. Открытые позиции из банкролла-основы не вычитаются.");
+    expect(markup).not.toContain("Келли это описание модели, а не совет.");
+    expect(markup).not.toContain("Доля Келли");
+    expect(radio(markup, "FLAT")).toContain('checked=""');
+    expect(isDisabled(submitButton(markup))).toBe(false);
+    expect(submitButton(markup)).toContain("Записать сделку в симуляцию");
+    expect(markup).toContain("Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча.");
+    expect(markup).toContain('<div role="status" class="status-line"></div>');
+  });
+
+  it.each([["QUARTER", "¼", "7.8571"], ["EIGHTH", "⅛", "3.9285"]] as const)("previews the Kelly stake %s with its fraction, f* and basis", (fraction, sign, stake) => {
+    const markup = formPage(TWO_FIXTURES, { ...SELECTED, choice: { stakeMode: "KELLY", kellyFraction: fraction } });
+    expect(previewOf(markup)).toBe(`Ставка, если записать сейчас: ${stake} юн. Расчёт: доля ${sign} × f* 0.314286 × реализованный банкролл серии 100.0000 юн., округление вниз до 4 знаков.`);
+    expect(markup).toContain("Келли это описание модели, а не совет.");
+    expect(markup).toContain("Доля Келли");
+    expect(markup).toContain("¼ (по умолчанию)");
+    expect(radio(markup, fraction)).toContain('checked=""');
+    expect(isDisabled(submitButton(markup))).toBe(false);
+  });
+
+  it("chooses flat first, then quarter Kelly, then nothing", () => {
+    const facts = receiptFacts("value_one");
+    expect(defaultStakeChoice(option(facts))).toEqual({ stakeMode: "FLAT", kellyFraction: null });
+    expect(defaultStakeChoice(option(facts, ["KELLY"]))).toEqual({ stakeMode: "FLAT", kellyFraction: null });
+    expect(defaultStakeChoice(option(facts, ["FLAT"]))).toEqual({ stakeMode: "KELLY", kellyFraction: "QUARTER" });
+    expect(defaultStakeChoice(option(facts, ["FLAT", "KELLY"]))).toBeNull();
+  });
+
+  it("disables an occupied mode with a caption and falls back to quarter Kelly", () => {
+    const markup = formPage([option(receiptFacts("value_one"), ["FLAT"])], SELECTED);
+    expect(isDisabled(radio(markup, "FLAT"))).toBe(true);
+    expect(markup).toContain("Уже записана в этом режиме");
+    expect(radio(markup, "QUARTER")).toContain('checked=""');
+    expect(isDisabled(submitButton(markup))).toBe(false);
+  });
+
+  it("keeps an explicit choice that became occupied: no silent switch to another mode", () => {
+    const markup = formPage([option(receiptFacts("value_one"), ["FLAT"])], { ...SELECTED, choice: { stakeMode: "FLAT", kellyFraction: null } });
+    expect(radio(markup, "FLAT")).toContain('checked=""');
+    expect(previewOf(markup)).toBe("Уже записана в этом режиме");
+    expect(isDisabled(submitButton(markup))).toBe(true);
+    expect(submitButton(markup)).toContain('aria-describedby="journal-preview"');
+  });
+
+  it("selects nothing when both modes are occupied", () => {
+    const markup = formPage([option(receiptFacts("value_one"), ["FLAT", "KELLY"])], { ...SELECTED, choice: { stakeMode: "FLAT", kellyFraction: null } });
+    expect(previewOf(markup)).toBe("Эта квитанция уже записана в обоих режимах.");
+    expect(markup).not.toContain('checked=""');
+    expect(isDisabled(radio(markup, "FLAT"))).toBe(true);
+    expect(isDisabled(radio(markup, "KELLY"))).toBe(true);
+    expect(isDisabled(submitButton(markup))).toBe(true);
+    expect(submitButton(markup)).toContain('aria-describedby="journal-preview"');
+  });
+
+  it.each([
+    ["KELLY_NOT_POSITIVE", option(receiptFacts("value_one", { modelProbability: "0.2" }))],
+    ["BANKROLL_EXHAUSTED", option(receiptFacts("value_one"), [], "0")],
+  ] as const)("shows the refusal %s instead of the preview and disables the button", (code, receipt) => {
+    const markup = formPage([receipt], { ...SELECTED, choice: { stakeMode: "KELLY", kellyFraction: "QUARTER" } });
+    expect(previewOf(markup)).toBe(JOURNAL_REFUSAL_TEXT[code]);
+    expect(markup).not.toContain(code);
+    expect(markup).not.toContain("Ставка, если записать сейчас");
+    expect(isDisabled(submitButton(markup))).toBe(true);
+    expect(submitButton(markup)).toContain('aria-describedby="journal-preview"');
+    expect(alerts(markup)).toBe(0);
+  });
+
+  it("shows «Запись…» and disables every mutation control while a write is in flight", () => {
+    const markup = formPage(TWO_FIXTURES, { ...SELECTED, pending: true });
+    expect(submitButton(markup)).toContain("Запись…");
+    expect(isDisabled(submitButton(markup))).toBe(true);
+    expect(markup).toMatch(/<select[^>]*disabled=""/);
+    expect(markup).toMatch(/<fieldset[^>]*disabled=""/);
+  });
+
+  it("puts a success into the status area and a refusal into an alert inside it", () => {
+    const success = formPage(TWO_FIXTURES, { result: { tone: "success", text: "Сделка записана в симуляцию." } });
+    expect(success).toMatch(/<div role="status" class="status-line"><p[^>]*tabindex="-1"[^>]*>Сделка записана в симуляцию\.<\/p><\/div>/i);
+    expect(alerts(success)).toBe(0);
+    const failure = formPage(TWO_FIXTURES, { result: { tone: "failure", text: "Матч уже начался: записать или изменить сделку нельзя." } });
+    expect(failure).toMatch(/<div role="status" class="status-line"><p[^>]*role="alert"[^>]*>Матч уже начался/);
+    expect(alerts(failure)).toBe(1);
+  });
+
+  it("keeps the result visible when no receipt is left", () => {
+    const markup = formPage([], { result: { tone: "success", text: "Сделка записана в симуляцию." } });
+    expect(markup).not.toContain("<form");
+    expect(markup).toContain("Сделка записана в симуляцию.");
+  });
+
+  it("explains why the receipt of the address cannot be recorded", () => {
+    const data: JournalResponse = { ...response([], TWO_FIXTURES), requestedReceipt: { receiptId: "value_old", refusal: "RECEIPT_SUPERSEDED" } };
+    const markup = page(ready(data));
+    expect(markup).toContain(`<p class="state-notice tone-warning">Квитанция из адреса недоступна для записи. ${JOURNAL_REFUSAL_TEXT.RECEIPT_SUPERSEDED}</p>`);
+    expect(markup).toContain('<option value="" selected="">');
+    expect(page(ready(response([], TWO_FIXTURES)), { addressInvalid: true })).toContain(`Квитанция из адреса недоступна для записи. ${JOURNAL_REFUSAL_TEXT.RECEIPT_NOT_FOUND}`);
+    expect(page(ready({ ...data, requestedReceipt: { receiptId: "value_one", refusal: null } }))).not.toContain("Квитанция из адреса");
+  });
+
+  it("treats a selected receipt that left the list as no selection", () => {
+    const markup = formPage(TWO_FIXTURES, { selectedReceiptId: "value_gone" });
+    expect(markup).toContain('<option value="" selected="">');
+    expect(isDisabled(submitButton(markup))).toBe(true);
+  });
+
+  /** Форма без состояния: обработчик берётся из дерева элементов, без браузера. */
+  function submit(overrides: Partial<JournalEntryFormProps>): { commands: JournalCommand[]; prevented: number } {
+    const commands: JournalCommand[] = [];
+    let prevented = 0;
+    const tree = JournalEntryForm({ ...entryState(SELECTED), receipts: TWO_FIXTURES, requestedReceipt: null, staleAlertId: null, onSubmit: (command) => commands.push(command), ...overrides });
+    type FormLike = ReactElement<{ children?: ReactNode; onSubmit(event: FormEvent): void }>;
+    const find = (node: ReactNode): FormLike | null => {
+      if (Array.isArray(node)) return node.map(find).find((found) => found !== null) ?? null;
+      if (typeof node !== "object" || node === null || !("props" in node)) return null;
+      const element = node as FormLike;
+      return element.type === "form" ? element : find(element.props.children);
+    };
+    find(tree)!.props.onSubmit({ preventDefault: () => { prevented += 1; } } as unknown as FormEvent);
+    return { commands, prevented };
+  }
+
+  it("submits the identifiers and enumeration values only, never natively", () => {
+    expect(submit({})).toEqual({ commands: [record], prevented: 1 });
+    expect(submit({ choice: { stakeMode: "KELLY", kellyFraction: "EIGHTH" } }).commands).toEqual([kellyRecord]);
+  });
+
+  it.each<[string, Partial<JournalEntryFormProps>]>([
+    ["no receipt is selected", { selectedReceiptId: null }],
+    ["a write is in flight", { pending: true }],
+    ["the data are stale", { staleAlertId: "journal-stale-alert" }],
+    ["the mode is occupied", { receipts: [option(receiptFacts("value_one"), ["FLAT"])], choice: { stakeMode: "FLAT", kellyFraction: null } }],
+    ["the preview refuses", { receipts: [option(receiptFacts("value_one"), [], "0")], choice: { stakeMode: "KELLY", kellyFraction: "QUARTER" } }],
+  ])("sends nothing while %s", (_label, overrides) => {
+    expect(submit(overrides)).toEqual({ commands: [], prevented: 1 });
+  });
+});
+
+describe("journal client: reading and refreshing (D-19)", () => {
+  const answer = (body: string, status = 200): typeof fetch => async () => new Response(body, { status });
+
+  it("reads through the journal proxy without a cache and passes the receipt of the address", async () => {
+    const calls: [string, RequestInit | undefined][] = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      calls.push([String(input), init]);
+      return new Response(JSON.stringify(response()), { status: 200 });
+    };
+    await expect(fetchJournal(fetchImpl, null)).resolves.toEqual(wire(response()));
+    await fetchJournal(fetchImpl, "value_one");
+    expect(calls).toEqual([["/internal-api/journal", { cache: "no-store" }], ["/internal-api/journal?receipt=value_one", { cache: "no-store" }]]);
+  });
+
+  it.each<[string, typeof fetch]>([
+    ["a status outside 2xx", answer(JSON.stringify(response()), 404)],
+    ["a server failure", answer('{"code":"JOURNAL_UNAVAILABLE"}', 503)],
+    ["a body that is not JSON", answer("<html>")],
+    ["an unknown shape", answer('{"chains":[]}')],
+    ["a network failure", async () => { throw new TypeError("failed to fetch"); }],
+  ])("treats %s as unavailable", async (_label, fetchImpl) => {
+    await expect(fetchJournal(fetchImpl, null)).resolves.toBeNull();
+  });
+
+  it("keeps the earlier data and marks them stale when a refresh fails", () => {
+    const data = response();
+    expect(nextJournalView({ kind: "loading" }, null)).toEqual({ kind: "unavailable" });
+    expect(nextJournalView({ kind: "unavailable" }, null)).toEqual({ kind: "unavailable" });
+    expect(nextJournalView(ready(data), null)).toEqual(ready(data, true));
+    expect(nextJournalView(ready(data, true), null)).toEqual(ready(data, true));
+    expect(nextJournalView(ready(data, true), data)).toEqual(ready(data));
+  });
+});
+
+describe("journal page sources (D-01, D-08)", () => {
+  const source = (file: string) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");
+
+  it("reads the address in an effect and never redirects away from the web port", () => {
+    const client = source("./journal-client.tsx");
+    expect(client).toContain("window.location.search");
+    for (const forbidden of ["useSearchParams", "window.location.href", "window.location.port", "3000"]) expect(client).not.toContain(forbidden);
+  });
+
+  it("reads nothing on the server", () => {
+    expect(source("./page.tsx")).not.toMatch(/fetch\(|async|searchParams|cookies|headers/);
   });
 });

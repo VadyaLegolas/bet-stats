@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 
 /**
  * D-23 / D-08 / JRN-04: the operator journal stays inside its own boundary. Only the API journal module touches the
- * PaperTrade table, only the app module imports that module, and the public part of the web app neither imports nor links
- * to the journal pages. Every rule is a pure function over a map of sources and is first proven on synthetic cases.
+ * PaperTrade table, only the app module imports that module, and the public part of the web app neither imports the
+ * journal pages nor links to them, except for the release navigation entry that goes through the operator gateway. Every rule is a pure function over a map of sources and is first proven on synthetic cases.
  */
 
 type Files = ReadonlyMap<string, string>;
@@ -15,8 +15,16 @@ type Files = ReadonlyMap<string, string>;
 const API_JOURNAL = "apps/api/src/modules/journal";
 const APP_MODULE = "apps/api/src/app.module.ts";
 const WEB_JOURNAL_DIRECTORIES = ["apps/web/app/internal/journal", "apps/web/app/internal-api/journal"] as const;
-/** The only place outside the journal that may link to it: the operations centre (D-08). */
+/**
+ * The only places outside the journal that may name its address: the operations centre (D-08), plus the release
+ * navigation and the gateway entry route it points at (the menu entry requested by the owner on 2026-11-29).
+ */
 const WEB_LINK_SOURCE = "apps/web/app/internal/operations/page.tsx";
+const WEB_LINK_SOURCES: ReadonlySet<string> = new Set([
+  WEB_LINK_SOURCE,
+  "apps/web/components/release-navigation.tsx",
+  "apps/web/app/internal/operations/gateway/route.ts",
+]);
 
 /** The Prisma delegate (as a property or a quoted name), the relation field and the table name in SQL or mapped types. */
 const PAPER_TRADE_ACCESS: readonly RegExp[] = [/\.paperTrade\b/, /["'`]paperTrade["'`]/, /\bpaperTrades\b/, /["'`]PaperTrade\\?["'`]/];
@@ -80,10 +88,10 @@ const apiModuleImportViolations = (files: Files): string[] => importViolations(f
 /** Rule 3: nobody outside the two web journal directories imports from them. */
 const webImportViolations = (files: Files): string[] => importViolations(files, WEB_JOURNAL_IMPORT, insideWebJournal);
 
-/** Rule 4: journal addresses appear in the web app only in the journal itself and in the operations centre. */
+/** Rule 4: journal addresses appear in the web app only in the journal itself and in the listed entry points. */
 function webLinkViolations(files: Files): string[] {
   return [...files]
-    .filter(([path, source]) => inside(path, "apps/web") && !insideWebJournal(path) && path !== WEB_LINK_SOURCE && WEB_JOURNAL_LINK.test(stripComments(path, source)))
+    .filter(([path, source]) => inside(path, "apps/web") && !insideWebJournal(path) && !WEB_LINK_SOURCES.has(path) && WEB_JOURNAL_LINK.test(stripComments(path, source)))
     .map(([path]) => path)
     .sort();
 }
@@ -187,7 +195,6 @@ describe("journal isolation: public web part (synthetic cases)", () => {
   });
 
   it.each([
-    ["a release navigation entry", NAVIGATION, 'export const ITEMS = [{ href: "/internal/journal", label: "Журнал" }];'],
     ["a home page link", "apps/web/app/page.tsx", 'export const Page = () => <a href="/internal/journal">Журнал</a>;'],
     ["a scanner link with a receipt", "apps/web/app/scanner/scanner-rows.tsx", "export const href = (id: string) => `/internal/journal?receipt=${id}`;"],
     ["a fixture page reading the journal", "apps/web/app/fixtures/[fixtureId]/page.tsx", 'export const load = () => fetch("/internal-api/journal");'],
@@ -200,6 +207,8 @@ describe("journal isolation: public web part (synthetic cases)", () => {
 
   it.each([
     ["the operations centre link", WEB_LINK_SOURCE, 'export const Link = () => <a href="/internal/journal">Журнал симуляции</a>;'],
+    ["the release navigation entry", NAVIGATION, 'export const current = (pathname: string) => pathname.startsWith("/internal/journal");'],
+    ["the gateway entry route", "apps/web/app/internal/operations/gateway/route.ts", 'export const target = "/internal/journal";'],
     ["the journal page itself", "apps/web/app/internal/journal/journal-client.tsx", 'export const load = () => fetch("/internal-api/journal");'],
     ["similar addresses", NAVIGATION, 'export const hrefs = ["/internal/journals", "/internal-api/journal-export"];'],
     ["comments only", NAVIGATION, "// the journal lives at /internal/journal\nexport const ok = 1;"],
@@ -232,7 +241,7 @@ describe("journal isolation: the real workspace", () => {
     expect(webImportViolations(files)).toEqual([]);
   });
 
-  it("no public page, navigation entry, scanner or fixture page links to the journal", () => {
+  it("no public page, scanner or fixture page links to the journal", () => {
     expect(webLinkViolations(files)).toEqual([]);
   });
 });

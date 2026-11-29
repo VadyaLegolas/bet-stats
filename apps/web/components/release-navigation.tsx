@@ -5,10 +5,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 const DESTINATIONS = [
-  { label: "Матчи", href: "/fixtures", current: (pathname: string) => pathname === "/fixtures" },
-  { label: "Анализ", href: "/fixtures#match-analysis", current: (pathname: string) => pathname.startsWith("/fixtures/") },
+  { label: "Матчи", href: "/fixtures", current: (pathname: string) => pathname === "/fixtures" || pathname.startsWith("/fixtures/") },
   { label: "Сканер", href: "/scanner", current: (pathname: string) => pathname.startsWith("/scanner") },
   { label: "Результаты", href: "/scorecards", current: (pathname: string) => pathname.startsWith("/scorecards") },
+  { label: "Журнал", href: "/internal/operations/gateway?to=journal", current: (pathname: string) => pathname.startsWith("/internal/journal"), external: true },
   { label: "Методология", href: "/methodology", current: (pathname: string) => pathname.startsWith("/methodology") },
   { label: "FAQ", href: "/faq", current: (pathname: string) => pathname.startsWith("/faq") },
   { label: "Операции", href: "/internal/operations/gateway", current: (pathname: string) => pathname.startsWith("/internal/operations"), external: true },

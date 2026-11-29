@@ -20,7 +20,7 @@ const LONG_SOURCE = "UnbrokenBookmakerSourceLabel".padEnd(80, "x");
 const SCRIPT_SOURCE = "<script>window.__scannerStubInjected=true</script>";
 const LONG_TEAM = "Borussiamoenchengladbachunterhachingeintrachtfrankfurtleverkusen";
 
-const NAV_LABELS = ["Матчи", "Анализ", "Сканер", "Результаты", "Методология", "FAQ", "Операции"];
+const NAV_LABELS = ["Матчи", "Сканер", "Результаты", "Журнал", "Методология", "FAQ", "Операции"];
 const AVAILABLE_HEADING = "Кандидаты value на ближайшие 7 суток";
 const EMPTY_HEADING = "Кандидатов value на ближайшие 7 суток нет";
 const UNAVAILABLE_HEADING = "Сканер value сейчас недоступен";

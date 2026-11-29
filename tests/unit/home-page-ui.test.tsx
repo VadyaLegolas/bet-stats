@@ -15,12 +15,17 @@ describe("home page", () => {
   });
 
   it("keeps the real navigation links and call-to-action texts", () => {
-    for (const href of ["/fixtures", "/methodology", "/scorecards", "/faq", "/fixtures#match-analysis"]) {
+    for (const href of ["/fixtures", "/methodology", "/scorecards", "/faq", "/scanner"]) {
       expect(markup).toContain(`href="${href}"`);
     }
     for (const text of ["Предстоящие матчи", "Как работают прогнозы", "Результаты прогнозов"]) {
       expect(markup).toContain(text);
     }
+  });
+
+  it("has no separate analysis entry that would duplicate the matches page", () => {
+    expect(markup).not.toContain("match-analysis");
+    expect(markup).not.toContain(">Анализ</a>");
   });
 
   it("keeps the contents block and the three principles verbatim", () => {
@@ -31,7 +36,6 @@ describe("home page", () => {
     }
     for (const detail of [
       "Предстоящие матчи, сгруппированные по местной дате, с честной отметкой состояния данных.",
-      "Замороженные прогнозы с доказательствами, допущениями и результатами проверок.",
       "Ведомости, измеряющие калибровку после каждого завершённого матча.",
       "Входы, исключения, уверенность, ограничения и политика оценки.",
       "Пошаговая инструкция: как запустить сайт, прочитать прогноз, ввести коэффициенты и проверить результаты.",
@@ -40,19 +44,19 @@ describe("home page", () => {
     }
   });
 
-  it("lists the value scanner between the analysis and results cards", () => {
+  it("lists the value scanner between the matches and results cards", () => {
     const detail = "Сводный список кандидатов value на ближайшие 7 суток: значения из сохранённых квитанций, без ранжирования по преимуществу.";
     expect(markup).toContain('href="/scanner"');
     expect(markup).toContain("Сканер value");
     expect(markup).toContain(detail);
     const contents = markup.slice(markup.indexOf('aria-labelledby="home-contents-heading"'), markup.indexOf('aria-labelledby="home-principles-heading"'));
-    const analysis = contents.indexOf(">Анализ</a>");
+    const matches = contents.indexOf(">Матчи</a>");
     const scanner = contents.indexOf(">Сканер value</a>");
     const results = contents.indexOf(">Результаты</a>");
-    expect(analysis).toBeGreaterThan(-1);
-    expect(scanner).toBeGreaterThan(analysis);
+    expect(matches).toBeGreaterThan(-1);
+    expect(scanner).toBeGreaterThan(matches);
     expect(results).toBeGreaterThan(scanner);
-    expect(contents.match(/<article class="home-card"/g)?.length).toBe(6);
+    expect(contents.match(/<article class="home-card"/g)?.length).toBe(5);
   });
 
   it("labels every illustration as an example with fictional data", () => {

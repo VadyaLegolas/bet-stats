@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 16
 current_phase_name: Paper-Trading Journal
-current_plan: 10
+current_plan: 12
 status: executing
-stopped_at: Completed 16-11-PLAN.md
-last_updated: "2026-11-29T13:36:21.335Z"
+stopped_at: Completed 16-12-PLAN.md
+last_updated: "2026-11-29T15:27:07.537Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 16 execution started
-state_head: 38513921b15eeb2a0875dc88be3f2ee14988bad9
+state_head: b9b554d3bbaf10e697601a43dcf526f14f53713f
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 69
-  completed_plans: 66
+  completed_plans: 67
   percent: 80
 milestone_name: Reliability, Model Quality and Value Experience
 ---
@@ -30,10 +30,10 @@ See: .planning/PROJECT.md (updated 2026-11-16)
 
 ## Current Position
 
-Phase: 16 (Paper-Trading Journal) — READY TO EXECUTE
-Current Plan: 10
-Total Plans in Phase: 14
-Status: Ready to execute
+Phase: 16 (Paper-Trading Journal) — EXECUTING
+Current Plan: 12
+Total Plans in Phase: 3
+Status: Executing Phase 16
 Last activity: 2026-11-29 — Phase 16 execution started
 
 Progress: [████████░░] 80%
@@ -174,6 +174,7 @@ Progress: [████████░░] 80%
 | Phase 16 P07 | 93min | 3 tasks | 4 files |
 | Phase 16 P10 | 25min | 3 tasks | 11 files |
 | Phase 16 P11 | 64min | 2 tasks | 5 files |
+| Phase 16 P12 | 10min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -387,6 +388,8 @@ Decisions are logged in PROJECT.md Key Decisions table.
 - [Phase 16]: 16-10 P-04 (ждёт подтверждения пользователя): триггер читает только текущее время начала; часть truth 08-3 о триггере открыта, override не записан
 - [Phase 16]: 16-11: интеграционный гейт записан красным; calibration-runtime вне объёма плана не менялся, повторный полный прогон не делался
 - [Phase 16]: 16-11: повторный полный гейт на 3d6a60c зелёный (896/896) после quick-задачи 261129-gee; первый, красный прогон сохранён в SUMMARY
+- [Phase 16]: 16-12 P-05: the operator gateway sets X-Frame-Options DENY and frame-ancestors 'none' on every HTTP handler response, not only protected paths, because the gateway and Next classify percent-encoded paths differently
+- [Phase 16]: 16-12 P-06: no second framing layer in Next headers(): direct web access without the gateway signature yields neither journal data nor writes
 
 ### Pending Todos
 
@@ -507,6 +510,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-29T11:26:01.178Z
-Stopped at: Completed 16-11-PLAN.md
+Last session: 2026-11-29T15:27:03.301Z
+Stopped at: Completed 16-12-PLAN.md
 Resume file: None

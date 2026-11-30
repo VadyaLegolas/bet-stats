@@ -141,7 +141,7 @@ export function JournalCorrectionPanel({ row, draft, pending, staleAlertId, onCl
   return (
     <section className="journal-correction" id={PANEL_ID} aria-labelledby={PANEL_HEADING_ID}>
       <h4 id={PANEL_HEADING_ID} ref={headingRef} tabIndex={-1}>{cancel ? JOURNAL_TRADES_COPY.cancelHeading : JOURNAL_TRADES_COPY.modeHeading}</h4>
-      <p>{cancel ? JOURNAL_TRADES_COPY.cancelText : JOURNAL_TRADES_COPY.modeText}</p>
+      <p>{cancel ? (row.releasable ? JOURNAL_TRADES_COPY.cancelReleasableText : JOURNAL_TRADES_COPY.cancelText) : JOURNAL_TRADES_COPY.modeText}</p>
       <form className="panel--grid" onSubmit={submit}>
         {cancel ? null : (
           <fieldset disabled={pending}>

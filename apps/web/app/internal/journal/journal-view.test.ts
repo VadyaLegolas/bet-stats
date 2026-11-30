@@ -1343,6 +1343,12 @@ describe("JournalTrades: matches voided by the schedule (D-19, D-21, D-24)", () 
     expect(panelOf(markup)).toBe("");
   });
 
+  it("does not promise a new record in the cancel panel of a releasable row", () => {
+    const panel = panelOf(rowOf(openPage(draftFor("cancel", { tradeId: "moved" }), response(SCHEDULE_TRADES)), "moved"));
+    expect(panel).toContain("Отмена добавит новую запись. Прежняя запись останется в истории с пометкой и не войдёт в статистику. Отменить отмену нельзя: новую запись по этому матчу приложение примет, только если новая дата была известна системе до прежнего времени начала.");
+    expect(panel).not.toContain("сделку можно только записать заново");
+  });
+
   it("keeps a voided row that cannot be released immutable and without buttons", () => {
     const markup = page(ready(response(SCHEDULE_TRADES)));
     for (const id of ["off", "void"]) {

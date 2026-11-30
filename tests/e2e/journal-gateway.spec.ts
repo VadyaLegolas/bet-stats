@@ -34,6 +34,7 @@ const SUBMIT = "Записать сделку в симуляцию";
 const SAME_ORIGIN_TEXT = "Запрос отклонён проверкой источника. Откройте журнал по адресу операторского шлюза и повторите действие в этой вкладке.";
 const SCHEDULE_VOIDED_NOTE = "Матч не сыгран в течение 48 часов после записанного начала: сделка аннулирована по расписанию и не входит в кривые и знаменатели.";
 const RELEASE_NOTE = "Запись ещё занимает слот своего режима. Отмена освободит его, но новую запись по этому матчу приложение примет, только если новая дата была известна системе до прежнего времени начала.";
+const RELEASE_CANCEL_TEXT = "Отмена добавит новую запись. Прежняя запись останется в истории с пометкой и не войдёт в статистику. Отменить отмену нельзя: новую запись по этому матчу приложение примет, только если новая дата была известна системе до прежнего времени начала.";
 
 const HOUR = 3_600_000;
 /* Names without a single break opportunity and a price with a long fraction: the page must carry both whole. */
@@ -424,6 +425,7 @@ test("gateway: a trade voided by the schedule explains itself and its slot", asy
   await expect(card.getByRole("button")).toHaveCount(1);
   await card.getByRole("button", { name: "Отменить сделку" }).click();
   await expect(panel.getByRole("heading", { name: "Отмена сделки" })).toBeFocused();
+  await expect(panel.getByText(RELEASE_CANCEL_TEXT, { exact: true })).toBeVisible();
   await panel.getByRole("radio", { name: "передумал" }).check();
   const cancelled = tradeWrite(page);
   await panel.getByRole("button", { name: "Подтвердить отмену сделки" }).click();

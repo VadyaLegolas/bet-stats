@@ -71,6 +71,13 @@
 - [x] **JRN-03**: Trades are append-only with supersession corrections; the journal is clearly labeled as a simulation with Russian units/simulation vocabulary and no deposit or withdrawal verbs.
 - [x] **JRN-04**: Journal data never leaks into public read models or the privacy-sensitive contour.
 
+### Team Strength Model (STRENGTH)
+
+- [ ] **STRENGTH-01**: An operator can rebuild the open top-five history from a pinned commit with verified file hashes and explicit team aliases.
+- [ ] **STRENGTH-02**: A deterministic, leakage-safe team attack/defence strength model exists in the domain without being reachable from product code.
+- [ ] **STRENGTH-03**: An operator can run a walk-forward comparison of the new model, base rates, V1 and V2 on identical matches, tuning parameters only on tuning seasons.
+- [ ] **STRENGTH-04**: A single holdout run with committed parameters produces a report with a verdict against the declared criterion.
+
 ## Future Requirements (deferred)
 
 - League expansion (second divisions) — deferred beyond v1.1.
@@ -130,5 +137,9 @@ _Milestone v1.1 roadmap (2026-10-19): every requirement maps to exactly one phas
 | JRN-02 | Phase 16 | Complete |
 | JRN-03 | Phase 16 | Complete |
 | JRN-04 | Phase 16 | Complete |
+| STRENGTH-01 | Phase 17 | Pending |
+| STRENGTH-02 | Phase 17 | Pending |
+| STRENGTH-03 | Phase 17 | Pending |
+| STRENGTH-04 | Phase 17 | Pending |
 
-**Coverage: 35/35 v1.1 requirements mapped — no orphans, no duplicates.**
+**Coverage: 39/39 v1.1 requirements mapped — no orphans, no duplicates.**

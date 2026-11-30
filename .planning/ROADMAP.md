@@ -16,6 +16,7 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
 - [x] **Phase 14: Asian Handicap and Exact Score Markets** - Users see and settle Asian handicap and exact-score probabilities derived from the frozen score matrix, with push-aware value receipts. (completed 2026-11-25)
 - [x] **Phase 15: 7-Day Value Scanner** - Users see one consolidated, freshness-aware list of value candidates across the next seven days without N+1 queries or recompute drift. (completed 2026-11-28)
 - [x] **Phase 16: Paper-Trading Journal** - The operator records simulated trades against immutable receipts and sees bankroll, drawdown, ROI, and yield with append-only corrections. (completed 2026-11-30)
+- [ ] **Phase 17: Team Strength Model Offline Check** - An offline walk-forward on open history decides whether a team attack/defence strength model beats base rates, V1 and V2.
 
 ## Phase Details
 
@@ -304,3 +305,22 @@ Plans:
 **Deferred at:** 2026-11-29 during /gsd-verify-work 16 session completion
 **Follow-ups:**
 - [ ] Test 2: не проверяем на телефоне, пока достаточно на пк (deferred 2026-11-29)
+
+### Phase 17: Team Strength Model Offline Check
+
+**Goal:** Узнать на открытой истории, точнее ли модель сил атаки и защиты, чем частоты исходов, V1 и V2. Продуктовые прогнозы не меняются. Дизайн: `docs/superpowers/specs/2026-11-30-strength-model-design.md`.
+**Requirements**: STRENGTH-01, STRENGTH-02, STRENGTH-03, STRENGTH-04
+**Depends on:** Phase 16
+**Success Criteria** (what must be TRUE):
+
+  1. Набор матчей топ-5 лиг воспроизводится по закреплённому коммиту; нулевые ничьи не теряются.
+  2. Ни один прогноз прогона не зависит от матчей той же даты или более поздних.
+  3. Параметры закоммичены до единственного запуска отложенной проверки.
+  4. Отчёт содержит вердикт по каждому условию критерия.
+**Plans:** 4 plans
+
+Plans:
+- [ ] 17-01-PLAN.md — Данные openfootball: загрузка, манифест, псевдонимы, разбор
+- [ ] 17-02-PLAN.md — Модель сил команд в домене
+- [ ] 17-03-PLAN.md — Скользящий прогон, базовые модели, метрики, настройка
+- [ ] 17-04-PLAN.md — Отложенная проверка и отчёт

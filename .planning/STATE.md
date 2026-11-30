@@ -513,6 +513,7 @@ None yet.
 
 ### Roadmap Evolution
 
+- Phase 17 added: Team Strength Model Offline Check
 - Phase 6 edited: edited field: goal (MVP user-story framing; preserved nine completed plans)
 
 ## Deferred Items

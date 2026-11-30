@@ -51,7 +51,7 @@ describe("Phase 04 migrated PostgreSQL security matrix", () => {
     prisma = createPrismaClient(databaseUrl);
     await seedCanonicalSources();
   }, 120_000);
-  afterAll(async () => { await prisma?.$disconnect(); try { docker("rm", "--force", container); } catch { /* exact owned cleanup */ } }, 30_000);
+  afterAll(async () => { await prisma?.$disconnect(); try { docker("rm", "--force", "--volumes", container); } catch { /* exact owned cleanup */ } }, 30_000);
 
   it("EVAL-01/EVAL-02/T-04-07-01 binds exact sources and converges worker retries", async () => {
     const handler = createSettlementJobHandler({ service: createSettlementPipelineService({ database: prisma }) });

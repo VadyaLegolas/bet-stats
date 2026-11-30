@@ -454,6 +454,8 @@ export async function runBackupDrill(input: RunBackupDrillInput): Promise<Backup
   } finally {
     if (drillQuery) await drillQuery.disconnect().catch(() => { log({ event: "backup_drill.query_disconnect_failed", drillId }); });
     // (6) Exact owned cleanup, best effort, recorded not hidden (T-08-10, D-11).
+    // `--volumes` also drops the anonymous data volume the postgres image
+    // declares; it never touches named volumes.
     // The verdict is object-verified, never exit-code-guessed (G-08-5): on
     // Docker server 29.x `rm --force` is idempotent (exit 0 for a name that no
     // longer resolves), so a rename race would otherwise be recorded as an
@@ -484,7 +486,7 @@ export async function runBackupDrill(input: RunBackupDrillInput): Promise<Backup
       }
     };
     const preInspect = await safeCleanupRun(["inspect", containerName]);
-    const removal = await safeCleanupRun(["rm", "--force", containerName]);
+    const removal = await safeCleanupRun(["rm", "--force", "--volumes", containerName]);
     const postInspect = await safeCleanupRun(["inspect", containerName]);
     const identityLostBeforeRm = Boolean(preInspect.spawnError) || preInspect.code !== 0;
     const rmFailed = Boolean(removal.spawnError) || removal.code !== 0;

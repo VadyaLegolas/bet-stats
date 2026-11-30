@@ -64,7 +64,7 @@ describe("durable bounded replay", () => {
     for (let attempt = 0; attempt < 60; attempt += 1) { try { docker("exec", redisName, "redis-cli", "ping"); break; } catch (error) { if (attempt === 59) throw error; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } }
     const redisPort = docker("port", redisName, "6379/tcp").split(":").at(-1); if (!redisPort) throw new Error("Redis port missing"); redisUrl = `redis://127.0.0.1:${redisPort}`;
   }, 120_000);
-  afterAll(async () => { await prisma?.$disconnect(); for (const name of [containerName, redisName]) try { docker("rm", "--force", name); } catch { /* best effort */ } }, 30_000);
+  afterAll(async () => { await prisma?.$disconnect(); for (const name of [containerName, redisName]) try { docker("rm", "--force", "--volumes", name); } catch { /* best effort */ } }, 30_000);
 
   it("reads one durable provider-policy snapshot with a stable complete fingerprint", async () => {
     const now = new Date("2026-09-30T12:00:00.000Z");

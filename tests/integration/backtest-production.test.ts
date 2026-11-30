@@ -101,7 +101,7 @@ describe("production rolling-origin backtests", () => {
 
   afterAll(async () => {
     await database?.$disconnect();
-    for (const name of [postgresName, redisName]) try { docker("rm", "--force", name); } catch { /* exact owned cleanup */ }
+    for (const name of [postgresName, redisName]) try { docker("rm", "--force", "--volumes", name); } catch { /* exact owned cleanup */ }
   }, 30_000);
 
   it("persists and scores one exact rolling-origin window", async () => {

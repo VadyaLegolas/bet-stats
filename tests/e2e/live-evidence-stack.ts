@@ -104,7 +104,7 @@ function stopOwned(pid: number | undefined): void {
 function cleanup(state: StackState): void {
   stopOwned(state.webPid);
   stopOwned(state.apiPid);
-  try { docker("rm", "--force", state.containerName); } catch { /* container already removed */ }
+  try { docker("rm", "--force", "--volumes", state.containerName); } catch { /* container already removed */ }
   rmSync(state.stateDir, { recursive: true, force: true });
   try { rmSync(statePointer, { force: true }); } catch { /* absent */ }
 }

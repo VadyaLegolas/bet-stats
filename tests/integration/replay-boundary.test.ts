@@ -286,7 +286,7 @@ describe("production replay proxy boundary", () => {
   afterAll(async () => {
     await app?.close();
     await prisma?.$disconnect();
-    for (const name of [postgresName, redisName]) try { docker("rm", "--force", name); } catch { /* best effort */ }
+    for (const name of [postgresName, redisName]) try { docker("rm", "--force", "--volumes", name); } catch { /* best effort */ }
   }, 30_000);
 
   afterEach(async () => {

@@ -24,7 +24,7 @@ describe("provider fallback canonical identity", () => {
     database = createPrismaClient(url);
   }, 120_000);
 
-  afterAll(async () => { await database?.$disconnect(); try { docker("rm", "-f", container); } catch { /* owned cleanup */ } }, 30_000);
+  afterAll(async () => { await database?.$disconnect(); try { docker("rm", "-f", "--volumes", container); } catch { /* owned cleanup */ } }, 30_000);
 
   beforeEach(async () => {
     await database.$executeRawUnsafe(`TRUNCATE TABLE "ReconciliationCandidate", "ReconciliationCase", "FixtureProvenance", "FixtureExternalRef", "TeamExternalRef", "SeasonExternalRef", "LeagueExternalRef", "Fixture", "Team", "Season", "League" CASCADE`);

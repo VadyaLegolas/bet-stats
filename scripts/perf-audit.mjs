@@ -97,7 +97,7 @@ function stop(pid) {
 function cleanup() {
   stop(state.webPid);
   stop(state.apiPid);
-  try { if (state.container) docker("rm", "--force", state.container); } catch { /* owned container absent */ }
+  try { if (state.container) docker("rm", "--force", "--volumes", state.container); } catch { /* owned container absent */ }
   if (state.ownsHtmlDir && state.htmlDir) rmSync(state.htmlDir, { recursive: true, force: true });
 }
 

@@ -26,7 +26,7 @@ describe("temporal provenance contract", () => {
     execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], { cwd: databaseRoot, env: { ...process.env, DATABASE_URL: `postgresql://postgres:postgres@127.0.0.1:${port}/bet_stats` }, stdio: "pipe" });
     sql(`INSERT INTO "League" (id,name,"countryCode","updatedAt") VALUES ('league','League','GB',now()); INSERT INTO "Season" (id,"leagueId",label,"startsOn","endsOn","updatedAt") VALUES ('season','league','2026','2026-01-01','2026-12-31',now()); INSERT INTO "Team" (id,name,"normalizedName","countryCode","updatedAt") VALUES ('home','Home','home','GB',now()),('away','Away','away','GB',now()); INSERT INTO "Fixture" (id,"leagueId","seasonId","homeTeamId","awayTeamId","kickoffUtc",status,"updatedAt") VALUES ('fixture','league','season','home','away','2026-08-29T09:00:00Z','FINISHED',now());`);
   }, 120_000);
-  afterAll(() => { try { docker("rm", "--force", containerName); } catch { /* best effort */ } });
+  afterAll(() => { try { docker("rm", "--force", "--volumes", containerName); } catch { /* best effort */ } });
 
   it("persists duplicate-safe immutable observations with raw payload identity", () => {
     sql(`INSERT INTO "SourceObservation" (id,provider,"endpointFamily","externalIdentity","requestedFrom","requestedTo","returnedFrom","returnedTo","observedAt","sourceUpdatedAt","payloadHash","rawPayload","payloadBytes") VALUES ('obs-1','football-data.org','RESULTS','fixture','2026-08-29','2026-08-29','2026-08-29','2026-08-29','2026-08-29T10:00:00Z',NULL,'hash-1','{"score":"2-1"}',15);`);

@@ -173,6 +173,6 @@ async function issueProductionForecasts(db: ReturnType<typeof createPrismaClient
     if (kind === "LINEUP_CONFIRMED" && forecast.officialLineupObservationId !== lineupId) throw new Error("PRODUCTION_LINEUP_FORECAST_MISMATCH");
   }
 }
-export async function stopLiveProviderStack(partial?:{pg:string;redis:string}) { const state=owned; if(state){state.supervision?.dispose();await stop(state.web);await stop(state.api);await state.worker?.close();if(state.backupDir)try{rmSync(state.backupDir,{recursive:true,force:true})}catch{}} for(const name of [partial?.redis??state?.redis,partial?.pg??state?.pg])if(name)try{docker("rm","-f",name)}catch{} owned=null; }
+export async function stopLiveProviderStack(partial?:{pg:string;redis:string}) { const state=owned; if(state){state.supervision?.dispose();await stop(state.web);await stop(state.api);await state.worker?.close();if(state.backupDir)try{rmSync(state.backupDir,{recursive:true,force:true})}catch{}} for(const name of [partial?.redis??state?.redis,partial?.pg??state?.pg])if(name)try{docker("rm","-f","--volumes",name)}catch{} owned=null; }
 
 export default async function setup() { await startLiveProviderStack(); return async () => stopLiveProviderStack(); }

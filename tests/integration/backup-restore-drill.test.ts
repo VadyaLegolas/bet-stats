@@ -100,7 +100,7 @@ describe("backup dump and receipt drill", () => {
     await database?.$disconnect();
     for (const dir of temporaryDirs) rmSync(dir, { recursive: true, force: true });
     try {
-      docker("rm", "--force", postgresName);
+      docker("rm", "--force", "--volumes", postgresName);
     } catch {
       /* exact owned cleanup is best effort */
     }

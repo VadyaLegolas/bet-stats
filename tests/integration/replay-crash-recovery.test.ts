@@ -34,7 +34,7 @@ describe("replay execution process crash recovery", () => {
     redisUrl = `redis://127.0.0.1:${docker("port", redisName, "6379/tcp").split(":").at(-1)}`;
     execFileSync(process.execPath, [resolve(root, "packages/database/node_modules/prisma/build/index.js"), "migrate", "deploy"], { cwd: resolve(root, "packages/database"), env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: "pipe" });
   }, 120_000);
-  afterAll(() => { for (const name of [pgName, redisName]) { try { docker("rm", "-f", name); } catch {} } });
+  afterAll(() => { for (const name of [pgName, redisName]) { try { docker("rm", "-f", "--volumes", name); } catch {} } });
 
   it("kills a claimed worker and reclaims the same stalled delivery exactly once", async () => {
     const database = createPrismaClient(databaseUrl); const prefix = `vitest-crash-${process.pid}`;

@@ -29,7 +29,7 @@ export async function startOwnedReleaseDependencies() {
     if (stopped) return;
     stopped = true;
     for (const name of [redis, postgres]) {
-      try { docker("rm", "--force", name); } catch { /* exact owned cleanup is best effort */ }
+      try { docker("rm", "--force", "--volumes", name); } catch { /* exact owned cleanup is best effort */ }
     }
   };
 

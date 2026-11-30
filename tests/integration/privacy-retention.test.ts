@@ -137,7 +137,7 @@ describe("PostgreSQL startup readiness", () => {
       if (containerStarted) {
         try {
           const owner = docker("inspect", "--format", `{{index .Config.Labels "${ownerLabel}"}}`, readinessContainer);
-          if (owner === readinessContainer) docker("rm", "--force", readinessContainer);
+          if (owner === readinessContainer) docker("rm", "--force", "--volumes", readinessContainer);
         } catch { /* Remove only when the exact diagnostic ownership label is verifiable. */ }
       }
       rmSync(initDirectory, { recursive: true, force: true });
@@ -218,7 +218,7 @@ describe("retained-view bounds migration", () => {
       if (legacyDb) {
         await legacyDb.$disconnect().catch(() => undefined);
       }
-      try { docker("rm", "--force", legacyContainer); } catch { /* owned container cleanup */ }
+      try { docker("rm", "--force", "--volumes", legacyContainer); } catch { /* owned container cleanup */ }
     }
   }, 180_000);
 });
@@ -250,7 +250,7 @@ describe("privacy retention persistence", () => {
 
   afterAll(() => {
     void database?.$disconnect();
-    try { docker("rm", "--force", containerName); } catch { /* owned-container cleanup is best effort */ }
+    try { docker("rm", "--force", "--volumes", containerName); } catch { /* owned-container cleanup is best effort */ }
   });
 
   it("default deny creates no personal history without active consent", () => {

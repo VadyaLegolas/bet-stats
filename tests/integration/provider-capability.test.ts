@@ -46,7 +46,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await database?.$disconnect();
-  try { docker("rm", "--force", containerName); } catch { /* best effort */ }
+  try { docker("rm", "--force", "--volumes", containerName); } catch { /* best effort */ }
 });
 
 describe("provider capability", () => {

@@ -25,7 +25,7 @@ describe("populated replay lease upgrade", () => {
       INSERT INTO "SyncAttempt" (id,"syncRunId","attemptNumber",state,"startedAt") VALUES ('a','running',1,'RUNNING',now());`);
     sql(`BEGIN;\n${readFileSync(resolve(migrations, "20260904_phase02_sync_run_execution_lease", "migration.sql"), "utf8")}\nCOMMIT;`);
   }, 120_000);
-  afterAll(() => { try { docker(["rm", "-f", container]); } catch {} });
+  afterAll(() => { try { docker(["rm", "-f", "--volumes", container]); } catch {} });
 
   it("backfills only RUNNING runs as expired and preserves attempt history and terminal rows", () => {
     const rows = sql(`SELECT id||':'||state||':'||("executionLeaseToken" IS NOT NULL)||':'||COALESCE(("executionLeaseExpiresAt"<=clock_timestamp())::text,'null') FROM "SyncRun" ORDER BY id;`).split(/\r?\n/);

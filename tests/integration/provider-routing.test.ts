@@ -29,7 +29,7 @@ describe("provider routing repository", () => {
     database = createPrismaClient(url);
   }, 120_000);
 
-  afterAll(async () => { await database?.$disconnect(); try { docker("rm", "-f", container); } catch { /* owned cleanup */ } }, 30_000);
+  afterAll(async () => { await database?.$disconnect(); try { docker("rm", "-f", "--volumes", container); } catch { /* owned cleanup */ } }, 30_000);
 
   beforeEach(async () => {
     await database.$executeRawUnsafe(`TRUNCATE TABLE "ProviderThrottleReservation", "ProviderQuotaObservation", "ProviderRouteAttempt", "ProviderRouteReceipt", "ProviderCapability", "ProviderCircuitState", "SourceObservation", "Season", "League" CASCADE`);

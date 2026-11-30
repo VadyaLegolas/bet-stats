@@ -65,7 +65,7 @@ describe("settlement pipeline", () => {
     await seed();
   }, 120_000);
 
-  afterAll(async () => { await prisma?.$disconnect(); try { docker("rm", "--force", container); } catch { /* owned cleanup */ } });
+  afterAll(async () => { await prisma?.$disconnect(); try { docker("rm", "--force", "--volumes", container); } catch { /* owned cleanup */ } });
 
   it("completed result pipeline persists the exact full receipt chain", async () => {
     const service = createSettlementPipelineService({ database: prisma });

@@ -50,7 +50,7 @@ describe("append-only settlement revisions", () => {
     `);
   }, 120_000);
 
-  afterAll(async () => { await prisma?.$disconnect(); try { docker("rm", "--force", container); } catch { /* owned cleanup */ } });
+  afterAll(async () => { await prisma?.$disconnect(); try { docker("rm", "--force", "--volumes", container); } catch { /* owned cleanup */ } });
 
   it("converges retries and appends a linked correction", async () => {
     const first = (await persist("settlement-receipt-1", "settlement-result-1"))[0]!;

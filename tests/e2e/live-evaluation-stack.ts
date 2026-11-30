@@ -23,7 +23,7 @@ function start(args: string[], env: NodeJS.ProcessEnv): ChildProcess {
   return spawn(process.platform === "win32" ? "cmd.exe" : "corepack", process.platform === "win32" ? ["/d", "/s", "/c", "corepack", ...args] : args, { cwd: process.cwd(), env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 }
 function stop(pid?: number): void { if (!pid) return; try { process.platform === "win32" ? execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" }) : process.kill(-pid, "SIGTERM"); } catch { /* already stopped */ } }
-function cleanup(state: State): void { stop(state.webPid); stop(state.apiPid); try { docker("rm", "--force", state.container); } catch { /* owned container absent */ } rmSync(state.dir, { recursive: true, force: true }); rmSync(pointer, { force: true }); }
+function cleanup(state: State): void { stop(state.webPid); stop(state.apiPid); try { docker("rm", "--force", "--volumes", state.container); } catch { /* owned container absent */ } rmSync(state.dir, { recursive: true, force: true }); rmSync(pointer, { force: true }); }
 async function wait(url: string): Promise<void> { let cause: unknown; for (let i = 0; i < 120; i += 1) { try { const response = await fetch(url); if (response.ok) return; cause = response.status; } catch (error) { cause = error; } await new Promise((done) => setTimeout(done, 500)); } throw new Error(`SERVICE_NOT_READY: ${String(cause)}`); }
 
 async function seed(prisma: PrismaClient): Promise<void> {

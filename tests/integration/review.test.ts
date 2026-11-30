@@ -78,7 +78,7 @@ it("proves optimistic append-only review against PostgreSQL 18", async () => {
       await expect(service.decide("manual-link", { caseId: "live-case", expectedVersion: 1, idempotencyKey: "live-stale", note: "Stale operator decision note", canonicalEntityId: team.id }, "operator")).rejects.toMatchObject({ status: 409 });
       await expect(db.reconciliationDecision.update({ where: { id: result.decision.id }, data: { actor: "changed" } })).rejects.toThrow();
     } finally { await db.$disconnect(); }
-  } finally { try { docker("rm", "--force", name); } catch { /* best effort */ } }
+  } finally { try { docker("rm", "--force", "--volumes", name); } catch { /* best effort */ } }
 }, 120_000);
 
 function fakeDatabase() {

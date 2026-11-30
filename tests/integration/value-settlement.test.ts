@@ -58,7 +58,7 @@ describe("immutable flat-unit value settlements", () => {
     await prisma.$queryRawUnsafe(`SELECT * FROM persist_settlement_receipt('value-settlement-2','value-settle-fixture','value-result-2','value-settle-forecast','settlement-policy-v1','value-policy','FINISHED','SCOREABLE','ELIGIBLE','SCORED','RESULT_FINISHED',$1::jsonb,'2026-09-10T20:06:00Z','value-settlement-1',NULL)`, JSON.stringify(receipt2));
   }, 120_000);
 
-  afterAll(async () => { await prisma?.$disconnect(); try { docker("rm", "--force", container); } catch { /* owned cleanup */ } });
+  afterAll(async () => { await prisma?.$disconnect(); try { docker("rm", "--force", "--volumes", container); } catch { /* owned cleanup */ } });
 
   it("converges retries, appends corrections, and aggregates only current leaves", async () => {
     const first = (await persist("value-fact-1", "value-settlement-1"))[0]!;

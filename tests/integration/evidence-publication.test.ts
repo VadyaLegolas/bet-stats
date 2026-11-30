@@ -58,7 +58,7 @@ describe("real PostgreSQL evidence publication boundary", () => {
 
   afterAll(async () => {
     await prisma?.$disconnect();
-    try { docker("rm", "--force", containerName); } catch { /* best effort */ }
+    try { docker("rm", "--force", "--volumes", containerName); } catch { /* best effort */ }
   });
 
   it("publishes a complete build and keeps the exact-cutoff Nest response invariant", async () => {

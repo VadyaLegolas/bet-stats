@@ -95,8 +95,6 @@ services:
       REDIS_URL: redis://redis:6379
       FOOTBALL_DATA_API_TOKEN: ${FOOTBALL_DATA_API_TOKEN}
       API_FOOTBALL_API_KEY: ${API_FOOTBALL_API_KEY:-}
-      POSTGRES_READY: "true"
-      REDIS_READY: "true"
     depends_on:
       migrate:
         condition: service_completed_successfully

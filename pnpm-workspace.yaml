@@ -5,3 +5,10 @@ packages:
 
 catalog:
   typescript: 5.9.3
+
+# Transitive security pins: lift vulnerable versions that a dependency pins or the lockfile keeps.
+overrides:
+  # @prisma/config 7.10.1 pins effect 3.20.0 (ReDoS).
+  "effect@<3.22.1": 3.22.1
+  # vitest allows older vite releases with dev-server advisories.
+  "vite@>=8.0.0 <8.2.4": 8.2.4

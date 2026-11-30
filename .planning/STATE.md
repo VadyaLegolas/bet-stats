@@ -5,10 +5,10 @@ current_phase: 16
 current_plan: Not started
 status: completed
 stopped_at: Phase 16 complete — all phases complete
-last_updated: "2026-11-30T07:18:40.768Z"
+last_updated: "2026-11-30T13:39:38.409Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 16 complete
-state_head: 4915d921a099dc7ee2e97facfc9912a6ab4cf0f4
+state_head: 898bce60198e2876b3e22f30806b0863c995c1a7
 progress:
   total_phases: 10
   completed_phases: 9
@@ -33,7 +33,7 @@ Phase: 16
 Current Plan: Not started
 Total Plans in Phase: 3
 Status: All phases complete
-Last activity: 2026-11-30 — Phase 16 complete
+Last activity: 2026-11-30 - Completed quick task 261130-j83: security fixes from the project review
 
 Progress: [█████████░] 90%
 
@@ -509,6 +509,7 @@ None yet.
 | 261128-hlo | Тест D-16 ждёт русскую подпись «Провайдер недоступен» вместо кода; verify:release прошёл целиком | 2026-11-28 | d98de32 | [261128-hlo-fix-stale-d-16-outage-expectation-in-rel](./quick/261128-hlo-fix-stale-d-16-outage-expectation-in-rel/) |
 | 261128-opc | Operator compose передаёт ключ API-Football и ELIGIBILITY_* fail-closed; образ снова собирается | 2026-11-28 | fbbf1e7 | [261128-opc-operator-compose-fail-closed-env](./quick/261128-opc-operator-compose-fail-closed-env/) |
 | 261128-dkr | `.dockerignore`: локальные зависимости, сборки и env-файлы не попадают в operator-образ | 2026-11-28 | 61d7737 | [261128-dkr-add-dockerignore](./quick/261128-dkr-add-dockerignore/) |
+| 261130-j83 | Fix the security findings of the project review: dependencies, cross-site writes, readiness probes, worker runtimes | 2026-11-30 | 898bce6 | [261130-j83-security-fixes-from-project-review](./quick/261130-j83-security-fixes-from-project-review/) |
 
 ### Roadmap Evolution
 

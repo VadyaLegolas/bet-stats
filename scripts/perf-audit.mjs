@@ -464,14 +464,12 @@ async function bootOwnedStack() {
   try { await seedAuditFixture(prisma); } finally { await prisma.$disconnect(); }
   corepack(["pnpm", "--filter", "@bet-stats/api", "build"]);
 
-  // REDIS_READY=true is fine: the app degrades gracefully without a live Redis and no
+  // No Redis is started: the app degrades gracefully without one, and no
   // external Redis is started. Zero live provider calls anywhere in the run.
   state.apiProc = start(["pnpm", "--filter", "@bet-stats/api", "dev"], {
     DATABASE_URL: state.url,
     API_HOST: "127.0.0.1",
     API_PORT: "3231",
-    POSTGRES_READY: "true",
-    REDIS_READY: "true",
     NODE_ENV: "test",
     ELIGIBILITY_ALLOWED_REGIONS: "PL",
   });

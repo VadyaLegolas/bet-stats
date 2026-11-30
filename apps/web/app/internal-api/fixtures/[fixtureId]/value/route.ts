@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { isCrossOriginBrowserRequest } from "../../../../../src/security/operator-proxy-authorization";
+
 const BODY_FIELDS = ["forecastSnapshotId", "oddsSnapshotId", "market", "selection"] as const;
 
 export async function POST(request: NextRequest, context: { params: Promise<{ fixtureId: string }> }) {
+  if (isCrossOriginBrowserRequest(request.headers)) return NextResponse.json({ code: "SAME_ORIGIN_REQUIRED" }, { status: 403 });
   const { fixtureId } = await context.params;
   const raw = await request.json() as Record<string, unknown>;
   const body = { fixtureId, ...Object.fromEntries(BODY_FIELDS.filter((field) => field in raw).map((field) => [field, raw[field]])) };

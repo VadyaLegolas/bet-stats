@@ -5,6 +5,8 @@ import { DEFAULT_BACKUP_DRILL_INTERVAL_HOURS, DEFAULT_BACKUP_RETENTION_COUNT, re
 import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
 import { Queue } from "bullmq";
 
+import { answers, createRedisPing, type Ping } from "../health/dependency-probe.js";
+
 const CORRELATION = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/;
 const ROOT_CAUSE = /^[A-Z0-9][A-Z0-9_.:-]{0,127}$/;
 const MAX_GROUPS = 50;
@@ -247,12 +249,11 @@ export function createOperationsProjection(repository: OperationsRepository, now
   };
 }
 
-export function createPrismaOperationsRepository(database: PrismaClient, clock = () => new Date()): OperationsRepository {
+export function createPrismaOperationsRepository(database: PrismaClient, clock = () => new Date(), pingRedis?: Ping): OperationsRepository {
   return {
     async readiness() {
-      let postgres = false;
-      try { await database.$queryRawUnsafe("SELECT 1"); postgres = true; } catch { postgres = false; }
-      return { postgres, redis: process.env.REDIS_READY === "true", checkedAt: clock() };
+      const [postgres, redis] = await Promise.all([answers(() => database.$queryRawUnsafe("SELECT 1")), answers(pingRedis)]);
+      return { postgres, redis, checkedAt: clock() };
     },
     async providerHealth(since) {
       const circuits = await database.providerCircuitState.findMany({ where: { updatedAt: { gte: since } }, orderBy: [{ provider: "asc" }, { endpointFamily: "asc" }], take: MAX_GROUPS, select: { provider: true, endpointFamily: true, state: true, lastError: true } });
@@ -354,13 +355,15 @@ export class OperationsService implements OnModuleDestroy {
   private readonly projection: ReturnType<typeof createOperationsProjection> | null;
   private readonly ownedClient: PrismaClient | null;
   private readonly client: PrismaClient | null;
+  private readonly redisPing: ReturnType<typeof createRedisPing> | null;
   private readonly injectedTriggers: BackupTriggerEnqueuer | null;
   private ownedTriggers: BackupTriggerEnqueuer | null = null;
   constructor(@Optional() database?: PrismaClient, @Optional() triggers?: BackupTriggerEnqueuer) {
     this.ownedClient = database ? null : process.env.DATABASE_URL ? createPrismaClient(process.env.DATABASE_URL) : null;
     const client = database ?? this.ownedClient;
     this.client = client;
-    this.projection = client ? createOperationsProjection(createPrismaOperationsRepository(client)) : null;
+    this.redisPing = process.env.REDIS_URL ? createRedisPing(process.env.REDIS_URL) : null;
+    this.projection = client ? createOperationsProjection(createPrismaOperationsRepository(client, undefined, this.redisPing?.ping)) : null;
     this.injectedTriggers = triggers ?? null;
   }
   overview(query: OperationsQuery) { if (!this.projection) throw new NotFoundException("Not found"); return this.projection.overview(query); }
@@ -406,5 +409,5 @@ export class OperationsService implements OnModuleDestroy {
     return { acknowledged: true as const };
   }
 
-  async onModuleDestroy() { await this.ownedTriggers?.close(); await this.ownedClient?.$disconnect(); }
+  async onModuleDestroy() { this.redisPing?.close(); await this.ownedTriggers?.close(); await this.ownedClient?.$disconnect(); }
 }

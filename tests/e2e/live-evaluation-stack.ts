@@ -58,7 +58,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], { cwd: databaseRoot, env: { ...process.env, DATABASE_URL: state.url }, stdio: "pipe" });
     corepack("pnpm", "--filter", "@bet-stats/config", "build"); corepack("pnpm", "--filter", "@bet-stats/domain", "build"); corepack("pnpm", "--filter", "@bet-stats/database", "build");
     const prisma = createPrismaClient(state.url); try { await seed(prisma); } finally { await prisma.$disconnect(); } corepack("pnpm", "--filter", "@bet-stats/api", "build");
-    state.apiPid = start(["pnpm", "--filter", "@bet-stats/api", "dev"], { DATABASE_URL: state.url, API_HOST: "127.0.0.1", API_PORT: "3221", POSTGRES_READY: "true", REDIS_READY: "true", NODE_ENV: "test", ELIGIBILITY_ALLOWED_REGIONS: "PL" }).pid; persist(); await wait(`${EVALUATION_API_ORIGIN}/health/ready`);
+    state.apiPid = start(["pnpm", "--filter", "@bet-stats/api", "dev"], { DATABASE_URL: state.url, API_HOST: "127.0.0.1", API_PORT: "3221", NODE_ENV: "test", ELIGIBILITY_ALLOWED_REGIONS: "PL" }).pid; persist(); await wait(`${EVALUATION_API_ORIGIN}/health/ready`);
     corepack("pnpm", "--filter", "@bet-stats/web", "build"); state.webPid = start(["pnpm", "--filter", "@bet-stats/web", "exec", "next", "start", "--hostname", "127.0.0.1", "--port", "3220"], { API_ORIGIN: EVALUATION_API_ORIGIN, DISPLAY_TIME_ZONE: "Europe/Warsaw", NODE_ENV: "production", ELIGIBILITY_REGION: "PL", ELIGIBILITY_AGE_ACKNOWLEDGED: "true", ELIGIBILITY_CHECKED_AT: new Date().toISOString() }).pid; persist(); await wait(EVALUATION_WEB_ORIGIN); return teardown;
   } catch (error) { cleanup(state); throw error; }
 }

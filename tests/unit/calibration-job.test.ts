@@ -14,7 +14,7 @@ import {
   scheduleCalibrationTick,
   type CalibrationJobData,
 } from "../../workers/data-sync/src/jobs/calibration.js";
-import { startCalibrationRuntime } from "../../workers/data-sync/src/main.js";
+import { startCalibrationRuntime, startConfiguredRuntimes } from "../../workers/data-sync/src/main.js";
 
 const DC = { modelVersion: "dixon-coles-ensemble-v1", configHash: forecastConfigHashFor("dixon-coles-ensemble-v1") } as const;
 const V1 = { modelVersion: "poisson-ensemble-v1", configHash: forecastConfigHashFor("poisson-ensemble-v1") } as const;
@@ -231,12 +231,13 @@ describe("calibration runtime", () => {
     expect(disconnect).not.toHaveBeenCalled();
   });
 
-  it("is wired into start() inside the existing configuration check and closed with the other runtimes", () => {
-    const main = readFileSync(resolve(import.meta.dirname, "../../workers/data-sync/src/main.ts"), "utf8");
-    expect(main.match(/startCalibrationRuntime/g)!.length).toBeGreaterThanOrEqual(2);
-    const startBody = main.slice(main.indexOf("function start()"));
-    expect(startBody).toMatch(/if \(config\.DATABASE_URL && config\.REDIS_URL/);
-    expect(startBody.indexOf("startCalibrationRuntime")).toBeGreaterThan(startBody.indexOf("if (config.DATABASE_URL"));
-    expect(startBody).toMatch(/calibrationRuntime\?\.close\(\)/);
+  it("is wired into the worker composition behind the database and Redis check and closed with the other runtimes", () => {
+    const close = vi.fn();
+    const starters = { replay: () => undefined, backup: () => undefined, alerts: () => undefined, calibration: vi.fn(() => ({ close })) };
+    startConfiguredRuntimes({ config: { DATABASE_URL: "postgresql://localhost/db" }, env: {}, starters });
+    expect(starters.calibration).not.toHaveBeenCalled();
+    startConfiguredRuntimes({ config: { DATABASE_URL: "postgresql://localhost/db", REDIS_URL: "redis://localhost" }, env: {}, starters }).close();
+    expect(starters.calibration).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

@@ -190,7 +190,7 @@ Copy-Item .env.example .env
 ```dotenv
 # Тот же пароль, что и в POSTGRES_PASSWORD
 DATABASE_URL=postgresql://football_prediction:<POSTGRES_PASSWORD>@127.0.0.1:5432/football_prediction
-# Раскомментируйте строку в .env. Без ключа воркер data-sync не запускает фоновые задачи
+# Раскомментируйте строку в .env. Без ключей поставщиков воркер data-sync не синхронизирует данные; копии, оповещения и калибровка работают
 API_FOOTBALL_API_KEY=<ваш ключ>
 # Доступ к прогнозам, коэффициентам, value, сканеру и ведомостям
 ELIGIBILITY_ALLOWED_REGIONS=PL
@@ -448,7 +448,7 @@ Invoke-RestMethod "$api/value/scanner" -Headers $h
 
 | Метод и путь | Назначение |
 |---|---|
-| `GET /health/live`, `GET /health/ready` | 🩺 Состояние |
+| `GET /health/live`, `GET /health/ready` | 🩺 Состояние; `ready` опрашивает PostgreSQL и Redis |
 | `GET /fixtures`, `GET /fixtures/:fixtureId` | 📅 Матчи |
 | `GET /teams/:teamId/evidence` | 🔍 Доказательства по команде |
 | `GET /fixtures/:fixtureId/forecasts` | 🎯 Прогнозы |
@@ -512,7 +512,6 @@ ALERT_WEBHOOK_URL=https://example.com/your-webhook
 | 👮 `OPERATOR_BASIC_USERNAME`, `OPERATOR_BASIC_PASSWORD`, `OPERATOR_SUBJECT`, `OPERATOR_PROXY_SIGNING_SECRET`, `OPERATOR_AUTHORIZED_SUBJECTS` | Вход оператора и подпись запросов (секрет от 32 символов) |
 | 🔐 `OPERATOR_CREDENTIAL` | Заголовок `x-operator-credential` |
 | 🕵️ `AUTH_SESSION_SIGNING_SECRET`, `PRIVACY_*`, `DEV_TRUSTED_SESSION_ISSUER` | Конфиденциальность; см. `.env.example` |
-| 🩺 `POSTGRES_READY`, `REDIS_READY` | `true` помечает зависимость готовой в `/health/ready` |
 | 🚨 `ALERTS_ENABLED`, `ALERT_WEBHOOK_URL`, `ALERTS_TICK_MS`, `ALERTS_WEBHOOK_TIMEOUT_MS` | Оповещения |
 | 💾 `BACKUP_ENABLED`, `BACKUP_DIR`, `BACKUP_OFFSITE_DIR`, `BACKUP_RETENTION_COUNT`, `BACKUP_DRILL_INTERVAL_HOURS` | Резервные копии |
 | 🧰 `PG_BIN`, `BACKUP_PG_CONTAINER`, `BACKUP_PG_USER`, `BACKUP_PG_DB` | Запуск `pg_dump` |

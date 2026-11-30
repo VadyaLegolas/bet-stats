@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { dependencyReadiness, readAlertsConfig, readBackupConfig, readServerConfig, resolveForecastModelSelection, DEFAULT_BACKUP_DRILL_INTERVAL_HOURS, type AlertConfig, type BackupConfig } from "@bet-stats/config";
+import { readAlertsConfig, readBackupConfig, readServerConfig, resolveForecastModelSelection, DEFAULT_BACKUP_DRILL_INTERVAL_HOURS, type AlertConfig, type BackupConfig } from "@bet-stats/config";
 import { createPrismaBacktestReceiptRepository, createPrismaClient, createPrismaForecastRepository, createProviderRoutingRepository, createReplayProviderPolicyRepository, createSettlementPipelineService, DEFAULT_REPLAY_PROVIDER_POLICIES, fitLeagueDixonColesParameters, type PrismaClient } from "@bet-stats/database";
 import { ForecastOrchestrator } from "@bet-stats/domain";
 import { ApiFootballClient, FootballDataOrgClient, type FixtureProvider, type ResultProvider, type StandingsProvider } from "@bet-stats/football-data";
@@ -24,10 +24,6 @@ import { scheduleDeliveryProbe } from "./jobs/delivery-probe.js";
 import { calibrationIdentities, calibrationQueue, createCalibrationQueue, createCalibrationWorker, runCalibrationJob, scheduleCalibrationTick, type CalibrationJobData, type CalibrationQueue } from "./jobs/calibration.js";
 
 export { createSyncWorkers } from "./queues/index.js";
-
-export function createWorkerReadiness(state: { postgres: boolean; redis: boolean }) {
-  return dependencyReadiness(state);
-}
 
 export async function scheduleFixtureEnrichment(input: { fixtureId: string; kickoffUtc: string; policyVersion: string; enqueue: (job: EnrichmentJobData) => Promise<unknown> }): Promise<void> {
   for (const job of createEnrichmentSchedule(input)) await input.enqueue(job);
@@ -264,20 +260,48 @@ export function startCalibrationRuntime(input: {
   };
 }
 
+type RuntimeHandle = Readonly<{ close(): unknown }> | undefined;
+
+export interface WorkerRuntimeStarters {
+  replay(input: Parameters<typeof startReplayWorker>[0]): RuntimeHandle;
+  backup(input: Parameters<typeof startBackupRuntime>[0]): RuntimeHandle;
+  alerts(input: Parameters<typeof startAlertingRuntime>[0]): RuntimeHandle;
+  calibration(input: Parameters<typeof startCalibrationRuntime>[0]): RuntimeHandle;
+}
+
+const PRODUCTION_STARTERS: WorkerRuntimeStarters = { replay: startReplayWorker, backup: startBackupRuntime, alerts: startAlertingRuntime, calibration: startCalibrationRuntime };
+
+/**
+ * Starts every runtime the configuration allows. Backups, alerting and calibration read only the database and Redis, so a
+ * missing provider key stops data sync alone and never the protection of the data already collected.
+ */
+export function startConfiguredRuntimes(input: {
+  config: Readonly<{ DATABASE_URL?: string | undefined; REDIS_URL?: string | undefined; FOOTBALL_DATA_API_TOKEN?: string | undefined; API_FOOTBALL_API_KEY?: string | undefined }>;
+  env: NodeJS.ProcessEnv;
+  starters?: WorkerRuntimeStarters;
+}): { names: readonly string[]; close(): void } {
+  const { DATABASE_URL: databaseUrl, REDIS_URL: redisUrl, FOOTBALL_DATA_API_TOKEN: footballDataApiToken, API_FOOTBALL_API_KEY: apiFootballApiKey } = input.config;
+  const starters = input.starters ?? PRODUCTION_STARTERS;
+  const started: Array<readonly [string, Readonly<{ close(): unknown }>]> = [];
+  const add = (name: string, handle: RuntimeHandle) => { if (handle) started.push([name, handle]); };
+  if (databaseUrl && redisUrl) {
+    const prefix = input.env.QUEUE_PREFIX?.trim();
+    const shared = { databaseUrl, redisUrl, ...(prefix ? { prefix } : {}) };
+    if (footballDataApiToken && apiFootballApiKey) add("replay", starters.replay({ databaseUrl, redisUrl, footballDataApiToken, apiFootballApiKey, forecastSweep: { intervalMs: 60_000 } }));
+    add("backup", starters.backup({ databaseUrl, redisUrl, backupConfig: readBackupConfig(input.env) }));
+    add("alerts", starters.alerts({ ...shared, alertsConfig: readAlertsConfig(input.env) }));
+    add("calibration", starters.calibration(shared));
+  }
+  return { names: started.map(([name]) => name), close: () => { for (const [, handle] of started) void handle.close(); } };
+}
+
 function start(): void {
   const config = readServerConfig(process.env);
-  const readiness = createWorkerReadiness({
-    postgres: process.env.POSTGRES_READY === "true",
-    redis: process.env.REDIS_READY === "true",
-  });
-  console.info(JSON.stringify({ event: "worker.initialized", readiness }));
-  if (config.DATABASE_URL && config.REDIS_URL && config.FOOTBALL_DATA_API_TOKEN && config.API_FOOTBALL_API_KEY) {
-    const runtime = startReplayWorker({ databaseUrl: config.DATABASE_URL, redisUrl: config.REDIS_URL, footballDataApiToken: config.FOOTBALL_DATA_API_TOKEN, apiFootballApiKey: config.API_FOOTBALL_API_KEY, forecastSweep: { intervalMs: 60_000 } });
-    const backupRuntime = startBackupRuntime({ databaseUrl: config.DATABASE_URL, redisUrl: config.REDIS_URL, backupConfig: readBackupConfig(process.env) });
-    const alertsRuntime = startAlertingRuntime({ databaseUrl: config.DATABASE_URL, redisUrl: config.REDIS_URL, ...(process.env.QUEUE_PREFIX?.trim() ? { prefix: process.env.QUEUE_PREFIX.trim() } : {}), alertsConfig: readAlertsConfig(process.env) });
-    const calibrationRuntime = startCalibrationRuntime({ databaseUrl: config.DATABASE_URL, redisUrl: config.REDIS_URL, ...(process.env.QUEUE_PREFIX?.trim() ? { prefix: process.env.QUEUE_PREFIX.trim() } : {}) });
-    const close = () => { void runtime.close(); void backupRuntime?.close(); void alertsRuntime?.close(); void calibrationRuntime?.close(); };
-    process.once("SIGTERM", close); process.once("SIGINT", close);
+  console.info(JSON.stringify({ event: "worker.initialized" }));
+  const runtimes = startConfiguredRuntimes({ config, env: process.env });
+  console.info(JSON.stringify({ event: "worker.runtimes", started: runtimes.names }));
+  if (runtimes.names.length > 0) {
+    process.once("SIGTERM", runtimes.close); process.once("SIGINT", runtimes.close);
   }
 }
 

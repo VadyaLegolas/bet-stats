@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { isCrossOriginBrowserRequest } from "../../../../../src/security/operator-proxy-authorization";
+
 const PRIVATE_NO_STORE = "private, no-store, max-age=0";
 const BODY_FIELDS = ["kind", "cutoff"] as const;
 
@@ -37,6 +39,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ fix
 }
 
 export async function POST(request: NextRequest, context: { params: Promise<{ fixtureId: string }> }) {
+  if (isCrossOriginBrowserRequest(request.headers)) return NextResponse.json({ code: "SAME_ORIGIN_REQUIRED" }, { status: 403 });
   const { fixtureId } = await context.params;
   const url = new URL(`/fixtures/${encodeURIComponent(fixtureId)}/forecasts`, process.env.API_ORIGIN ?? "http://127.0.0.1:3001");
   return responseFrom(await fetch(url, {

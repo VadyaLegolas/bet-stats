@@ -42,6 +42,7 @@ Produce honest, reproducible probability estimates whose quality can be measured
 - ✓ Automated PostgreSQL backups with rotation and periodic restore verification — Phase 8
 - ✓ Degradation alerting (durable PostgreSQL alerts, dedup, severity tiers) with fail-closed HMAC operator gateway and the operations center as the operator's view — Phase 9
 - ✓ Seven-day value scanner (`/scanner`): stored receipt values shown verbatim, freshness demotion, explicit empty and unavailable states, no ranking — Phase 15
+- ✓ Operator paper-trading journal (/internal/journal): append-only simulated trades with supersession corrections, flat and fractional-Kelly (≤ ¼) stakes, bankroll, drawdown, ROI and yield, void of stopped matches — Phase 16 (phone-width check deferred, backlog 999.1)
 
 ### Current State (Shipped: v1.0 MVP)
 
@@ -54,7 +55,6 @@ All 6 phases (88 plans) of the v1.0 MVP milestone have shipped and passed all en
 - Dixon-Coles correction integrated into the Poisson goal model.
 - CLV price diary: timestamped forecast-time price plus closing price, fail-closed when no comparable price exists.
 - Asian handicap and exact-score markets computed from frozen model outputs.
-- Paper-trading journal (bankroll, units, drawdown, ROI) for operator-recorded bets — no automated wagering.
 
 ### Deferred (future milestones, beyond v1.1)
 
@@ -108,6 +108,7 @@ All 6 phases (88 plans) of the v1.0 MVP milestone have shipped and passed all en
 | Use append-only reconciliation decisions with optimistic concurrency | Manual identity corrections must remain auditable and must never overwrite prior evidence | ✓ Validated in Phase 1 |
 | Reserve provider budget atomically before every external call | Retries and concurrent workers must not overspend free-tier allowance or duplicate durable facts | ✓ Validated in Phase 1 |
 | Store degradation alerts as durable PostgreSQL rows with dedup and severity tiers, surfaced through a fail-closed HMAC gateway | Redis is disposable infrastructure; alert history must be auditable and the operator view must fail closed, never silently expose state | ✓ Validated in Phase 9 |
+| Keep web port 3000 reachable from the network without a password, including the operator token entry route (user decision, Phase 16) | The operator opens the app from other devices of the network | ⚠ Accepted risk: any device reaching the port gets operator access (16-SECURITY.md) |
 
 ## Evolution
 
@@ -127,4 +128,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-28 after Phase 15 (7-Day Value Scanner)*
+*Last updated: 2026-11-30 after Phase 16 (Paper-Trading Journal)*

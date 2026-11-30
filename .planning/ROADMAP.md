@@ -15,7 +15,7 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
 - [x] **Phase 13: CLV Price Diary** - Forecast-time and closing prices are compared per candidate, with honest unavailable states and strict evaluation-only semantics. (completed 2026-11-24)
 - [x] **Phase 14: Asian Handicap and Exact Score Markets** - Users see and settle Asian handicap and exact-score probabilities derived from the frozen score matrix, with push-aware value receipts. (completed 2026-11-25)
 - [x] **Phase 15: 7-Day Value Scanner** - Users see one consolidated, freshness-aware list of value candidates across the next seven days without N+1 queries or recompute drift. (completed 2026-11-28)
-- [ ] **Phase 16: Paper-Trading Journal** - The operator records simulated trades against immutable receipts and sees bankroll, drawdown, ROI, and yield with append-only corrections.
+- [x] **Phase 16: Paper-Trading Journal** - The operator records simulated trades against immutable receipts and sees bankroll, drawdown, ROI, and yield with append-only corrections. (completed 2026-11-30)
 
 ## Phase Details
 
@@ -237,7 +237,7 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
   3. Trades are append-only with supersession corrections (a mutation-rejection test proves it in CI), the journal is clearly labeled as a simulation with Russian units/simulation vocabulary and no deposit or withdrawal verbs, and journal data never leaks into public read models or the privacy-sensitive contour.
 
 **Notes / research flags**: `PaperTrade` append-only DDL with FK Restrict to `valueReceiptId`; JournalModule behind the existing OperatorGuard contour; `/internal/journal` page. Kelly ≤ ¼ is descriptive, never advice. Extend the RG copy suite in this phase.
-**Plans**: 14/14 plans executed: 9 executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07), 2 gap closure plans (16-10 and 16-11 executed), 3 UAT gap closure plans (16-12, 16-13, 16-14 planned)
+**Plans**: 14/14 plans complete: 9 executed in 5 waves (wave 1: 16-01; wave 2: 16-02, 16-03, 16-08, 16-09; wave 3: 16-04, 16-05; wave 4: 16-06; wave 5: 16-07), 2 gap closure plans (16-10 and 16-11 executed), 3 UAT gap closure plans (16-12, 16-13, 16-14 planned)
 
 Plans:
 **Wave 1**
@@ -293,7 +293,7 @@ Plans:
 | 13. CLV Price Diary | 4/4 | Complete    | 2026-11-24 |
 | 14. Asian Handicap and Exact Score Markets | 9/9 | Complete    | 2026-11-25 |
 | 15. 7-Day Value Scanner | 6/6 | Complete    | 2026-11-28 |
-| 16. Paper-Trading Journal | 14/14 | In Progress | - |
+| 16. Paper-Trading Journal | 14/14 | Complete    | 2026-11-30 |
 
 ## Backlog
 

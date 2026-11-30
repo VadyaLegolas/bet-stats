@@ -1,116 +1,68 @@
 ---
 phase: 16-paper-trading-journal
-reviewed: 2026-11-29T18:59:04Z
+reviewed: 2026-11-29T21:38:16Z
 depth: standard
-files_reviewed: 29
+files_reviewed: 12
 files_reviewed_list:
-  - README.md
-  - apps/api/src/modules/journal/journal.repository.ts
-  - apps/api/src/modules/journal/journal.service.ts
-  - apps/api/src/modules/reconciliation/reconciliation.controller.ts
-  - apps/api/src/modules/reconciliation/reconciliation.service.ts
-  - apps/web/app/faq/page.tsx
-  - apps/web/app/internal-api/fixtures/results-sync/route.ts
-  - apps/web/app/internal-api/fixtures/sync/route.ts
-  - apps/web/app/internal-api/reconciliation/[[...path]]/route.ts
-  - apps/web/app/internal/journal/journal-client.tsx
   - apps/web/app/internal/journal/journal-labels.ts
-  - apps/web/app/internal/journal/journal-trades.tsx
-  - apps/web/app/internal/journal/journal-types.ts
   - apps/web/app/internal/journal/journal-view.test.ts
-  - apps/web/app/internal/journal/journal-view.tsx
   - apps/web/app/internal/operations/gateway/route.ts
-  - apps/web/app/page.tsx
-  - apps/web/components/release-navigation.tsx
-  - apps/web/src/security/operator-proxy-authorization.ts
+  - apps/web/next.config.ts
   - docs/journal-operator.md
-  - infra/operator-gateway/security.mjs
   - infra/operator-gateway/server.mjs
-  - packages/domain/src/journal/admission.ts
-  - packages/domain/src/journal/contract.ts
-  - packages/domain/src/journal/policy.ts
-  - packages/domain/src/journal/statistics.ts
-  - packages/domain/src/methodology/model-card.ts
+  - packages/football-data/src/providers/api-football/normalize.ts
+  - packages/football-data/src/providers/football-data-org/normalize.ts
   - tests/e2e/journal-gateway.spec.ts
+  - tests/integration/operator-gateway.test.ts
   - tests/unit/primary-navigation.test.ts
+  - tests/unit/provider-fixture-status.test.ts
 findings:
-  critical: 1
+  critical: 0
   warning: 4
-  info: 14
-  total: 19
+  info: 16
+  total: 20
   necessity: 0
 status: issues_found
 ---
 
-# Фаза 16: отчёт о проверке кода (инкрементальная, после аннулирования по расписанию)
+# Фаза 16: отчёт о проверке кода (инкрементальная, после исправлений)
 
-**Проверено:** 2026-11-29T18:59:04Z
+**Проверено:** 2026-11-29T21:38:16Z
 **Глубина:** standard
-**Файлов в объёме:** 29 (изменения от `9889e82` до `HEAD`)
+**Файлов в объёме:** 12 (изменения от `7c4e1d1` до `HEAD`, без `.planning`)
 **Статус:** issues_found
 
 ## Summary
 
-Проверены правило `schedule-void-v1` и освобождение слота (домен, API, web), защита шлюза от встраивания во фрейм и новые защищённые префиксы, проверка источника на web-прокси, проверка тела решений сверки, пункт «Журнал» в меню, тексты и инструкция оператору. В правиле аннулирования, порядке статусов, расчёте банкролла Келли и согласованности `releasable` между доменом, строгим разбором ответа, клиентом и триггером базы дефектов расчёта не подтверждено. `ResultVersion.effectiveAt`, на который опирается правило, заполняется временем начала матча (`packages/database/src/results-persistence.ts`).
+Проверены исправления CR-01 (адрес перехода на шлюз и штамп домашнего адреса), WR-05 (подсказка освобождения слота) и WR-06 (статусы провайдеров), настройка `allowedDevOrigins` и новые тесты. CR-01 и WR-06 в описанной части исправлены, критических замечаний не осталось. WR-05 исправлен частично: текст панели отмены не менялся.
 
-Главное новое замечание: переход по пунктам «Журнал» и «Операции» строится из адреса, на котором слушает Next, а не из адреса браузера. В контейнерном окружении и с других устройств он ведёт в никуда (CR-01).
+Новое предупреждение WR-07 появилось вместе с исправлением CR-01: маршрут перехода теперь отправляет `operator_token` на то имя хоста, которое пришло в заголовке `Host`. Ещё два новых замечания уровня Info: неточная строка инструкции о входе (IN-15) и неотображаемые статусы дополнительного времени (IN-16).
 
-**Принятый пользователем риск (упоминается один раз, в счётчики не входит):** порт web доступен из сети без пароля, включая `/internal/operations/gateway`, который выдаёт `operator_token`, то есть весь операторский раздел.
+**Принятые решения пользователя (в счётчики не входят):** порт web 3000 доступен из сети без пароля; `/internal/operations/gateway` выдаёт `operator_token` без проверки вызывающего. WR-07 к этим решениям не отнесён: он о том, **куда** уходит токен, и затрагивает сайты вне доверенной сети.
 
 ### Статус прежних замечаний
 
-| ID | Статус | Основание |
-|----|--------|-----------|
-| WR-01 | закрыт ранее, остаётся закрытым | Освобождение слота разрешает только отмену, при будущем начале и без результата (`admission.ts:219-221`), что совпадает с условиями триггера. Прежние остаточные ограничения (прямой SQL, доверие `lastUpdated`) не менялись |
-| WR-02 | **закрыт** | Шлюз ставит `X-Frame-Options: DENY` и `frame-ancestors 'none'` на все ответы HTTP-обработчика (`server.mjs:196,242`, `security.mjs:47-55`). Действует после перезапуска или пересборки шлюза. Порт web без шлюза не защищён, это отдельное замечание WR-04 |
-| WR-03 | открыт | `docs/journal-operator.md:126` не менялась |
-| IN-01..IN-09 | открыты | Соответствующие места не менялись; номера строк обновлены |
-| IN-10 | открыт, сужен | Синхронизация прошедших и дальних дат теперь описана; порядок действий в строке 144 не исправлен |
-| IN-11 | открыт, сужен | `appendOnlyNote` и методология упоминают исключение, но прежнее время начала в них и в других текстах не названо |
-| IN-12 | открыт | Комментарий и дублированный SQL не менялись |
+| ID | Статус | Проверка по коду |
+|----|--------|------------------|
+| CR-01 | **исправлено** | `route.ts:21-34` берёт имя хоста из `Host`; при штампе `x-operator-gateway-host`, без учётных данных или при непригодном `Host` отвечает относительным `Location` без токена. Шлюз ставит штамп на защищённые пути (`server.mjs:239`), `/internal/operations` к ним относится (`security.mjs:6`), middleware в `apps/web` нет. В контейнерном окружении web не получает `OPERATOR_BASIC_*` (`docker-compose.operator.yml:40-47`) и уходит в относительную ветку. Тесты `primary-navigation.test.ts:52-78` передают `Host` и штамп. Остаток в инструкции вынесен в IN-15, побочное следствие в WR-07 |
+| WR-03 | остаётся | `docs/journal-operator.md:126` не менялась |
+| WR-04 | остаётся | `next.config.ts` не добавляет заголовки против фрейма, `operator-proxy-authorization.ts:87-94` не менялся, `README.md:216` по-прежнему обещает отклонение чужих запросов |
+| WR-05 | остаётся (сужено) | `releaseNote` (`journal-labels.ts:157`) теперь называет условие и согласуется с `admission.ts:166-170`. `cancelText` (`journal-labels.ts:169`) не менялся |
+| WR-06 | **исправлено** | `AWARDED` читается как `CANCELLED` (`football-data-org/normalize.ts:13-15`), `SUSP` и `INT` тоже (`api-football/normalize.ts:20-21`); есть `provider-fixture-status.test.ts`. Ручная синхронизация использует football-data.org и на `AWARDED` больше не падает. Для API-Football изменение действует только на нормализацию (см. «Ограничения проверки»). Статусы дополнительного времени вынесены в IN-16 |
+| IN-01..IN-14 | остаются | Соответствующие места проверены по текущему коду, поведение не менялось |
 
-Новые замечания: CR-01, WR-04, WR-05, WR-06, IN-13, IN-14.
+Закрытые ранее WR-01 и WR-02 остаются закрытыми: `admission.ts` не менялся, шлюз по-прежнему ставит защиту от фрейма (`server.mjs:208,254`).
+
+Новые замечания: WR-07, IN-15, IN-16.
 
 ### Ограничения проверки
 
-- Тесты, сборка, Docker, база и серверы не запускались. Все выводы получены чтением кода, включая установленный Next 16.3.3 для CR-01.
-- Из тестовых файлов выборочно прочитаны три (указаны в списке), остальные тестовые файлы объёма не читались. Добавленных `.only`, `.skip`, `.todo`, `.fixme` в диффе тестов поиск не нашёл.
-- Отложенный пункт о процент-кодированных путях (`isProtectedPath` не декодирует путь): по коду Next 16.3.3 в production статический обработчик находится по декодированному пути, но рендер сопоставляет исходный и отвечает 404, а динамические маршруты сравнивают литеральный префикс как есть. Обхода новых префиксов чтением кода не найдено; прогоном это не проверялось, в счётчики не входит.
+- Тесты, сборка, Docker, база и серверы не запускались. Все выводы получены чтением кода. WR-07 прогоном не проверялся, защиты браузера от обращений к локальной сети не оценивались.
+- Добавленных `.only`, `.skip`, `.todo`, `.fixme` в диффе поиск не нашёл.
+- Вне объёма и в счётчики не входит: в текущей связке воркера матчи API-Football проходят через `resolveProviderFixture` (`workers/data-sync/src/jobs/fixtures.ts:215,256-260`), который пишет ссылку и provenance, но не `Fixture.status`. Поэтому статусы `SUSP` и `INT` этого провайдера в статус матча сейчас не попадают.
+- Отложенный пункт о процент-кодированных путях (`isProtectedPath` не декодирует путь) не перепроверялся.
 
 ## Narrative Findings (AI reviewer)
-
-## Critical Issues
-
-### CR-01: Пункты меню «Журнал» и «Операции» перенаправляют на адрес прослушивания Next вместо адреса браузера
-
-**File:** `apps/web/app/internal/operations/gateway/route.ts:11-18`; `apps/web/components/release-navigation.tsx:11`; `infra/docker-compose.operator.yml` (окружение `web`); `docs/journal-operator.md:15`
-
-**Issue:** В Next 16.3.3 `request.url` и `request.nextUrl` обработчика строятся не из заголовка `Host`, а из параметров запуска сервера: `next/dist/server/lib/router-utils/resolve-routes.js:117` берёт `opts.hostname || 'localhost'` и порт. `experimental.trustHostHeader` не задан. Следствия:
-
-- **Контейнерное окружение.** Web запускается `next start --hostname 0.0.0.0` и не получает `OPERATOR_BASIC_USERNAME` и `OPERATOR_BASIC_PASSWORD`. Срабатывает ветка `route.ts:12-13`: `new URL(pathname, request.url)` даёт `Location: http://0.0.0.0:3000/internal/journal`. Шлюз передаёт `Location` без изменений, а порт 3000 наружу не опубликован. Пункт главного меню не открывается.
-- **Локальный запуск с другого устройства.** `next dev` идёт без `--hostname`, поэтому `hostname` равен `localhost`. Удалённый браузер уходит на `http://localhost:8080/internal/journal?operator_token=...`, то есть на свою же машину; токен оператора получает то, что слушает там порт 8080. То же происходит при переходе из шлюза по сети.
-- Инструкция (строка 15) обещает работающий переход и чтение имени и пароля из `.env`, что для контейнера неверно.
-
-Ветка перехода для «Операций» существовала до фазы, но пункт «Журнал», параметр `?to=journal` и описание добавлены в этом объёме. `tests/unit/primary-navigation.test.ts:35-46` проверяет только порт и путь и не передаёт `Host`, поэтому дефект не ловится.
-
-**Fix:** За шлюзом отвечать относительным `Location`, на прямом порту брать имя хоста из `Host`.
-
-```ts
-const relative = (location: string) => new NextResponse(null, { status: 307, headers: { location } });
-const search = new URLSearchParams(request.nextUrl.searchParams);
-search.delete("to");
-const query = search.size > 0 ? `?${search}` : "";
-
-// Behind the gateway the browser is already authenticated and must stay on its origin.
-if (request.headers.has("x-operator-gateway-host")) return relative(`${pathname}${query}`);
-if (!secret || !username || !password) return relative(`${pathname}${query}`);
-
-// request.nextUrl.hostname is the bind address of the server, not the address the browser used.
-const host = request.headers.get("host");
-const hostname = host ? new URL(`http://${host}`).hostname : request.nextUrl.hostname;
-```
-
-Тесты: запрос с `Host: 192.168.1.5:3000` должен уходить на `192.168.1.5:8080`; запрос со штампом шлюза должен получать относительный `Location` без токена.
 
 ## Warnings
 
@@ -118,7 +70,7 @@ const hostname = host ? new URL(`http://${host}`).hostname : request.nextUrl.hos
 
 **File:** `docs/journal-operator.md:126`
 
-**Issue:** Строка «Шлюз перестал отвечать» по-прежнему утверждает, что некорректная процент-последовательность в cookie завершает процесс шлюза и что дефект «исправляется отдельно». `parseCookies` оборачивает `decodeURIComponent` в `try`/`catch` (`infra/operator-gateway/server.mjs:164-168`). Оператор пойдёт по ложному следу и не станет искать настоящую причину. Файл в этом объёме менялся, а строка осталась.
+**Issue:** Строка «Шлюз перестал отвечать» по-прежнему утверждает, что некорректная процент-последовательность в cookie завершает процесс шлюза и что дефект «исправляется отдельно». `parseCookies` оборачивает `decodeURIComponent` в `try`/`catch` (`infra/operator-gateway/server.mjs:176-180`). Оператор пойдёт по ложному следу и не станет искать настоящую причину.
 
 **Fix:**
 
@@ -128,12 +80,14 @@ const hostname = host ? new URL(`http://${host}`).hostname : request.nextUrl.hos
 
 ### WR-04: Защита порта web от чужих сайтов обходится фреймом и подменой DNS
 
-**File:** `apps/web/src/security/operator-proxy-authorization.ts:87-94`; `apps/web/next.config.ts:3-17`; `README.md:216`
+**File:** `apps/web/src/security/operator-proxy-authorization.ts:87-94`; `apps/web/next.config.ts:10-23`; `README.md:216`
 
 **Issue:** `isCrossOriginBrowserRequest` сравнивает `Origin` с `Host` самого запроса. Открытый порт принят пользователем, но README обещает, что «запросы чужих сайтов из браузера отклоняются», а это неверно в двух случаях:
 
-- Web не отдаёт `X-Frame-Options` и `frame-ancestors` (заголовки добавлены только в шлюзе). Чужая страница может встроить `http://localhost:3000/fixtures` или `/internal/reconciliation` и подставить клик: POST уйдёт из самого приложения с `Sec-Fetch-Site: same-origin` и расходует квоту провайдера или записывает решение.
+- Web не отдаёт `X-Frame-Options` и `frame-ancestors` (заголовки есть только в шлюзе). Чужая страница может встроить `http://localhost:3000/fixtures` или `/internal/reconciliation` и подставить клик: POST уйдёт из самого приложения с `Sec-Fetch-Site: same-origin` и расходует квоту провайдера или записывает решение.
 - При подмене DNS (rebinding) `Origin` и `Host` оба равны домену атакующего, проверка проходит. Скрипт читает очередь сверки, отправляет решения и запускает синхронизацию без участия пользователя.
+
+Новый `allowedDevOrigins` ни одного из этих случаев не касается.
 
 **Fix:** Запретить встраивание на всех ответах web и принимать мутации только с известным `Host`.
 
@@ -147,34 +101,50 @@ async headers() {
 },
 ```
 
-Для rebinding без штампа шлюза сверять имя хоста с списком разрешённых (`localhost`, `127.0.0.1`, IP-адреса и имена из переменной окружения). Если это не делается, убрать из README обещание об отклонении чужих запросов.
+Для rebinding без штампа шлюза сверять имя хоста с списком разрешённых (`localhost`, IP-адреса, имя машины и имена из переменной окружения), общим с WR-07. Если это не делается, убрать из README обещание об отклонении чужих запросов.
 
 ### WR-05: Подсказка освобождения слота обещает новую запись, которую сервер обычно отклонит
 
-**File:** `apps/web/app/internal/journal/journal-labels.ts:157,169`; `apps/web/app/internal/journal/journal-trades.tsx:224`; `packages/domain/src/journal/admission.ts:166-180`
+**File:** `apps/web/app/internal/journal/journal-labels.ts:169`; `apps/web/app/internal/journal/journal-trades.tsx:144`; `packages/domain/src/journal/admission.ts:166-170,179-180`
 
-**Issue:** `releaseNote`: «Отмена освободит его для новой записи по этому матчу». Освобождаемая запись всегда имеет прошедшее сохранённое начало, а `journalKickoffReached` пропустит новую запись только если новое расписание увидено до этого прежнего времени. Иначе после отмены придёт `FIXTURE_STARTED`; нужен ещё статус «запланирован». `cancelText` в той же панели тоже говорит, что сделку «можно только записать заново до начала матча». Оператор принимает необратимое действие по неверному обещанию: если данные провайдера потом исправятся, отменённая сделка уже не рассчитается (`docs/journal-operator.md:212`). Инструкция (строка 203) описывает это верно; пункт открыт в `deferred-items.md`.
+**Issue:** Сама подсказка (`releaseNote`) исправлена. Но кнопка «Отменить сделку» под такой записью открывает панель с прежним `cancelText`: «Отменить отмену нельзя: сделку можно только записать заново до начала матча». У освобождаемой записи текущее начало всегда впереди, поэтому перед необратимым подтверждением оператор читает, что повторная запись возможна до этого начала. По `journalKickoffReached` она пройдёт, только если новое расписание было видно системе до прежнего времени, и только при статусе «запланирован». Панель и подсказка противоречат друг другу на одном экране.
 
-**Fix:** Изменить текст и ожидания тестов.
+**Fix:** Для отмены освобождаемой записи показывать отдельный текст без обещания повторной записи.
 
 ```ts
-releaseNote: "Запись ещё занимает слот своего режима. Отмена освободит слот, но новая запись по этому матчу возможна, только если новое расписание было видно системе до прежнего времени начала.",
+cancelReleasableText: "Отмена добавит новую запись и освободит слот. Прежняя запись останется в истории и не войдёт в статистику. Отменить отмену нельзя; новая запись по этому матчу может быть отклонена.",
 ```
 
-Для отмены `releasable`-записи показывать отдельный текст панели без обещания повторной записи. Лучший вариант: вычислять на сервере, пройдёт ли матч отбор, и показывать подсказку по этому признаку.
+```tsx
+<p>{cancel ? (row.releasable ? JOURNAL_TRADES_COPY.cancelReleasableText : JOURNAL_TRADES_COPY.cancelText) : JOURNAL_TRADES_COPY.modeText}</p>
+```
 
-### WR-06: Обещание об аннулировании присуждённых и приостановленных матчей не выполняется, а синхронизация окна может падать целиком
+### WR-07: Переход на шлюз отправляет `operator_token` на любое имя из заголовка `Host`
 
-**File:** `docs/journal-operator.md:209`; `packages/football-data/src/providers/football-data-org/normalize.ts:4-16`; `packages/football-data/src/providers/api-football/normalize.ts:13-23`
+**File:** `apps/web/app/internal/operations/gateway/route.ts:4-12,21,34`
 
-**Issue:** Инструкция утверждает: «Отменён» включает приостановленные, прерванные и технически присуждённые матчи. По коду:
+**Issue:** `browserHostname` принимает любое разбираемое имя, и маршрут отвечает `307` на `http://<это имя>:8080/...?operator_token=...`. До исправления CR-01 адрес строился из `request.nextUrl.hostname` (адрес прослушивания или `localhost`), то есть имя, управляемое посторонним, туда не попадало. Теперь при подмене DNS страница внешнего сайта, имя которого указывает на машину оператора, открывает `http://evil.example:3000/internal/operations/gateway`, и бессрочный токен уходит на `evil.example:8080`. Куда указывает это имя на момент перехода, решает владелец домена: токен достаётся либо его серверу, либо локальный шлюз выдаёт cookie `operator_session` под чужим именем, и проверка источника (`Origin` равен `Host`) такие запросы пропускает.
 
-- football-data.org: `AWARDED` не перечислен и вызывает `ProviderPayloadError`. Исключение возникает внутри `map`, поэтому ручная синхронизация, описанная в той же инструкции, отмечает всю лигу `failed` и не сохраняет ни одного матча окна. Запрос из лимита при этом потрачен. Сделки по перенесённым матчам этого окна остаются «в ожидании», сколько бы раз синхронизацию ни повторяли.
-- API-Football: `INT` превращается в `PAUSED` (правило его не аннулирует), а `SUSP` вызывает ошибку.
+Затронут локальный запуск, где web получает учётные данные; контейнерное окружение токен не выдаёт. Принятое решение «не проверять вызывающего» касается тех, кто достаёт до порта 3000 по доверенной сети; здесь доступ получает внешний сайт через браузер оператора. Тест `primary-navigation.test.ts` случай чужого имени не проверяет.
 
-Сами коды `AWARDED` и `SUSP` взяты из опубликованных перечней статусов провайдеров, в репозитории их примеров нет. Нормализаторы в этом объёме не менялись, но от них теперь зависит правило аннулирования и новый текст инструкции.
+**Fix:** Выдавать токен только для адресов, которые посторонний не может перенаправить на эту машину: IP-литералы, `localhost`, имя машины и явно перечисленные имена. IP-адреса сети и VPN продолжат работать.
 
-**Fix:** Добавить `AWARDED` в ветку `CANCELLED` (и решить, как отображать `EXTRA_TIME`, `PENALTY_SHOOTOUT`, `SUSP`), покрыть контрактными тестами и привести строку 209 в соответствие с фактическим отображением.
+```ts
+import { isIP } from "node:net";
+import { hostname as machineName } from "node:os";
+
+/** A name an outside site can point at this machine must never receive the token. */
+function isOwnAddress(hostname: string): boolean {
+  const bare = hostname.replace(/^\[|\]$/g, "");
+  return isIP(bare) !== 0 || bare === "localhost" || bare === machineName().toLowerCase();
+}
+
+if (request.headers.has("x-operator-gateway-host") || !secret || !username || !password || !hostname || !isOwnAddress(hostname)) {
+  return new NextResponse(null, { status: 307, headers: { location: pathname } });
+}
+```
+
+Добавить тест: `Host: evil.example:3000` получает относительный `Location` без токена.
 
 ## Info
 
@@ -211,7 +181,7 @@ releaseNote: "Запись ещё занимает слот своего реж�
 ### IN-06: Проверка источника не сравнивает схему
 
 **File:** `apps/web/src/security/operator-proxy-authorization.ts:72-79`
-**Issue:** Схема для разбора `Host` берётся из самого `Origin`. Теперь эта функция используется и в `isCrossOriginBrowserRequest`.
+**Issue:** Схема для разбора `Host` берётся из самого `Origin`. Эта функция используется и в `isCrossOriginBrowserRequest`.
 **Fix:** При появлении TLS штамповать в шлюзе внешний origin целиком и сравнивать его с `Origin`.
 
 ### IN-07: Бюджет транзакции записи больше тайм-аута прокси
@@ -253,7 +223,7 @@ releaseNote: "Запись ещё занимает слот своего реж�
 ### IN-13: Проверка решений сверки не учитывает уже заменённые решения и закрытые случаи
 
 **File:** `apps/api/src/modules/reconciliation/reconciliation.service.ts:117-121`
-**Issue:** Проверяется только принадлежность `supersedesDecisionId` случаю. Замена уже заменённого решения (кнопка «Исправить решение» есть у каждого) нарушает уникальность `supersedesDecisionId` и даёт необработанную ошибку 500. `approve` и `manual-link` без `supersedesDecisionId` по-прежнему принимаются для уже разрешённого случая и создают вторую действующую запись. Оба поведения существовали до изменения.
+**Issue:** Проверяется только принадлежность `supersedesDecisionId` случаю. Замена уже заменённого решения (кнопка «Исправить решение» есть у каждого) нарушает уникальность `supersedesDecisionId` и даёт необработанную ошибку 500. `approve` и `manual-link` без `supersedesDecisionId` по-прежнему принимаются для уже разрешённого случая и создают вторую действующую запись. Оба поведения существовали до фазы.
 **Fix:**
 
 ```ts
@@ -264,11 +234,31 @@ if (current.status === "RESOLVED" && command.supersedesDecisionId === undefined)
 ### IN-14: Список «остановленных» статусов в web расходится с доменным
 
 **File:** `apps/web/app/internal/journal/journal-labels.ts:200`; `packages/domain/src/journal/admission.ts:87`; `apps/web/app/internal/journal/journal-view.test.ts:1049`
-**Issue:** Web обещает аннулирование и для `SUSPENDED`, а `JOURNAL_VOIDING_FIXTURE_STATUSES` содержит только `POSTPONED` и `CANCELLED`. Канонические статусы провайдеров `SUSPENDED` не включают, но если такое значение окажется в базе, обещание не выполнится. Тест закрепляет расхождение.
+**Issue:** Web обещает аннулирование и для `SUSPENDED`, а `JOURNAL_VOIDING_FIXTURE_STATUSES` содержит только `POSTPONED` и `CANCELLED`. Нормализаторы провайдеров `SUSPENDED` не записывают, но если такое значение окажется в базе, обещание не выполнится. Тест закрепляет расхождение.
 **Fix:** Использовать доменную константу вместо отдельного списка и убрать `SUSPENDED` из теста.
+
+### IN-15: Инструкция обещает вход без пароля там, где токен не выдаётся
+
+**File:** `docs/journal-operator.md:15`; `apps/web/app/internal/operations/gateway/route.ts:25-27`; `infra/docker-compose.operator.yml:40-47`
+**Issue:** «Приложение на порту 3000 берёт имя и пароль оператора из окружения (`.env`) и выдаёт бессрочный токен, поэтому вводить их не нужно» верно только для локального запуска при переходе с порта 3000. В контейнерном окружении web этих переменных не получает, а для браузера, пришедшего через шлюз, токен не выдаётся ни в одном окружении: имя и пароль спрашивает шлюз.
+**Fix:** Дописать: «Так происходит только в локальном запуске при переходе с порта 3000. Через шлюз и в контейнерном окружении имя и пароль спрашивает шлюз».
+
+### IN-16: Статусы дополнительного времени и серии пенальти по-прежнему роняют синхронизацию лиги
+
+**File:** `packages/football-data/src/providers/football-data-org/normalize.ts:4-17`; `apps/api/src/modules/fixtures/fixtures-sync.service.ts:191-206`
+**Issue:** `EXTRA_TIME` и `PENALTY_SHOOTOUT` не перечислены. Ручная синхронизация запрашивает все статусы, а настроенные соревнования включают `CL` с плей-офф: такой матч в окне вызовет `ProviderPayloadError`, и часть окна не сохранится, хотя запрос из лимита потрачен. Повторный запуск после окончания матча проходит. Названия кодов взяты из опубликованного перечня провайдера, в репозитории их примеров нет.
+**Fix:**
+
+```ts
+case "IN_PLAY":
+case "EXTRA_TIME":
+case "PENALTY_SHOOTOUT": return "IN_PLAY";
+```
+
+Добавить случаи в `tests/unit/provider-fixture-status.test.ts`.
 
 ---
 
-_Проверено: 2026-11-29T18:59:04Z_
+_Проверено: 2026-11-29T21:38:16Z_
 _Рецензент: Claude (gsd-code-reviewer)_
 _Глубина: standard_

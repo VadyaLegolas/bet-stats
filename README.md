@@ -190,7 +190,7 @@ Copy-Item .env.example .env
 ```dotenv
 # Тот же пароль, что и в POSTGRES_PASSWORD
 DATABASE_URL=postgresql://football_prediction:<POSTGRES_PASSWORD>@127.0.0.1:5432/football_prediction
-# Раскомментируйте строку в .env. Без ключа воркер data-sync не запускает фоновые задачи
+# Раскомментируйте строку в .env. Без ключей поставщиков воркер data-sync не синхронизирует данные; копии, оповещения и калибровка работают
 API_FOOTBALL_API_KEY=<ваш ключ>
 # Доступ к прогнозам, коэффициентам, value, сканеру и ведомостям
 ELIGIBILITY_ALLOWED_REGIONS=PL

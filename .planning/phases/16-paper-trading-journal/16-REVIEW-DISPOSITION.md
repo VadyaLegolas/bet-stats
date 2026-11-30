@@ -17,7 +17,7 @@ findings:
     title: "Подсказка освобождения слота обещает новую запись, которую сервер обычно отклонит"
   - id: WR-07
     severity: warning
-    disposition: open
+    disposition: skipped
     title: "Переход на шлюз отправляет `operator_token` на любое имя из заголовка `Host`"
   - id: IN-01
     severity: info
@@ -99,7 +99,7 @@ findings:
     severity: warning
     disposition: fixed
     title: "После переноса начала матча начавшаяся сделка снова становится изменяемой"
-open: 20
+open: 19
 total: 24
 recorded: 2026-11-30T05:55:00.000Z
 ---
@@ -111,7 +111,7 @@ recorded: 2026-11-30T05:55:00.000Z
 | WR-03 | warning | open | - |
 | WR-04 | warning | open | - |
 | WR-05 | warning | open | сужено до текста панели отмены |
-| WR-07 | warning | open | - |
+| WR-07 | warning | skipped | риск принят пользователем 2026-11-30 («Ничего, принять»), 16-SECURITY.md R-16-07 |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |

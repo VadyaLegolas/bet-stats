@@ -34,7 +34,7 @@ export interface StoredForecastView {
 export interface ForecastPublicationRepository extends ForecastOrchestratorRepository {
   assertEligible(): Promise<void>;
   findFixture(fixtureId: string): Promise<ForecastFixture | null>;
-  findEvidence(teamId: string, cutoff: string): Promise<EvidenceProjectionDto | null>;
+  findEvidence(teamId: string, cutoff: string, opponentTeamId: string): Promise<EvidenceProjectionDto | null>;
   findOfficialLineup(fixtureId: string, cutoff: string): Promise<{ id: string } | null>;
   publish(draft: ForecastResponseDto, context?: ForecastPublishContext): Promise<ForecastResponseDto>;
   findIssued?(fixtureId: string, kind: ForecastRequestDto["kind"], cutoff: string): Promise<ForecastResponseDto | null>;
@@ -46,8 +46,10 @@ export interface ForecastPublicationRepository extends ForecastOrchestratorRepos
 type StoredForecast = Record<string, unknown>;
 type Component = { component: string; value: unknown; sampleSize: number; limitation: string | null; sourceTimes: unknown };
 
-async function resolveEvidence(client: PrismaClient, teamId: string, cutoff: string): Promise<EvidenceProjectionDto | null> {
-  const build = await client.evidenceBuild.findFirst({ where: { teamId, cutoff: { lte: new Date(cutoff) }, state: "PUBLISHED" }, include: { components: true }, orderBy: [{ cutoff: "desc" }, { publishedAt: "desc" }] });
+async function resolveEvidence(client: PrismaClient, teamId: string, cutoff: string, opponentTeamId: string): Promise<EvidenceProjectionDto | null> {
+  // Another opponent's build never qualifies: its head-to-head meetings belong to a different pair. A build made for
+  // this opponent wins over an opponent-less one at the same cutoff.
+  const build = await client.evidenceBuild.findFirst({ where: { teamId, cutoff: { lte: new Date(cutoff) }, state: "PUBLISHED", OR: [{ opponentTeamId }, { opponentTeamId: null }] }, include: { components: true }, orderBy: [{ cutoff: "desc" }, { opponentTeamId: { sort: "desc", nulls: "last" } }, { publishedAt: "desc" }] });
   if (!build) return null;
   const components = build.components as Component[];
   const receipt = parseEvidenceReceipt(components.find((component) => component.component === "receipt")?.value);
@@ -71,7 +73,7 @@ export function createPrismaForecastRepository(client: PrismaClient): ForecastPu
       const row = await client.fixture.findUnique({ where: { id }, select: { id: true, homeTeamId: true, awayTeamId: true, leagueId: true, kickoffUtc: true } });
       return row ? { ...row, canonicalIdentityResolved: Boolean(row.homeTeamId && row.awayTeamId) } : null;
     },
-    findEvidence: (teamId, cutoff) => resolveEvidence(client, teamId, cutoff),
+    findEvidence: (teamId, cutoff, opponentTeamId) => resolveEvidence(client, teamId, cutoff, opponentTeamId),
     findDixonColesParameters: createDixonColesParameterProvider(client).findDixonColesParameters,
     findOfficialLineup: async (fixtureId, cutoff) => client.lineupObservation.findFirst({ where: { fixtureId, status: "OFFICIAL_CONFIRMED", confirmedAt: { lte: new Date(cutoff) }, observation: { observedAt: { lte: new Date(cutoff) }, externalIdentity: fixtureId } }, orderBy: { confirmedAt: "desc" }, select: { id: true } }),
     findIssued: async (fixtureId, kind, cutoff) => {

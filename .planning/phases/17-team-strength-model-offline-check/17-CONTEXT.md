@@ -5,7 +5,7 @@
 
 ## Факты из кода, которые обязан повторить прогон базовых моделей
 
-- `workers/data-sync/src/jobs/evidence-rebuild.ts` вызывает `buildTeamEvidence` без `opponentId`, поэтому в продукте `h2h` пуст. Прогон V1/V2 тоже не передаёт `opponentId`.
+- Доказательства собираются под соперника: `buildTeamEvidence` получает `opponentId` (исправлено 2026-11-30, quick `261130-lx1`). Прогон V1/V2 передаёт соперника матча; `h2h` берётся из той же истории, что и остальные компоненты, и действует уже с одной личной встречи.
 - ρ в V2 (`packages/database/src/dixon-coles-repository.ts`): окно 730 дней; оценка по лиге от 150 строк, иначе общая от 300, иначе 0. Строки — λ уже выданных прогнозов и фактические счета.
 - `buildScoreMatrix`, `scoreCategoricalForecast`, `estimateDixonColesRho` переиспользуются без изменений.
 

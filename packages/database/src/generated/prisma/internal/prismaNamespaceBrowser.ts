@@ -525,6 +525,7 @@ export type ProviderThrottleReservationScalarFieldEnum = (typeof ProviderThrottl
 export const EvidenceBuildScalarFieldEnum = {
   id: 'id',
   teamId: 'teamId',
+  opponentTeamId: 'opponentTeamId',
   cutoff: 'cutoff',
   configVersion: 'configVersion',
   configHash: 'configHash',

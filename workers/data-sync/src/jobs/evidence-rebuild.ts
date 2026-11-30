@@ -45,6 +45,8 @@ export interface EvidenceRebuildDatabase {
 export interface EvidenceRebuildInput {
   readonly database: EvidenceRebuildDatabase;
   readonly teamId: string;
+  /** The opponent of the fixture being forecast; without it the head-to-head component stays empty. */
+  readonly opponentTeamId?: string;
   readonly cutoff: string;
   readonly configVersion: string;
   readonly configHash: string;
@@ -126,8 +128,9 @@ export async function runEvidenceRebuild(input: EvidenceRebuildInput) {
     if (existing?.state === "PUBLISHED") return { state: "PUBLISHED" as const, buildId: existing.id, visibleBuildId: existing.id };
 
     const matches = await transaction.loadEligibleMatches(input.teamId, key.cutoff, LATEST_VISIBLE_RESULT_SQL);
-    const evidence = buildTeamEvidence({ teamId: input.teamId, asOf: key.cutoff, matches });
-    const build = existing ?? await transaction.createBuild({ id: randomUUID(), ...key, configVersion: input.configVersion, state: "BUILDING", ...(input.replayPlanId === undefined ? {} : { replayPlanId: input.replayPlanId }) });
+    const opponent = input.opponentTeamId === undefined ? {} : { opponentId: input.opponentTeamId };
+    const evidence = buildTeamEvidence({ teamId: input.teamId, asOf: key.cutoff, matches, ...opponent });
+    const build = existing ?? await transaction.createBuild({ id: randomUUID(), ...key, configVersion: input.configVersion, state: "BUILDING", ...(input.replayPlanId === undefined ? {} : { replayPlanId: input.replayPlanId }), ...(input.opponentTeamId === undefined ? {} : { opponentTeamId: input.opponentTeamId }) });
     for (const component of COMPONENT_KEYS) {
       const item = evidence[component];
       await transaction.stageComponent({ buildId: build.id, component, value: item.value, sampleSize: item.sampleSize, limitation: item.limitation, sourceTimes: item.sourceRefs });

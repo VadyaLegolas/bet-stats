@@ -13,7 +13,7 @@ findings:
     title: "Защита порта web от чужих сайтов обходится фреймом и подменой DNS"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Подсказка освобождения слота обещает новую запись, которую сервер обычно отклонит"
   - id: WR-07
     severity: warning
@@ -99,7 +99,7 @@ findings:
     severity: warning
     disposition: fixed
     title: "После переноса начала матча начавшаяся сделка снова становится изменяемой"
-open: 19
+open: 18
 total: 24
 recorded: 2026-11-30T05:55:00.000Z
 ---
@@ -110,7 +110,7 @@ recorded: 2026-11-30T05:55:00.000Z
 |---------|----------|-------------|--------|
 | WR-03 | warning | open | - |
 | WR-04 | warning | open | - |
-| WR-05 | warning | open | сужено до текста панели отмены |
+| WR-05 | warning | fixed | подсказка 4646967, панель отмены 52e1146 (quick 261130-c4p) |
 | WR-07 | warning | skipped | риск принят пользователем 2026-11-30 («Ничего, принять»), 16-SECURITY.md R-16-07 |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |

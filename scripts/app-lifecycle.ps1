@@ -153,14 +153,28 @@ if ($stale) {
 }
 
 Write-Host "1/5 Docker: PostgreSQL + Redis..."
+# Docker Desktop может ещё загружаться, когда лаунчер уже запущен. Явно ждём
+# движок и не глотаем ошибку `docker compose up` — иначе стек падает позже с
+# общим «не поднялся за отведённое время» без внятной причины.
+$dockerDeadline = (Get-Date).AddSeconds(120)
+do {
+  docker info *> $null
+  $dockerReady = $LASTEXITCODE -eq 0
+  if (-not $dockerReady) { Start-Sleep -Seconds 3 }
+} until ($dockerReady -or (Get-Date) -gt $dockerDeadline)
+if (-not $dockerReady) { throw "Docker не запущен: движок не отвечает за 120 с. Запустите Docker Desktop, дождитесь статуса Engine running и повторите." }
 docker compose -f infra\docker-compose.yml --env-file .env up -d | Out-Null
-$deadline = (Get-Date).AddSeconds(60)
+if ($LASTEXITCODE -ne 0) { throw "docker compose up завершился с ошибкой (код $LASTEXITCODE). Проверьте Docker Desktop и infra\docker-compose.yml." }
+$deadline = (Get-Date).AddSeconds(90)
 do {
   Start-Sleep -Seconds 2
-  docker compose -f infra\docker-compose.yml exec -T postgres pg_isready -U football_prediction | Out-Null
-  $ready = $LASTEXITCODE -eq 0
-} until ($ready -or (Get-Date) -gt $deadline)
-if (-not $ready) { throw "PostgreSQL не поднялся за 60 с" }
+  docker compose -f infra\docker-compose.yml exec -T postgres pg_isready -U football_prediction *> $null
+  $pgReady = $LASTEXITCODE -eq 0
+  docker compose -f infra\docker-compose.yml exec -T redis redis-cli ping *> $null
+  $redisReady = $LASTEXITCODE -eq 0
+} until (($pgReady -and $redisReady) -or (Get-Date) -gt $deadline)
+if (-not $pgReady) { throw "PostgreSQL не поднялся за 90 с" }
+if (-not $redisReady) { throw "Redis не поднялся за 90 с. Контейнер redis должен быть healthy: docker compose -f infra\docker-compose.yml ps" }
 
 # Сборка идёт раньше сида: seed-configured-leagues.mjs импортирует packages/database/dist,
 # которого на чистом клоне ещё нет.
@@ -180,7 +194,12 @@ Start-Process -FilePath "pwsh" -WindowStyle Hidden -ArgumentList "-NoProfile", "
 Write-Host "Жду готовности web и API (до 150 с)..."
 $webOk = Wait-Http $webPort "/" 150
 $apiOk = Wait-Http $apiPort "/fixtures/quota" 150
-if (-not ($webOk -and $apiOk)) { throw "Стек не поднялся за отведённое время. Лог: $log" }
+if (-not ($webOk -and $apiOk)) {
+  $down = @()
+  if (-not $webOk) { $down += "web(:$webPort)" }
+  if (-not $apiOk) { $down += "API(:$apiPort)" }
+  throw "Стек не поднялся за отведённое время: не отвечает $($down -join ', '). Лог: $log"
+}
 
 # Шлюз оператора подписывает /internal/operations* и replay-запросы для браузера
 # оператора. Запуск best-effort: сбой конфигурации (нет OPERATOR_BASIC_PASSWORD /

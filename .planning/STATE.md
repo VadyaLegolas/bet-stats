@@ -515,6 +515,7 @@ None yet.
 ### Roadmap Evolution
 
 - Phase 17 added: Team Strength Model Offline Check
+- Phase 17 executed inline (no GSD subagents, no separate verification): holdout verdict not passed, 1 of 12 conditions (BTTS Brier vs base rates, +0.00214 vs +0.00200)
 - Phase 6 edited: edited field: goal (MVP user-story framing; preserved nine completed plans)
 
 ## Deferred Items

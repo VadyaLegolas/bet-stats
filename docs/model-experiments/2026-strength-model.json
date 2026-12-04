@@ -1,0 +1,1329 @@
+{
+  "dataCommit": "e6744429ee395bc86f247348c6184bb08d4eb361",
+  "manifestSha256": "f4d767439e25e76a5c521685641fed218049ddb2a0abafdb915fcbf3a6802645",
+  "codeCommit": "7943449987c97dc4b63b4895be9c59935c650a7a",
+  "seasons": [
+    "2024-25",
+    "2025-26"
+  ],
+  "settings": {
+    "halfLifeDays": 180,
+    "ridge": 2
+  },
+  "seed": 20261204,
+  "resamples": 10000,
+  "verdict": {
+    "passed": false,
+    "conditions": [
+      {
+        "baseline": "base-rate",
+        "name": "ONE_X_TWO_BRIER",
+        "difference": {
+          "mean": -0.05955284968805956,
+          "lower": -0.06825044858100353,
+          "upper": -0.051022849937955174,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "base-rate",
+        "name": "ONE_X_TWO_LOG_LOSS",
+        "difference": {
+          "mean": -0.08402133939852609,
+          "lower": -0.09661262214908484,
+          "upper": -0.07156400478553697,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "base-rate",
+        "name": "OVER_UNDER_2_5_BRIER",
+        "difference": {
+          "mean": -0.0030851286072799923,
+          "lower": -0.0107808915040494,
+          "upper": 0.0045844633822412105,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "base-rate",
+        "name": "BTTS_BRIER",
+        "difference": {
+          "mean": 0.0021358270404316904,
+          "lower": -0.002950719191777301,
+          "upper": 0.00736741938044942,
+          "matches": 3483
+        },
+        "met": false
+      },
+      {
+        "baseline": "v1",
+        "name": "ONE_X_TWO_BRIER",
+        "difference": {
+          "mean": -0.023795180394432333,
+          "lower": -0.02962110054262838,
+          "upper": -0.018025458069254933,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "v1",
+        "name": "ONE_X_TWO_LOG_LOSS",
+        "difference": {
+          "mean": -0.033903430415082904,
+          "lower": -0.04235107716298604,
+          "upper": -0.025557575898183443,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "v1",
+        "name": "OVER_UNDER_2_5_BRIER",
+        "difference": {
+          "mean": -0.009368225141868677,
+          "lower": -0.016563055949643503,
+          "upper": -0.002050225970480246,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "v1",
+        "name": "BTTS_BRIER",
+        "difference": {
+          "mean": -0.0015891317823889853,
+          "lower": -0.006233037500660543,
+          "upper": 0.0031581920343162753,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "v2",
+        "name": "ONE_X_TWO_BRIER",
+        "difference": {
+          "mean": -0.024841560797099715,
+          "lower": -0.03073949309335736,
+          "upper": -0.018876962151084076,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "v2",
+        "name": "ONE_X_TWO_LOG_LOSS",
+        "difference": {
+          "mean": -0.03533184663924509,
+          "lower": -0.04388189053823457,
+          "upper": -0.026759484476142358,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "v2",
+        "name": "OVER_UNDER_2_5_BRIER",
+        "difference": {
+          "mean": -0.00936822514186867,
+          "lower": -0.01656305594964351,
+          "upper": -0.002050225970480256,
+          "matches": 3483
+        },
+        "met": true
+      },
+      {
+        "baseline": "v2",
+        "name": "BTTS_BRIER",
+        "difference": {
+          "mean": -0.0008186437652514621,
+          "lower": -0.005268089346970875,
+          "upper": 0.0037158950895052785,
+          "matches": 3483
+        },
+        "met": true
+      }
+    ]
+  },
+  "scores": [
+    {
+      "model": "strength",
+      "market": "ONE_X_TWO",
+      "brier": 0.5917178807179099,
+      "logLoss": 0.9919162521144542,
+      "matches": 3483
+    },
+    {
+      "model": "strength",
+      "market": "OVER_UNDER_2_5",
+      "brier": 0.491204433259328,
+      "logLoss": 0.6844602249484708,
+      "matches": 3483
+    },
+    {
+      "model": "strength",
+      "market": "BTTS",
+      "brier": 0.4972187421934249,
+      "logLoss": 0.690550068727424,
+      "matches": 3483
+    },
+    {
+      "model": "base-rate",
+      "market": "ONE_X_TWO",
+      "brier": 0.6512707304059707,
+      "logLoss": 1.075937591512981,
+      "matches": 3483
+    },
+    {
+      "model": "base-rate",
+      "market": "OVER_UNDER_2_5",
+      "brier": 0.4942895618666091,
+      "logLoss": 0.6874226493671144,
+      "matches": 3483
+    },
+    {
+      "model": "base-rate",
+      "market": "BTTS",
+      "brier": 0.4950829151529945,
+      "logLoss": 0.6882350362844932,
+      "matches": 3483
+    },
+    {
+      "model": "v1",
+      "market": "ONE_X_TWO",
+      "brier": 0.6155130611123422,
+      "logLoss": 1.0258196825295394,
+      "matches": 3483
+    },
+    {
+      "model": "v1",
+      "market": "OVER_UNDER_2_5",
+      "brier": 0.5005726584011976,
+      "logLoss": 0.6939214198754619,
+      "matches": 3483
+    },
+    {
+      "model": "v1",
+      "market": "BTTS",
+      "brier": 0.498807873975815,
+      "logLoss": 0.6919913448972336,
+      "matches": 3483
+    },
+    {
+      "model": "v2",
+      "market": "ONE_X_TWO",
+      "brier": 0.6165594415150107,
+      "logLoss": 1.0272480987537007,
+      "matches": 3483
+    },
+    {
+      "model": "v2",
+      "market": "OVER_UNDER_2_5",
+      "brier": 0.5005726584011976,
+      "logLoss": 0.6939214198754619,
+      "matches": 3483
+    },
+    {
+      "model": "v2",
+      "market": "BTTS",
+      "brier": 0.49803738595867797,
+      "logLoss": 0.6912078096857126,
+      "matches": 3483
+    },
+    {
+      "model": "v1-full-history",
+      "market": "ONE_X_TWO",
+      "brier": 0.6050726661624362,
+      "logLoss": 1.011518034527375,
+      "matches": 3483
+    },
+    {
+      "model": "v1-full-history",
+      "market": "OVER_UNDER_2_5",
+      "brier": 0.4982187019541442,
+      "logLoss": 0.6913694389416971,
+      "matches": 3483
+    },
+    {
+      "model": "v1-full-history",
+      "market": "BTTS",
+      "brier": 0.4976434100889464,
+      "logLoss": 0.6907769648574956,
+      "matches": 3483
+    },
+    {
+      "model": "v2-full-history",
+      "market": "ONE_X_TWO",
+      "brier": 0.606074883060858,
+      "logLoss": 1.0126626768385052,
+      "matches": 3483
+    },
+    {
+      "model": "v2-full-history",
+      "market": "OVER_UNDER_2_5",
+      "brier": 0.4982187019541442,
+      "logLoss": 0.6913694389416971,
+      "matches": 3483
+    },
+    {
+      "model": "v2-full-history",
+      "market": "BTTS",
+      "brier": 0.49683395716408757,
+      "logLoss": 0.6899538308959382,
+      "matches": 3483
+    }
+  ],
+  "differences": [
+    {
+      "baseline": "base-rate",
+      "market": "ONE_X_TWO",
+      "metric": "brier",
+      "deciding": true,
+      "mean": -0.05955284968805956,
+      "lower": -0.06825044858100353,
+      "upper": -0.051022849937955174,
+      "matches": 3483
+    },
+    {
+      "baseline": "base-rate",
+      "market": "ONE_X_TWO",
+      "metric": "logLoss",
+      "deciding": true,
+      "mean": -0.08402133939852609,
+      "lower": -0.09661262214908484,
+      "upper": -0.07156400478553697,
+      "matches": 3483
+    },
+    {
+      "baseline": "base-rate",
+      "market": "OVER_UNDER_2_5",
+      "metric": "brier",
+      "deciding": true,
+      "mean": -0.0030851286072799923,
+      "lower": -0.0107808915040494,
+      "upper": 0.0045844633822412105,
+      "matches": 3483
+    },
+    {
+      "baseline": "base-rate",
+      "market": "OVER_UNDER_2_5",
+      "metric": "logLoss",
+      "deciding": true,
+      "mean": -0.0029624244186411955,
+      "lower": -0.011084462867622585,
+      "upper": 0.005123586143348807,
+      "matches": 3483
+    },
+    {
+      "baseline": "base-rate",
+      "market": "BTTS",
+      "metric": "brier",
+      "deciding": true,
+      "mean": 0.0021358270404316904,
+      "lower": -0.002950719191777301,
+      "upper": 0.00736741938044942,
+      "matches": 3483
+    },
+    {
+      "baseline": "base-rate",
+      "market": "BTTS",
+      "metric": "logLoss",
+      "deciding": true,
+      "mean": 0.0023150324429303615,
+      "lower": -0.0029085895412219796,
+      "upper": 0.007675326077165035,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1",
+      "market": "ONE_X_TWO",
+      "metric": "brier",
+      "deciding": true,
+      "mean": -0.023795180394432333,
+      "lower": -0.02962110054262838,
+      "upper": -0.018025458069254933,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1",
+      "market": "ONE_X_TWO",
+      "metric": "logLoss",
+      "deciding": true,
+      "mean": -0.033903430415082904,
+      "lower": -0.04235107716298604,
+      "upper": -0.025557575898183443,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1",
+      "market": "OVER_UNDER_2_5",
+      "metric": "brier",
+      "deciding": true,
+      "mean": -0.009368225141868677,
+      "lower": -0.016563055949643503,
+      "upper": -0.002050225970480246,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1",
+      "market": "OVER_UNDER_2_5",
+      "metric": "logLoss",
+      "deciding": true,
+      "mean": -0.009461194926990914,
+      "lower": -0.01702142990687368,
+      "upper": -0.001748241075571703,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1",
+      "market": "BTTS",
+      "metric": "brier",
+      "deciding": true,
+      "mean": -0.0015891317823889853,
+      "lower": -0.006233037500660543,
+      "upper": 0.0031581920343162753,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1",
+      "market": "BTTS",
+      "metric": "logLoss",
+      "deciding": true,
+      "mean": -0.001441276169810013,
+      "lower": -0.006228821796260734,
+      "upper": 0.003439434130779841,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2",
+      "market": "ONE_X_TWO",
+      "metric": "brier",
+      "deciding": true,
+      "mean": -0.024841560797099715,
+      "lower": -0.03073949309335736,
+      "upper": -0.018876962151084076,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2",
+      "market": "ONE_X_TWO",
+      "metric": "logLoss",
+      "deciding": true,
+      "mean": -0.03533184663924509,
+      "lower": -0.04388189053823457,
+      "upper": -0.026759484476142358,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2",
+      "market": "OVER_UNDER_2_5",
+      "metric": "brier",
+      "deciding": true,
+      "mean": -0.00936822514186867,
+      "lower": -0.01656305594964351,
+      "upper": -0.002050225970480256,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2",
+      "market": "OVER_UNDER_2_5",
+      "metric": "logLoss",
+      "deciding": true,
+      "mean": -0.00946119492699092,
+      "lower": -0.01702142990687367,
+      "upper": -0.001748241075571703,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2",
+      "market": "BTTS",
+      "metric": "brier",
+      "deciding": true,
+      "mean": -0.0008186437652514621,
+      "lower": -0.005268089346970875,
+      "upper": 0.0037158950895052785,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2",
+      "market": "BTTS",
+      "metric": "logLoss",
+      "deciding": true,
+      "mean": -0.0006577409582888739,
+      "lower": -0.005229398675452238,
+      "upper": 0.004015714679248599,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1-full-history",
+      "market": "ONE_X_TWO",
+      "metric": "brier",
+      "deciding": false,
+      "mean": -0.013354785444526437,
+      "lower": -0.018345049217822287,
+      "upper": -0.008377768756800297,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1-full-history",
+      "market": "ONE_X_TWO",
+      "metric": "logLoss",
+      "deciding": false,
+      "mean": -0.019601782412921837,
+      "lower": -0.026876180343825565,
+      "upper": -0.012332933552273308,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1-full-history",
+      "market": "OVER_UNDER_2_5",
+      "metric": "brier",
+      "deciding": false,
+      "mean": -0.007014268694814525,
+      "lower": -0.014753059291034206,
+      "upper": 0.0006295780129637966,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1-full-history",
+      "market": "OVER_UNDER_2_5",
+      "metric": "logLoss",
+      "deciding": false,
+      "mean": -0.0069092139932271516,
+      "lower": -0.015070592305414776,
+      "upper": 0.0011347605256252437,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1-full-history",
+      "market": "BTTS",
+      "metric": "brier",
+      "deciding": false,
+      "mean": -0.00042466789552137634,
+      "lower": -0.0053744493513323876,
+      "upper": 0.0045238440016885486,
+      "matches": 3483
+    },
+    {
+      "baseline": "v1-full-history",
+      "market": "BTTS",
+      "metric": "logLoss",
+      "deciding": false,
+      "mean": -0.00022689613006820138,
+      "lower": -0.005322554152553059,
+      "upper": 0.004898517209995676,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2-full-history",
+      "market": "ONE_X_TWO",
+      "metric": "brier",
+      "deciding": false,
+      "mean": -0.014357002342946623,
+      "lower": -0.019504878954857332,
+      "upper": -0.009263941940191912,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2-full-history",
+      "market": "ONE_X_TWO",
+      "metric": "logLoss",
+      "deciding": false,
+      "mean": -0.020746424724050916,
+      "lower": -0.028225988505709208,
+      "upper": -0.013344383722852703,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2-full-history",
+      "market": "OVER_UNDER_2_5",
+      "metric": "brier",
+      "deciding": false,
+      "mean": -0.0070142686948145225,
+      "lower": -0.014753059291034203,
+      "upper": 0.000629578012963798,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2-full-history",
+      "market": "OVER_UNDER_2_5",
+      "metric": "logLoss",
+      "deciding": false,
+      "mean": -0.0069092139932271516,
+      "lower": -0.015070592305414762,
+      "upper": 0.0011347605256252463,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2-full-history",
+      "market": "BTTS",
+      "metric": "brier",
+      "deciding": false,
+      "mean": 0.0003847850293396188,
+      "lower": -0.0043758926757870055,
+      "upper": 0.0051217290667421094,
+      "matches": 3483
+    },
+    {
+      "baseline": "v2-full-history",
+      "market": "BTTS",
+      "metric": "logLoss",
+      "deciding": false,
+      "mean": 0.0005962378314873742,
+      "lower": -0.0043268759248147794,
+      "upper": 0.0054722246539516545,
+      "matches": 3483
+    }
+  ],
+  "breakdowns": [
+    {
+      "group": "лига de.1",
+      "model": "strength",
+      "brier": 0.5958510942499966,
+      "logLoss": 1.0006517557719754,
+      "matches": 612
+    },
+    {
+      "group": "лига de.1",
+      "model": "base-rate",
+      "brier": 0.6569143586929812,
+      "logLoss": 1.0835468441895397,
+      "matches": 612
+    },
+    {
+      "group": "лига de.1",
+      "model": "v1",
+      "brier": 0.62138570982848,
+      "logLoss": 1.0349194651574822,
+      "matches": 612
+    },
+    {
+      "group": "лига de.1",
+      "model": "v2",
+      "brier": 0.6245954638853308,
+      "logLoss": 1.039628838265297,
+      "matches": 612
+    },
+    {
+      "group": "лига de.1",
+      "model": "v1-full-history",
+      "brier": 0.6080428197682763,
+      "logLoss": 1.0167650697104753,
+      "matches": 612
+    },
+    {
+      "group": "лига de.1",
+      "model": "v2-full-history",
+      "brier": 0.6111856771715103,
+      "logLoss": 1.0207888636791511,
+      "matches": 612
+    },
+    {
+      "group": "лига en.1",
+      "model": "strength",
+      "brier": 0.6005704460416287,
+      "logLoss": 1.0029168776268689,
+      "matches": 760
+    },
+    {
+      "group": "лига en.1",
+      "model": "base-rate",
+      "brier": 0.6565396480088614,
+      "logLoss": 1.083370847445675,
+      "matches": 760
+    },
+    {
+      "group": "лига en.1",
+      "model": "v1",
+      "brier": 0.6213023681175689,
+      "logLoss": 1.033631009049504,
+      "matches": 760
+    },
+    {
+      "group": "лига en.1",
+      "model": "v2",
+      "brier": 0.621349111400119,
+      "logLoss": 1.0335336057745954,
+      "matches": 760
+    },
+    {
+      "group": "лига en.1",
+      "model": "v1-full-history",
+      "brier": 0.6177830571161089,
+      "logLoss": 1.0290715865350482,
+      "matches": 760
+    },
+    {
+      "group": "лига en.1",
+      "model": "v2-full-history",
+      "brier": 0.6177904298807698,
+      "logLoss": 1.0288743367384887,
+      "matches": 760
+    },
+    {
+      "group": "лига es.1",
+      "model": "strength",
+      "brier": 0.582048473222773,
+      "logLoss": 0.9800769647705037,
+      "matches": 750
+    },
+    {
+      "group": "лига es.1",
+      "model": "base-rate",
+      "brier": 0.6405230456012434,
+      "logLoss": 1.0612951460124427,
+      "matches": 750
+    },
+    {
+      "group": "лига es.1",
+      "model": "v1",
+      "brier": 0.6066503066586598,
+      "logLoss": 1.0142408039788189,
+      "matches": 750
+    },
+    {
+      "group": "лига es.1",
+      "model": "v2",
+      "brier": 0.6068067748085646,
+      "logLoss": 1.0144818878859458,
+      "matches": 750
+    },
+    {
+      "group": "лига es.1",
+      "model": "v1-full-history",
+      "brier": 0.5952149035127762,
+      "logLoss": 0.9988661192303039,
+      "matches": 750
+    },
+    {
+      "group": "лига es.1",
+      "model": "v2-full-history",
+      "brier": 0.5953726718482071,
+      "logLoss": 0.999085053303641,
+      "matches": 750
+    },
+    {
+      "group": "лига fr.1",
+      "model": "strength",
+      "brier": 0.5898594025127154,
+      "logLoss": 0.9894346683335938,
+      "matches": 611
+    },
+    {
+      "group": "лига fr.1",
+      "model": "base-rate",
+      "brier": 0.6405505621427485,
+      "logLoss": 1.059844387686586,
+      "matches": 611
+    },
+    {
+      "group": "лига fr.1",
+      "model": "v1",
+      "brier": 0.6057289685268074,
+      "logLoss": 1.0109836493481483,
+      "matches": 611
+    },
+    {
+      "group": "лига fr.1",
+      "model": "v2",
+      "brier": 0.6081194045698154,
+      "logLoss": 1.014723684726813,
+      "matches": 611
+    },
+    {
+      "group": "лига fr.1",
+      "model": "v1-full-history",
+      "brier": 0.5958971446061356,
+      "logLoss": 0.9978822922643463,
+      "matches": 611
+    },
+    {
+      "group": "лига fr.1",
+      "model": "v2-full-history",
+      "brier": 0.5985039966058465,
+      "logLoss": 1.0018037913028905,
+      "matches": 611
+    },
+    {
+      "group": "лига it.1",
+      "model": "strength",
+      "brier": 0.5905580266873295,
+      "logLoss": 0.9875017315414267,
+      "matches": 750
+    },
+    {
+      "group": "лига it.1",
+      "model": "base-rate",
+      "brier": 0.6608074084360014,
+      "logLoss": 1.0899491175348868,
+      "matches": 750
+    },
+    {
+      "group": "лига it.1",
+      "model": "v1",
+      "brier": 0.6216880105413761,
+      "logLoss": 1.0341440826140569,
+      "matches": 750
+    },
+    {
+      "group": "лига it.1",
+      "model": "v2",
+      "brier": 0.6217769985817139,
+      "logLoss": 1.0337455350260498,
+      "matches": 750
+    },
+    {
+      "group": "лига it.1",
+      "model": "v1-full-history",
+      "brier": 0.6071019121978767,
+      "logLoss": 1.0132093544442138,
+      "matches": 750
+    },
+    {
+      "group": "лига it.1",
+      "model": "v2-full-history",
+      "brier": 0.6069026810003832,
+      "logLoss": 1.0120278886290974,
+      "matches": 750
+    },
+    {
+      "group": "сезон 2024-25",
+      "model": "strength",
+      "brier": 0.5873959377935971,
+      "logLoss": 0.9851442781571177,
+      "matches": 1732
+    },
+    {
+      "group": "сезон 2024-25",
+      "model": "base-rate",
+      "brier": 0.6536295944132909,
+      "logLoss": 1.078797592752959,
+      "matches": 1732
+    },
+    {
+      "group": "сезон 2024-25",
+      "model": "v1",
+      "brier": 0.6145948869774449,
+      "logLoss": 1.0245203065223263,
+      "matches": 1732
+    },
+    {
+      "group": "сезон 2024-25",
+      "model": "v2",
+      "brier": 0.6161943586048501,
+      "logLoss": 1.0268130435732474,
+      "matches": 1732
+    },
+    {
+      "group": "сезон 2024-25",
+      "model": "v1-full-history",
+      "brier": 0.6057770642439213,
+      "logLoss": 1.0123229786118053,
+      "matches": 1732
+    },
+    {
+      "group": "сезон 2024-25",
+      "model": "v2-full-history",
+      "brier": 0.6074236985684187,
+      "logLoss": 1.014452696069857,
+      "matches": 1732
+    },
+    {
+      "group": "сезон 2025-26",
+      "model": "strength",
+      "brier": 0.5959929264888463,
+      "logLoss": 0.9986147437729948,
+      "matches": 1751
+    },
+    {
+      "group": "сезон 2025-26",
+      "model": "base-rate",
+      "brier": 0.648937462295931,
+      "logLoss": 1.0731086239814875,
+      "matches": 1751
+    },
+    {
+      "group": "сезон 2025-26",
+      "model": "v1",
+      "brier": 0.6164212721926626,
+      "logLoss": 1.0271049590826469,
+      "matches": 1751
+    },
+    {
+      "group": "сезон 2025-26",
+      "model": "v2",
+      "brier": 0.6169205629315703,
+      "logLoss": 1.027678433175483,
+      "matches": 1751
+    },
+    {
+      "group": "сезон 2025-26",
+      "model": "v1-full-history",
+      "brier": 0.6043759114639033,
+      "logLoss": 1.0107218248447807,
+      "matches": 1751
+    },
+    {
+      "group": "сезон 2025-26",
+      "model": "v2-full-history",
+      "brier": 0.6047407034725658,
+      "logLoss": 1.0108920810025823,
+      "matches": 1751
+    },
+    {
+      "group": "первые пять туров",
+      "model": "strength",
+      "brier": 0.5796069420124237,
+      "logLoss": 0.9764172774046423,
+      "matches": 479
+    },
+    {
+      "group": "первые пять туров",
+      "model": "base-rate",
+      "brier": 0.6488074893211145,
+      "logLoss": 1.0721947032148702,
+      "matches": 479
+    },
+    {
+      "group": "первые пять туров",
+      "model": "v1",
+      "brier": 0.6405200995462285,
+      "logLoss": 1.0595821020280352,
+      "matches": 479
+    },
+    {
+      "group": "первые пять туров",
+      "model": "v2",
+      "brier": 0.6430369929131433,
+      "logLoss": 1.0645502749165319,
+      "matches": 479
+    },
+    {
+      "group": "первые пять туров",
+      "model": "v1-full-history",
+      "brier": 0.5966576465358392,
+      "logLoss": 1.0002502910005262,
+      "matches": 479
+    },
+    {
+      "group": "первые пять туров",
+      "model": "v2-full-history",
+      "brier": 0.598939880473632,
+      "logLoss": 1.003596383088449,
+      "matches": 479
+    },
+    {
+      "group": "после пяти туров",
+      "model": "strength",
+      "brier": 0.5936490190800695,
+      "logLoss": 0.9943876265771686,
+      "matches": 3004
+    },
+    {
+      "group": "после пяти туров",
+      "model": "base-rate",
+      "brier": 0.6516635042007923,
+      "logLoss": 1.0765344102529226,
+      "matches": 3004
+    },
+    {
+      "group": "после пяти туров",
+      "model": "v1",
+      "brier": 0.6115255872741824,
+      "logLoss": 1.0204361276228195,
+      "matches": 3004
+    },
+    {
+      "group": "после пяти туров",
+      "model": "v2",
+      "brier": 0.6123374884125783,
+      "logLoss": 1.0213001152710126,
+      "matches": 3004
+    },
+    {
+      "group": "после пяти туров",
+      "model": "v1-full-history",
+      "brier": 0.6064144752174095,
+      "logLoss": 1.013314721993874,
+      "matches": 3004
+    },
+    {
+      "group": "после пяти туров",
+      "model": "v2-full-history",
+      "brier": 0.6072125882004314,
+      "logLoss": 1.0141083341974517,
+      "matches": 3004
+    }
+  ],
+  "calibration": [
+    {
+      "model": "strength",
+      "bins": [
+        {
+          "from": 0,
+          "to": 0.1,
+          "count": 228,
+          "predicted": 0.07451001846905532,
+          "observed": 0.06578947368421052
+        },
+        {
+          "from": 0.1,
+          "to": 0.2,
+          "count": 1408,
+          "predicted": 0.16083678312713393,
+          "observed": 0.15696022727272727
+        },
+        {
+          "from": 0.2,
+          "to": 0.3,
+          "count": 4045,
+          "predicted": 0.25259965269992435,
+          "observed": 0.2558714462299135
+        },
+        {
+          "from": 0.3,
+          "to": 0.4,
+          "count": 1863,
+          "predicted": 0.34292056338811433,
+          "observed": 0.3344068706387547
+        },
+        {
+          "from": 0.4,
+          "to": 0.5,
+          "count": 1229,
+          "predicted": 0.44790149482555575,
+          "observed": 0.44914564686737185
+        },
+        {
+          "from": 0.5,
+          "to": 0.6,
+          "count": 879,
+          "predicted": 0.5463828597382536,
+          "observed": 0.5415244596131968
+        },
+        {
+          "from": 0.6,
+          "to": 0.7,
+          "count": 522,
+          "predicted": 0.644927244652055,
+          "observed": 0.6590038314176245
+        },
+        {
+          "from": 0.7,
+          "to": 0.8,
+          "count": 203,
+          "predicted": 0.7441260923593371,
+          "observed": 0.7684729064039408
+        },
+        {
+          "from": 0.8,
+          "to": 0.9,
+          "count": 69,
+          "predicted": 0.8372158450175156,
+          "observed": 0.8405797101449275
+        },
+        {
+          "from": 0.9,
+          "to": 1,
+          "count": 3,
+          "predicted": 0.9026459229119105,
+          "observed": 1
+        }
+      ]
+    },
+    {
+      "model": "base-rate",
+      "bins": [
+        {
+          "from": 0.2,
+          "to": 0.3,
+          "count": 4750,
+          "predicted": 0.2634125121130047,
+          "observed": 0.2677894736842105
+        },
+        {
+          "from": 0.3,
+          "to": 0.4,
+          "count": 2449,
+          "predicted": 0.33067960606651886,
+          "observed": 0.3274806043282973
+        },
+        {
+          "from": 0.4,
+          "to": 0.5,
+          "count": 3250,
+          "predicted": 0.43752498837117676,
+          "observed": 0.43353846153846154
+        }
+      ]
+    },
+    {
+      "model": "v1",
+      "bins": [
+        {
+          "from": 0.1,
+          "to": 0.2,
+          "count": 448,
+          "predicted": 0.17141754087997815,
+          "observed": 0.109375
+        },
+        {
+          "from": 0.2,
+          "to": 0.3,
+          "count": 5109,
+          "predicted": 0.25716343696859695,
+          "observed": 0.24603640634174986
+        },
+        {
+          "from": 0.3,
+          "to": 0.4,
+          "count": 2116,
+          "predicted": 0.3491147133355644,
+          "observed": 0.3534971644612476
+        },
+        {
+          "from": 0.4,
+          "to": 0.5,
+          "count": 1740,
+          "predicted": 0.4440579110191328,
+          "observed": 0.4511494252873563
+        },
+        {
+          "from": 0.5,
+          "to": 0.6,
+          "count": 818,
+          "predicted": 0.5424320706218082,
+          "observed": 0.6039119804400978
+        },
+        {
+          "from": 0.6,
+          "to": 0.7,
+          "count": 218,
+          "predicted": 0.6296330727211907,
+          "observed": 0.6880733944954128
+        }
+      ]
+    },
+    {
+      "model": "v2",
+      "bins": [
+        {
+          "from": 0.1,
+          "to": 0.2,
+          "count": 525,
+          "predicted": 0.16988878298481663,
+          "observed": 0.11619047619047619
+        },
+        {
+          "from": 0.2,
+          "to": 0.3,
+          "count": 4789,
+          "predicted": 0.26222231592357675,
+          "observed": 0.24994779703487158
+        },
+        {
+          "from": 0.3,
+          "to": 0.4,
+          "count": 2519,
+          "predicted": 0.34343517345855157,
+          "observed": 0.3445811830091306
+        },
+        {
+          "from": 0.4,
+          "to": 0.5,
+          "count": 1661,
+          "predicted": 0.4444756658122915,
+          "observed": 0.45454545454545453
+        },
+        {
+          "from": 0.5,
+          "to": 0.6,
+          "count": 758,
+          "predicted": 0.5421576962134459,
+          "observed": 0.6160949868073878
+        },
+        {
+          "from": 0.6,
+          "to": 0.7,
+          "count": 197,
+          "predicted": 0.627831986745478,
+          "observed": 0.6852791878172588
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-23",
+      "home": "Real Betis",
+      "away": "Valencia",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-23",
+      "home": "Como",
+      "away": "Inter",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-23",
+      "home": "Napoli",
+      "away": "Cagliari",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-24",
+      "home": "Alavés",
+      "away": "Osasuna",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-24",
+      "home": "Espanyol",
+      "away": "Las Palmas",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-24",
+      "home": "Getafe",
+      "away": "Celta de Vigo",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-24",
+      "home": "Leganés",
+      "away": "Real Valladolid",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-24",
+      "home": "Rayo Vallecano",
+      "away": "Mallorca",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-24",
+      "home": "Real Madrid",
+      "away": "Real Sociedad",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-24",
+      "home": "Bologna",
+      "away": "Genoa",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-24",
+      "home": "Milan",
+      "away": "Monza",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-25",
+      "home": "Athletic Club",
+      "away": "Barcelona",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-25",
+      "home": "Girona",
+      "away": "Atlético Madrid",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "es.1",
+      "season": "2024-25",
+      "date": "2025-05-25",
+      "home": "Villarreal",
+      "away": "Sevilla",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-25",
+      "home": "Atalanta",
+      "away": "Parma",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-25",
+      "home": "Empoli",
+      "away": "Hellas Verona",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-25",
+      "home": "Lazio",
+      "away": "Lecce",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-25",
+      "home": "Torino",
+      "away": "Roma",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-25",
+      "home": "Udinese",
+      "away": "Fiorentina",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "it.1",
+      "season": "2024-25",
+      "date": "2025-05-25",
+      "home": "Venezia",
+      "away": "Juventus",
+      "reason": "NO_SCORE"
+    },
+    {
+      "league": "fr.1",
+      "season": "2025-26",
+      "date": "2026-05-17",
+      "home": "Nantes",
+      "away": "Toulouse",
+      "reason": "CANCELLED"
+    }
+  ]
+}

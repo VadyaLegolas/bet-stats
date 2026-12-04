@@ -73,10 +73,10 @@
 
 ### Team Strength Model (STRENGTH)
 
-- [ ] **STRENGTH-01**: An operator can rebuild the open top-five history from a pinned commit with verified file hashes and explicit team aliases.
-- [ ] **STRENGTH-02**: A deterministic, leakage-safe team attack/defence strength model exists in the domain without being reachable from product code.
-- [ ] **STRENGTH-03**: An operator can run a walk-forward comparison of the new model, base rates, V1 and V2 on identical matches, tuning parameters only on tuning seasons.
-- [ ] **STRENGTH-04**: A single holdout run with committed parameters produces a report with a verdict against the declared criterion.
+- [x] **STRENGTH-01**: An operator can rebuild the open top-five history from a pinned commit with verified file hashes and explicit team aliases.
+- [x] **STRENGTH-02**: A deterministic, leakage-safe team attack/defence strength model exists in the domain without being reachable from product code.
+- [x] **STRENGTH-03**: An operator can run a walk-forward comparison of the new model, base rates, V1 and V2 on identical matches, tuning parameters only on tuning seasons.
+- [x] **STRENGTH-04**: A single holdout run with committed parameters produces a report with a verdict against the declared criterion.
 
 ## Future Requirements (deferred)
 
@@ -137,9 +137,9 @@ _Milestone v1.1 roadmap (2026-10-19): every requirement maps to exactly one phas
 | JRN-02 | Phase 16 | Complete |
 | JRN-03 | Phase 16 | Complete |
 | JRN-04 | Phase 16 | Complete |
-| STRENGTH-01 | Phase 17 | Pending |
-| STRENGTH-02 | Phase 17 | Pending |
-| STRENGTH-03 | Phase 17 | Pending |
-| STRENGTH-04 | Phase 17 | Pending |
+| STRENGTH-01 | Phase 17 | Complete |
+| STRENGTH-02 | Phase 17 | Complete |
+| STRENGTH-03 | Phase 17 | Complete |
+| STRENGTH-04 | Phase 17 | Complete |
 
 **Coverage: 39/39 v1.1 requirements mapped — no orphans, no duplicates.**

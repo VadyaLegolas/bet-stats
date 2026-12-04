@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./strength": {
+      "types": "./src/strength/index.ts",
+      "default": "./dist/strength/index.js"
     }
   },
   "files": [

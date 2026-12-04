@@ -20,3 +20,6 @@ artifacts/provider-probes/
 .next-e2e/
 .next-gate/
 .next-scanner/
+
+# Pinned open data for offline model experiments
+.cache/

@@ -5,10 +5,10 @@ current_phase: 16
 current_plan: Not started
 status: completed
 stopped_at: Phase 16 complete — all phases complete
-last_updated: "2026-11-30T14:47:12.354Z"
+last_updated: "2026-11-30T15:25:37.870Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 16 complete
-state_head: b1fffef63792dacfdee032444705b3664a513063
+state_head: 042a342d80633ace2fbf3a961d5252856c2e8cfc
 progress:
   total_phases: 10
   completed_phases: 9
@@ -511,6 +511,7 @@ None yet.
 | 261128-dkr | `.dockerignore`: локальные зависимости, сборки и env-файлы не попадают в operator-образ | 2026-11-28 | 61d7737 | [261128-dkr-add-dockerignore](./quick/261128-dkr-add-dockerignore/) |
 | 261130-j83 | Fix the security findings of the project review: dependencies, cross-site writes, readiness probes, worker runtimes | 2026-11-30 | 898bce6 | [261130-j83-security-fixes-from-project-review](./quick/261130-j83-security-fixes-from-project-review/) |
 | 261130-lx1 | Build team evidence against the fixture opponent so head-to-head meetings reach forecasts | 2026-11-30 | b1fffef | [261130-lx1-head-to-head-evidence-per-opponent](./quick/261130-lx1-head-to-head-evidence-per-opponent/) |
+| 73 | app-lifecycle.ps1 больше не падает с общим таймаутом при незапущенном Docker: ждёт движок до 120 с и бросает внятную ошибку, проверяет код возврата docker compose up, ждёт готовности и PostgreSQL, и Redis (90 с) и называет в ошибке готовности конкретный недоступный сервис; инцидент: движок Docker Desktop был не готов, compose-ошибка глоталась, стек поднялся позже — после исправления web/api/gateway и оба контейнера healthy | 2026-11-30 | 042a342 | — |
 
 ### Roadmap Evolution
 

@@ -14,7 +14,7 @@
     "lint": "turbo run lint",
     "test": "vitest run --project unit && pnpm --filter @bet-stats/web test",
     "model:compare": "node scripts/model-comparison.mjs",
-    "model:strength": "pnpm --filter @bet-stats/domain build && node scripts/strength-experiment/run.ts",
+    "model:strength": "pnpm --filter @bet-stats/domain --filter @bet-stats/database build && node scripts/strength-experiment/run.ts",
     "test:e2e": "playwright test",
     "test:integration": "vitest run --project integration",
     "//test:integration:docker": "comment key (JSON has no comments): the pnpm-run context is load-bearing - verify-release-integration.mjs resolves npm_execpath, which exists only under pnpm run",
@@ -26,6 +26,7 @@
     "verify:scanner": "playwright test -c playwright.scanner.config.ts tests/e2e/value-scanner.spec.ts"
   },
   "devDependencies": {
+    "@bet-stats/database": "workspace:*",
     "@bet-stats/domain": "workspace:*",
     "@axe-core/playwright": "4.13.0",
     "@playwright/test": "1.62.1",

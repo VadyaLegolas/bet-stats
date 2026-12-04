@@ -82,9 +82,9 @@ export function goalsFor(fitted: ReturnType<typeof fitAt>, home: string, away: s
   return predictGoals({ ...fitted.fit, teams: withFallback }, home, away, NEUTRAL);
 }
 
-export function predictStrength(input: { matches: readonly Match[]; seasons: readonly string[]; settings: Settings }): Prediction[] {
+export function predictStrength(input: { matches: readonly Match[]; seasons: readonly string[]; settings: Settings; only?: (match: Match) => boolean }): Prediction[] {
   const states = new Map(LEAGUES.map((league) => [league, leagueState(input.matches, league)]));
-  const evaluated = input.matches.filter((match) => input.seasons.includes(match.season));
+  const evaluated = input.matches.filter((match) => input.seasons.includes(match.season) && (input.only?.(match) ?? true));
   const dates = [...new Set(evaluated.map((match) => match.date))].sort();
   const predictions: Prediction[] = [];
   for (const date of dates) {

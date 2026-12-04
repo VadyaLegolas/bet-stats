@@ -5,10 +5,10 @@ current_phase: 16
 current_plan: Not started
 status: completed
 stopped_at: Phase 16 complete — all phases complete
-last_updated: "2026-11-30T14:47:12.354Z"
+last_updated: "2026-12-04T23:24:42.058Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 16 complete
-state_head: b1fffef63792dacfdee032444705b3664a513063
+state_head: 49bd2f10ceff1c2c3d077b87c2f7458e939bce21
 progress:
   total_phases: 10
   completed_phases: 9
@@ -511,6 +511,7 @@ None yet.
 | 261128-dkr | `.dockerignore`: локальные зависимости, сборки и env-файлы не попадают в operator-образ | 2026-11-28 | 61d7737 | [261128-dkr-add-dockerignore](./quick/261128-dkr-add-dockerignore/) |
 | 261130-j83 | Fix the security findings of the project review: dependencies, cross-site writes, readiness probes, worker runtimes | 2026-11-30 | 898bce6 | [261130-j83-security-fixes-from-project-review](./quick/261130-j83-security-fixes-from-project-review/) |
 | 261130-lx1 | Build team evidence against the fixture opponent so head-to-head meetings reach forecasts | 2026-11-30 | b1fffef | [261130-lx1-head-to-head-evidence-per-opponent](./quick/261130-lx1-head-to-head-evidence-per-opponent/) |
+| 261205-0kh | Report strength model forecasts for upcoming matches and move the recheck to the full season | 2026-12-05 | 49bd2f1 | [261205-0kh-strength-upcoming-report](./quick/261205-0kh-strength-upcoming-report/) |
 
 ### Roadmap Evolution
 

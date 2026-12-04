@@ -79,6 +79,12 @@ describe("methodology design markup", () => {
   const markup = renderToStaticMarkup(createElement(MethodologyPage));
   const ids = ["inputs", "dixon-coles", "what-is-excluded", "confidence", "limitations", "evaluation", "calibration", "extended-markets", "clv", "journal", "responsible-use", "change-history"];
 
+  it("promises no head-to-head minimum that the model does not apply", () => {
+    const text = normalise(stripTags(markup));
+    expect(text).toContain("Личные встречи учитываются начиная с одной.");
+    expect(text).not.toMatch(/личные встречи \d/);
+  });
+
   it("is a full-width page column with deck paragraphs", () => {
     expect(markup.startsWith('<article class="page-column"><h1>Как работают прогнозы</h1>')).toBe(true);
     expect(markup.match(/<p class="page-deck">/g)?.length).toBe(2);

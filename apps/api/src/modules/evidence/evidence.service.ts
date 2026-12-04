@@ -255,12 +255,36 @@ export async function loadEvidenceTrace(lookup: EvidenceDisplayLookup | null, pr
 @Injectable()
 export class EvidenceService implements OnModuleDestroy {
   private readonly database: PrismaClient | null = process.env.DATABASE_URL ? createPrismaClient(process.env.DATABASE_URL) : null;
-  private readonly repository: EvidenceRepository = {
-    findPublished: async (teamId, cutoff) => {
-      if (!this.database) return null;
-      return this.database.evidenceBuild.findFirst({ where: { teamId, cutoff: { lte: new Date(cutoff) }, state: "PUBLISHED" }, include: { components: true }, orderBy: [{ cutoff: "desc" }, { publishedAt: "desc" }] }) as Promise<PublishedEvidenceBuild | null>;
-    },
-  };
+  /**
+   * The newest published build for the team. With an opponent, a build made for that opponent (or without one) wins.
+   * Failing that the team's newest build is still shown, but head-to-head meetings are returned only when they belong
+   * to the requested opponent.
+   */
+  private repositoryFor(opponentTeamId: string | undefined): EvidenceRepository {
+    return {
+      findPublished: async (teamId, cutoff) => {
+        const database = this.database;
+        if (!database) return null;
+        const newest = (opponent: object) => database.evidenceBuild.findFirst({ where: { teamId, cutoff: { lte: new Date(cutoff) }, state: "PUBLISHED", ...opponent }, include: { components: true }, orderBy: [{ cutoff: "desc" }, { publishedAt: "desc" }] });
+        const build = (opponentTeamId === undefined ? null : await newest({ OR: [{ opponentTeamId }, { opponentTeamId: null }] })) ?? await newest({});
+        if (!build) return null;
+        if (!build.opponentTeamId || build.opponentTeamId === opponentTeamId) return build as unknown as PublishedEvidenceBuild;
+        const components = build.components.map((component) => component.component === "h2h" ? { ...component, value: null, sampleSize: 0, limitation: "NO_ELIGIBLE_HISTORY", sourceTimes: [] } : component);
+        return { ...build, components } as unknown as PublishedEvidenceBuild;
+      },
+    };
+  }
+  /** The other side of the fixture; undefined when there is no fixture, the team is not in it, or the read fails. */
+  private async opponentIn(fixtureId: string | undefined, teamId: string): Promise<string | undefined> {
+    if (!this.database || !fixtureId) return undefined;
+    try {
+      const fixture = await this.database.fixture.findUnique({ where: { id: fixtureId }, select: { homeTeamId: true, awayTeamId: true } });
+      if (fixture?.homeTeamId === teamId) return fixture.awayTeamId;
+      return fixture?.awayTeamId === teamId ? fixture.homeTeamId : undefined;
+    } catch {
+      return undefined;
+    }
+  }
   async onModuleDestroy(): Promise<void> { await this.database?.$disconnect(); }
   private displayLookup(): EvidenceDisplayLookup | null {
     const database = this.database;
@@ -282,7 +306,7 @@ export class EvidenceService implements OnModuleDestroy {
     };
   }
   async get(teamId: string, asOf?: string, fixtureId?: string): Promise<EvidenceResponse> {
-    const projection = await resolveTeamEvidence({ teamId, asOf }, this.repository);
+    const projection = await resolveTeamEvidence({ teamId, asOf }, this.repositoryFor(await this.opponentIn(fixtureId, teamId)));
     const lookup = this.displayLookup();
     const display = await loadEvidenceDisplay(lookup, teamId, fixtureId);
     const fixtureLabels = await loadEvidenceFixtureLabels(lookup, projection);

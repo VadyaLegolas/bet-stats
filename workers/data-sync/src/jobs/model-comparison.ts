@@ -299,15 +299,17 @@ export async function listComparisonFixtures(database: FixtureReader, params: Re
   const teamIds = [...new Set(rows.flatMap((row) => [row.homeTeamId, row.awayTeamId]))];
   const cutoffs = [...new Set(rows.map((row) => cutoffOf(row.kickoffUtc)))].map((ms) => new Date(ms));
   // Exact equality of the cutoff: an earlier build is what makes verifyEvidence fail with EVIDENCE_CUTOFF_MISMATCH.
-  const builds = await database.evidenceBuild.findMany({ where: { state: "PUBLISHED", teamId: { in: teamIds }, cutoff: { in: cutoffs } }, select: { teamId: true, cutoff: true } });
-  const published = new Set(builds.map((build) => `${build.teamId}|${build.cutoff.getTime()}`));
+  const builds = await database.evidenceBuild.findMany({ where: { state: "PUBLISHED", teamId: { in: teamIds }, cutoff: { in: cutoffs } }, select: { teamId: true, opponentTeamId: true, cutoff: true } });
+  const published = new Set(builds.map((build) => `${build.teamId}|${build.opponentTeamId ?? ""}|${build.cutoff.getTime()}`));
+  // The forecast repository accepts a build made for this opponent or one made without an opponent.
+  const hasBuild = (teamId: string, opponentTeamId: string, cutoff: number) => published.has(`${teamId}|${opponentTeamId}|${cutoff}`) || published.has(`${teamId}||${cutoff}`);
   return rows.map((row) => {
     const cutoff = cutoffOf(row.kickoffUtc);
     return {
       id: row.id,
       kickoffUtc: row.kickoffUtc,
       resultVersions: row.resultVersions,
-      hasEvidenceAtCutoff: published.has(`${row.homeTeamId}|${cutoff}`) && published.has(`${row.awayTeamId}|${cutoff}`),
+      hasEvidenceAtCutoff: hasBuild(row.homeTeamId, row.awayTeamId, cutoff) && hasBuild(row.awayTeamId, row.homeTeamId, cutoff),
     };
   });
 }

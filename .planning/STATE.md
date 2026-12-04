@@ -5,10 +5,10 @@ current_phase: 16
 current_plan: Not started
 status: completed
 stopped_at: Phase 16 complete — all phases complete
-last_updated: "2026-11-30T13:39:38.409Z"
+last_updated: "2026-11-30T14:47:12.354Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 16 complete
-state_head: 898bce60198e2876b3e22f30806b0863c995c1a7
+state_head: b1fffef63792dacfdee032444705b3664a513063
 progress:
   total_phases: 10
   completed_phases: 9
@@ -510,9 +510,11 @@ None yet.
 | 261128-opc | Operator compose передаёт ключ API-Football и ELIGIBILITY_* fail-closed; образ снова собирается | 2026-11-28 | fbbf1e7 | [261128-opc-operator-compose-fail-closed-env](./quick/261128-opc-operator-compose-fail-closed-env/) |
 | 261128-dkr | `.dockerignore`: локальные зависимости, сборки и env-файлы не попадают в operator-образ | 2026-11-28 | 61d7737 | [261128-dkr-add-dockerignore](./quick/261128-dkr-add-dockerignore/) |
 | 261130-j83 | Fix the security findings of the project review: dependencies, cross-site writes, readiness probes, worker runtimes | 2026-11-30 | 898bce6 | [261130-j83-security-fixes-from-project-review](./quick/261130-j83-security-fixes-from-project-review/) |
+| 261130-lx1 | Build team evidence against the fixture opponent so head-to-head meetings reach forecasts | 2026-11-30 | b1fffef | [261130-lx1-head-to-head-evidence-per-opponent](./quick/261130-lx1-head-to-head-evidence-per-opponent/) |
 
 ### Roadmap Evolution
 
+- Phase 17 added: Team Strength Model Offline Check
 - Phase 6 edited: edited field: goal (MVP user-story framing; preserved nine completed plans)
 
 ## Deferred Items

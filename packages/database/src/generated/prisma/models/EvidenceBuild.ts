@@ -27,6 +27,7 @@ export type AggregateEvidenceBuild = {
 export type EvidenceBuildMinAggregateOutputType = {
   id: string | null
   teamId: string | null
+  opponentTeamId: string | null
   cutoff: Date | null
   configVersion: string | null
   configHash: string | null
@@ -40,6 +41,7 @@ export type EvidenceBuildMinAggregateOutputType = {
 export type EvidenceBuildMaxAggregateOutputType = {
   id: string | null
   teamId: string | null
+  opponentTeamId: string | null
   cutoff: Date | null
   configVersion: string | null
   configHash: string | null
@@ -53,6 +55,7 @@ export type EvidenceBuildMaxAggregateOutputType = {
 export type EvidenceBuildCountAggregateOutputType = {
   id: number
   teamId: number
+  opponentTeamId: number
   cutoff: number
   configVersion: number
   configHash: number
@@ -68,6 +71,7 @@ export type EvidenceBuildCountAggregateOutputType = {
 export type EvidenceBuildMinAggregateInputType = {
   id?: true
   teamId?: true
+  opponentTeamId?: true
   cutoff?: true
   configVersion?: true
   configHash?: true
@@ -81,6 +85,7 @@ export type EvidenceBuildMinAggregateInputType = {
 export type EvidenceBuildMaxAggregateInputType = {
   id?: true
   teamId?: true
+  opponentTeamId?: true
   cutoff?: true
   configVersion?: true
   configHash?: true
@@ -94,6 +99,7 @@ export type EvidenceBuildMaxAggregateInputType = {
 export type EvidenceBuildCountAggregateInputType = {
   id?: true
   teamId?: true
+  opponentTeamId?: true
   cutoff?: true
   configVersion?: true
   configHash?: true
@@ -180,6 +186,7 @@ export type EvidenceBuildGroupByArgs<ExtArgs extends runtime.Types.Extensions.In
 export type EvidenceBuildGroupByOutputType = {
   id: string
   teamId: string
+  opponentTeamId: string | null
   cutoff: Date
   configVersion: string
   configHash: string
@@ -214,6 +221,7 @@ export type EvidenceBuildWhereInput = {
   NOT?: Prisma.EvidenceBuildWhereInput | Prisma.EvidenceBuildWhereInput[]
   id?: Prisma.StringFilter<"EvidenceBuild"> | string
   teamId?: Prisma.StringFilter<"EvidenceBuild"> | string
+  opponentTeamId?: Prisma.StringNullableFilter<"EvidenceBuild"> | string | null
   cutoff?: Prisma.DateTimeFilter<"EvidenceBuild"> | Date | string
   configVersion?: Prisma.StringFilter<"EvidenceBuild"> | string
   configHash?: Prisma.StringFilter<"EvidenceBuild"> | string
@@ -230,6 +238,7 @@ export type EvidenceBuildWhereInput = {
 export type EvidenceBuildOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   teamId?: Prisma.SortOrder
+  opponentTeamId?: Prisma.SortOrderInput | Prisma.SortOrder
   cutoff?: Prisma.SortOrder
   configVersion?: Prisma.SortOrder
   configHash?: Prisma.SortOrder
@@ -250,6 +259,7 @@ export type EvidenceBuildWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.EvidenceBuildWhereInput[]
   NOT?: Prisma.EvidenceBuildWhereInput | Prisma.EvidenceBuildWhereInput[]
   teamId?: Prisma.StringFilter<"EvidenceBuild"> | string
+  opponentTeamId?: Prisma.StringNullableFilter<"EvidenceBuild"> | string | null
   cutoff?: Prisma.DateTimeFilter<"EvidenceBuild"> | Date | string
   configVersion?: Prisma.StringFilter<"EvidenceBuild"> | string
   configHash?: Prisma.StringFilter<"EvidenceBuild"> | string
@@ -266,6 +276,7 @@ export type EvidenceBuildWhereUniqueInput = Prisma.AtLeast<{
 export type EvidenceBuildOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   teamId?: Prisma.SortOrder
+  opponentTeamId?: Prisma.SortOrderInput | Prisma.SortOrder
   cutoff?: Prisma.SortOrder
   configVersion?: Prisma.SortOrder
   configHash?: Prisma.SortOrder
@@ -285,6 +296,7 @@ export type EvidenceBuildScalarWhereWithAggregatesInput = {
   NOT?: Prisma.EvidenceBuildScalarWhereWithAggregatesInput | Prisma.EvidenceBuildScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"EvidenceBuild"> | string
   teamId?: Prisma.StringWithAggregatesFilter<"EvidenceBuild"> | string
+  opponentTeamId?: Prisma.StringNullableWithAggregatesFilter<"EvidenceBuild"> | string | null
   cutoff?: Prisma.DateTimeWithAggregatesFilter<"EvidenceBuild"> | Date | string
   configVersion?: Prisma.StringWithAggregatesFilter<"EvidenceBuild"> | string
   configHash?: Prisma.StringWithAggregatesFilter<"EvidenceBuild"> | string
@@ -298,6 +310,7 @@ export type EvidenceBuildScalarWhereWithAggregatesInput = {
 export type EvidenceBuildCreateInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -312,6 +325,7 @@ export type EvidenceBuildCreateInput = {
 export type EvidenceBuildUncheckedCreateInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -326,6 +340,7 @@ export type EvidenceBuildUncheckedCreateInput = {
 export type EvidenceBuildUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -340,6 +355,7 @@ export type EvidenceBuildUpdateInput = {
 export type EvidenceBuildUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -354,6 +370,7 @@ export type EvidenceBuildUncheckedUpdateInput = {
 export type EvidenceBuildCreateManyInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -367,6 +384,7 @@ export type EvidenceBuildCreateManyInput = {
 export type EvidenceBuildUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -378,6 +396,7 @@ export type EvidenceBuildUpdateManyMutationInput = {
 export type EvidenceBuildUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -408,6 +427,7 @@ export type EvidenceBuildTeamIdCutoffConfigHashSyncRunIdCompoundUniqueInput = {
 export type EvidenceBuildCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   teamId?: Prisma.SortOrder
+  opponentTeamId?: Prisma.SortOrder
   cutoff?: Prisma.SortOrder
   configVersion?: Prisma.SortOrder
   configHash?: Prisma.SortOrder
@@ -421,6 +441,7 @@ export type EvidenceBuildCountOrderByAggregateInput = {
 export type EvidenceBuildMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   teamId?: Prisma.SortOrder
+  opponentTeamId?: Prisma.SortOrder
   cutoff?: Prisma.SortOrder
   configVersion?: Prisma.SortOrder
   configHash?: Prisma.SortOrder
@@ -434,6 +455,7 @@ export type EvidenceBuildMaxOrderByAggregateInput = {
 export type EvidenceBuildMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   teamId?: Prisma.SortOrder
+  opponentTeamId?: Prisma.SortOrder
   cutoff?: Prisma.SortOrder
   configVersion?: Prisma.SortOrder
   configHash?: Prisma.SortOrder
@@ -554,6 +576,7 @@ export type EvidenceBuildUpdateOneRequiredWithoutComponentsNestedInput = {
 export type EvidenceBuildCreateWithoutReplayPlanInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -567,6 +590,7 @@ export type EvidenceBuildCreateWithoutReplayPlanInput = {
 export type EvidenceBuildUncheckedCreateWithoutReplayPlanInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -609,6 +633,7 @@ export type EvidenceBuildScalarWhereInput = {
   NOT?: Prisma.EvidenceBuildScalarWhereInput | Prisma.EvidenceBuildScalarWhereInput[]
   id?: Prisma.StringFilter<"EvidenceBuild"> | string
   teamId?: Prisma.StringFilter<"EvidenceBuild"> | string
+  opponentTeamId?: Prisma.StringNullableFilter<"EvidenceBuild"> | string | null
   cutoff?: Prisma.DateTimeFilter<"EvidenceBuild"> | Date | string
   configVersion?: Prisma.StringFilter<"EvidenceBuild"> | string
   configHash?: Prisma.StringFilter<"EvidenceBuild"> | string
@@ -622,6 +647,7 @@ export type EvidenceBuildScalarWhereInput = {
 export type EvidenceBuildCreateWithoutSyncRunInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -635,6 +661,7 @@ export type EvidenceBuildCreateWithoutSyncRunInput = {
 export type EvidenceBuildUncheckedCreateWithoutSyncRunInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -674,6 +701,7 @@ export type EvidenceBuildUpdateManyWithWhereWithoutSyncRunInput = {
 export type EvidenceBuildCreateWithoutComponentsInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -687,6 +715,7 @@ export type EvidenceBuildCreateWithoutComponentsInput = {
 export type EvidenceBuildUncheckedCreateWithoutComponentsInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -716,6 +745,7 @@ export type EvidenceBuildUpdateToOneWithWhereWithoutComponentsInput = {
 export type EvidenceBuildUpdateWithoutComponentsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -729,6 +759,7 @@ export type EvidenceBuildUpdateWithoutComponentsInput = {
 export type EvidenceBuildUncheckedUpdateWithoutComponentsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -742,6 +773,7 @@ export type EvidenceBuildUncheckedUpdateWithoutComponentsInput = {
 export type EvidenceBuildCreateManyReplayPlanInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -754,6 +786,7 @@ export type EvidenceBuildCreateManyReplayPlanInput = {
 export type EvidenceBuildUpdateWithoutReplayPlanInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -767,6 +800,7 @@ export type EvidenceBuildUpdateWithoutReplayPlanInput = {
 export type EvidenceBuildUncheckedUpdateWithoutReplayPlanInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -780,6 +814,7 @@ export type EvidenceBuildUncheckedUpdateWithoutReplayPlanInput = {
 export type EvidenceBuildUncheckedUpdateManyWithoutReplayPlanInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -792,6 +827,7 @@ export type EvidenceBuildUncheckedUpdateManyWithoutReplayPlanInput = {
 export type EvidenceBuildCreateManySyncRunInput = {
   id?: string
   teamId: string
+  opponentTeamId?: string | null
   cutoff: Date | string
   configVersion: string
   configHash: string
@@ -804,6 +840,7 @@ export type EvidenceBuildCreateManySyncRunInput = {
 export type EvidenceBuildUpdateWithoutSyncRunInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -817,6 +854,7 @@ export type EvidenceBuildUpdateWithoutSyncRunInput = {
 export type EvidenceBuildUncheckedUpdateWithoutSyncRunInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -830,6 +868,7 @@ export type EvidenceBuildUncheckedUpdateWithoutSyncRunInput = {
 export type EvidenceBuildUncheckedUpdateManyWithoutSyncRunInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   teamId?: Prisma.StringFieldUpdateOperationsInput | string
+  opponentTeamId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   cutoff?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   configVersion?: Prisma.StringFieldUpdateOperationsInput | string
   configHash?: Prisma.StringFieldUpdateOperationsInput | string
@@ -873,6 +912,7 @@ export type EvidenceBuildCountOutputTypeCountComponentsArgs<ExtArgs extends runt
 export type EvidenceBuildSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   teamId?: boolean
+  opponentTeamId?: boolean
   cutoff?: boolean
   configVersion?: boolean
   configHash?: boolean
@@ -890,6 +930,7 @@ export type EvidenceBuildSelect<ExtArgs extends runtime.Types.Extensions.Interna
 export type EvidenceBuildSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   teamId?: boolean
+  opponentTeamId?: boolean
   cutoff?: boolean
   configVersion?: boolean
   configHash?: boolean
@@ -905,6 +946,7 @@ export type EvidenceBuildSelectCreateManyAndReturn<ExtArgs extends runtime.Types
 export type EvidenceBuildSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   teamId?: boolean
+  opponentTeamId?: boolean
   cutoff?: boolean
   configVersion?: boolean
   configHash?: boolean
@@ -920,6 +962,7 @@ export type EvidenceBuildSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
 export type EvidenceBuildSelectScalar = {
   id?: boolean
   teamId?: boolean
+  opponentTeamId?: boolean
   cutoff?: boolean
   configVersion?: boolean
   configHash?: boolean
@@ -930,7 +973,7 @@ export type EvidenceBuildSelectScalar = {
   createdAt?: boolean
 }
 
-export type EvidenceBuildOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "teamId" | "cutoff" | "configVersion" | "configHash" | "syncRunId" | "replayPlanId" | "state" | "publishedAt" | "createdAt", ExtArgs["result"]["evidenceBuild"]>
+export type EvidenceBuildOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "teamId" | "opponentTeamId" | "cutoff" | "configVersion" | "configHash" | "syncRunId" | "replayPlanId" | "state" | "publishedAt" | "createdAt", ExtArgs["result"]["evidenceBuild"]>
 export type EvidenceBuildInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   syncRun?: boolean | Prisma.SyncRunDefaultArgs<ExtArgs>
   replayPlan?: boolean | Prisma.EvidenceBuild$replayPlanArgs<ExtArgs>
@@ -956,6 +999,10 @@ export type $EvidenceBuildPayload<ExtArgs extends runtime.Types.Extensions.Inter
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     teamId: string
+    /**
+     * Opponent the head-to-head component was built against; null for builds made without one.
+     */
+    opponentTeamId: string | null
     cutoff: Date
     configVersion: string
     configHash: string
@@ -1392,6 +1439,7 @@ export interface Prisma__EvidenceBuildClient<T, Null = never, ExtArgs extends ru
 export interface EvidenceBuildFieldRefs {
   readonly id: Prisma.FieldRef<"EvidenceBuild", 'String'>
   readonly teamId: Prisma.FieldRef<"EvidenceBuild", 'String'>
+  readonly opponentTeamId: Prisma.FieldRef<"EvidenceBuild", 'String'>
   readonly cutoff: Prisma.FieldRef<"EvidenceBuild", 'DateTime'>
   readonly configVersion: Prisma.FieldRef<"EvidenceBuild", 'String'>
   readonly configHash: Prisma.FieldRef<"EvidenceBuild", 'String'>

@@ -570,6 +570,8 @@ model ProviderThrottleReservation {
 model EvidenceBuild {
   id            String              @id @default(cuid())
   teamId        String
+  /// Opponent the head-to-head component was built against; null for builds made without one.
+  opponentTeamId String?
   cutoff        DateTime            @db.Timestamptz(3)
   configVersion String
   configHash    String

@@ -1,13 +1,11 @@
-import { createHash } from "node:crypto";
-
 import type { PrismaClient } from "@bet-stats/database";
-import { ForecastOrchestrator, type ForecastModelVersion, type ForecastOrchestratorRepository } from "@bet-stats/domain";
+import { evidenceConfigHash, ForecastOrchestrator, type ForecastModelVersion, type ForecastOrchestratorRepository } from "@bet-stats/domain";
 
 import { createPrismaEvidenceRebuildDatabase, runEvidenceRebuild } from "./evidence-rebuild.js";
 import { PRE_MATCH_CUTOFF_LEAD_MS, planForecastPublication, runForecastPublicationJob, type ForecastPublisher } from "./forecasts.js";
 
 /** Evidence config identity for sweep-issued forecasts; must match runEvidenceRebuild keying. */
-export const EVIDENCE_CONFIG_HASH = createHash("sha256").update("evidence-v1", "utf8").digest("hex");
+export const EVIDENCE_CONFIG_HASH = evidenceConfigHash();
 
 /** Only fixtures inside this window are swept. */
 const SWEEP_HORIZON_MS = 14 * 24 * 60 * 60 * 1_000;
@@ -50,6 +48,7 @@ export function computeInitialCutoff(input: InitialCutoffInput): string {
 export interface EnsureTeamEvidenceInput {
   readonly database: PrismaClient;
   readonly teamId: string;
+  readonly opponentTeamId: string;
   readonly cutoff: string;
   readonly now?: Date;
   readonly logger?: (event: Record<string, unknown>) => void;
@@ -76,7 +75,8 @@ export async function ensureTeamEvidence(input: EnsureTeamEvidenceInput): Promis
     teamId: input.teamId,
     cutoff: input.cutoff,
     configVersion: "evidence-v1",
-    configHash: EVIDENCE_CONFIG_HASH,
+    configHash: evidenceConfigHash(input.opponentTeamId),
+    ...(input.opponentTeamId === undefined ? {} : { opponentTeamId: input.opponentTeamId }),
     syncRunId: source.id,
     ...(source.replayPlanId ? { replayPlanId: source.replayPlanId } : {}),
   });
@@ -127,9 +127,9 @@ export async function runForecastPublicationSweep(deps: ForecastSweepDeps): Prom
       const initialCutoff = computeInitialCutoff({ kickoffUtc, now: nowIso });
       const evidenceBuildIdsAt = async (cutoff: string): Promise<readonly string[] | null> => {
         if (Date.parse(cutoff) > Date.parse(nowIso)) return null;
-        const home = await ensureTeamEvidence({ database: deps.database, teamId: fixture.homeTeamId, cutoff, now });
+        const home = await ensureTeamEvidence({ database: deps.database, teamId: fixture.homeTeamId, opponentTeamId: fixture.awayTeamId, cutoff, now });
         if (!home) return null;
-        const away = await ensureTeamEvidence({ database: deps.database, teamId: fixture.awayTeamId, cutoff, now });
+        const away = await ensureTeamEvidence({ database: deps.database, teamId: fixture.awayTeamId, opponentTeamId: fixture.homeTeamId, cutoff, now });
         if (!away) return null;
         return [home, away].sort();
       };

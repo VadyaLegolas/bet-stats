@@ -65,8 +65,8 @@ export function startReplayWorker(input: { databaseUrl: string; redisUrl: string
   const issueLineupForecast = input.forecastSweep
     ? async ({ fixtureId, cutoff }: { fixtureId: string; cutoff: string }) => {
         const fixture = await database.fixture.findUnique({ where: { id: fixtureId }, select: { homeTeamId: true, awayTeamId: true } });
-        const homeBuildId = fixture ? await ensureTeamEvidence({ database, teamId: fixture.homeTeamId, cutoff }) : null;
-        const awayBuildId = fixture ? await ensureTeamEvidence({ database, teamId: fixture.awayTeamId, cutoff }) : null;
+        const homeBuildId = fixture ? await ensureTeamEvidence({ database, teamId: fixture.homeTeamId, opponentTeamId: fixture.awayTeamId, cutoff }) : null;
+        const awayBuildId = fixture ? await ensureTeamEvidence({ database, teamId: fixture.awayTeamId, opponentTeamId: fixture.homeTeamId, cutoff }) : null;
         if (!homeBuildId || !awayBuildId) console.info(JSON.stringify({ event: "forecast.sweep.lineup_evidence_missing", fixtureId, cutoff, homeBuildId, awayBuildId }));
         return issueLineupForecastBase({ fixtureId, cutoff });
       }

@@ -20,7 +20,7 @@ export interface ForecastFixture {
 export interface ForecastOrchestratorRepository {
   assertEligible(): Promise<void>;
   findFixture(fixtureId: string): Promise<ForecastFixture | null>;
-  findEvidence(teamId: string, cutoff: string): Promise<EvidenceProjectionDto | null>;
+  findEvidence(teamId: string, cutoff: string, opponentTeamId: string): Promise<EvidenceProjectionDto | null>;
   findOfficialLineup(fixtureId: string, cutoff: string): Promise<{ id: string } | null>;
   /** The context is optional so every existing one-argument test double stays valid; absent means PRODUCTION. */
   publish(draft: ForecastResponseDto, context?: ForecastPublishContext): Promise<ForecastResponseDto>;
@@ -120,8 +120,8 @@ export class ForecastOrchestrator {
     if (Date.parse(input.asOf) >= new Date(fixture.kickoffUtc).getTime()) throw coded("POST_KICKOFF_CUTOFF");
     const dixonColes = await resolveDixonColes(input, fixture, repository);
     const [home, away] = await Promise.all([
-      repository.findEvidence(fixture.homeTeamId, input.asOf),
-      repository.findEvidence(fixture.awayTeamId, input.asOf),
+      repository.findEvidence(fixture.homeTeamId, input.asOf, fixture.awayTeamId),
+      repository.findEvidence(fixture.awayTeamId, input.asOf, fixture.homeTeamId),
     ]);
     verifyEvidence(home, input.asOf);
     verifyEvidence(away, input.asOf);

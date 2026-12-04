@@ -36,7 +36,7 @@ export default function MethodologyPage() {
         <TechnicalDetails id="inputs-technical">
           <p>{card.forecast.scoreGrid}</p>
           <p><strong>Ожидаемые голы:</strong> {card.forecast.expectedGoals}</p>
-          <p>Минимальные выборки: темпы голов {minimums.goalRates}; Эло {minimums.elo}; форма {minimums.form5}; поле {minimums.venue}; отдых {minimums.restDays}; личные встречи {minimums.h2h}.</p>
+          <p>Минимальные выборки: темпы голов {minimums.goalRates}; Эло {minimums.elo}; форма {minimums.form5}; поле {minimums.venue}; отдых {minimums.restDays}. Личные встречи учитываются начиная с одной.</p>
           <p><Link href="/fixtures#forecast-receipts">Подробности квитанции прогноза</Link> показывают точную отсечку, ID сборок доказательств и наблюдения по источникам.</p>
         </TechnicalDetails>
       </section>

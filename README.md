@@ -50,7 +50,8 @@
 | 🔭 | **Сканер** | Кандидаты value на 7 суток вперёд из сохранённых квитанций, без ранжирования и пересчёта, с пометкой свежести коэффициентов |
 | 📓 | **Журнал симуляции** | Виртуальные сделки по квитанциям: фиксированная ставка и дробный Келли, банкролл, просадка, ROI и yield; деньги не участвуют |
 | 📊 | **Оценка качества** | Brier Score, Log Loss, калибровка, CLV, ROI и yield |
-| 🔍 | **Доказательства** | Форма, Эло, отдых и личные встречи строго на момент прогноза |
+| 🔍 | **Доказательства** | Форма, Эло, отдых и личные встречи (с первой) строго на момент прогноза |
+| 🧪 | **Эксперимент** | [Модель сил команд](#-экспериментальная-модель-сил) рядом с прогнозом приложения; отложенную проверку не прошла, по умолчанию выключена |
 | 🛠️ | **Эксплуатация** | Центр операций, резервные копии с проверкой восстановления, оповещения |
 
 ## 🔄 Как это работает
@@ -81,7 +82,7 @@ flowchart LR
 
 ## 🗺️ Фазы проекта
 
-**Прогресс:** 16 из 16 фаз ✅
+**Прогресс:** 17 из 17 фаз ✅
 
 ### 🏁 v1.0 — MVP (завершён)
 
@@ -108,6 +109,7 @@ flowchart LR
 | 1️⃣4️⃣ | ♟️ Asian Handicap and Exact Score Markets | Новые рынки из замороженной матрицы счётов, учёт возвратов | ✅ 25.11.2026 |
 | 1️⃣5️⃣ | 🔭 7-Day Value Scanner | Единый список кандидатов с учётом свежести коэффициентов | ✅ 28.11.2026 |
 | 1️⃣6️⃣ | 📓 Paper-Trading Journal | Виртуальные сделки: банк, просадка, ROI и yield без реальных ставок | ✅ 30.11.2026 |
+| 1️⃣7️⃣ | 🧪 Team Strength Model Offline Check | Офлайн-проверка модели сил команд на открытой истории. Модель **не прошла**: 11 условий из 12 | ✅ 04.12.2026 |
 
 Подробности: [дорожная карта v1.1](.planning/ROADMAP.md) и [архив v1.0](.planning/milestones/v1.0-ROADMAP.md).
 
@@ -116,7 +118,7 @@ flowchart LR
 | Область | Технологии |
 |---|---|
 | 🟢 Среда | Node.js 24, pnpm 10.34.5, Turborepo 2, TypeScript 5.9.3 |
-| 🖥️ Веб | Next.js 16.3 (App Router), React 19.2 |
+| 🖥️ Веб | Next.js 16.4 (App Router), React 19.2 |
 | 🧩 API | NestJS 11 на Express |
 | 🐘 Данные | PostgreSQL 18, Prisma 7.10 с `@prisma/adapter-pg` |
 | 🔴 Очереди | Redis 8, BullMQ 6, Cockatiel |
@@ -349,6 +351,49 @@ docker compose -f infra/docker-compose.operator.yml --env-file .env up -d --buil
 
 Подробности и ограничения: [инструкция оператору](docs/journal-operator.md).
 
+### 🧪 Экспериментальная модель сил
+
+Вторая, отдельная модель: сила атаки и защиты каждой команды по открытой истории [openfootball](https://github.com/openfootball/football.json) и результатам текущего сезона. Только топ-5 лиг, без еврокубков.
+
+> [!WARNING]
+> Модель **не прошла** объявленную отложенную проверку: выполнено 11 условий из 12. В 1X2 на сезонах 2024-25 и 2025-26 она точнее моделей приложения, а в «обе забьют» не лучше частот исходов. С коэффициентами букмекеров она не сравнивалась. Это не рекомендация к ставке. Подробности: [отчёт о проверке](docs/model-experiments/2026-strength-model.md).
+
+**Включение** (при запуске через `app-lifecycle.ps1`):
+
+Один раз скачайте историю матчей:
+
+```powershell
+pnpm model:strength fetch
+```
+
+Добавьте в `.env` и перезапустите стек:
+
+```dotenv
+STRENGTH_FORECASTS_ENABLED=true
+# Необязательно: период пересчёта в часах, от 1 до 24
+STRENGTH_FORECASTS_INTERVAL_HOURS=6
+```
+
+| Где | Что видно |
+|---|---|
+| 📅 Список матчей | Вторая приглушённая полоса 1X2 «Эксперимент» под полосой «Приложение» |
+| 🎯 Страница матча | Отдельный блок: 1X2, тотал 2.5 и «обе забьют» |
+
+- 🔁 Воркер пересчитывает файл `.cache/strength-forecasts/latest.json` при старте и дальше по расписанию. Базу расчёт только читает.
+- ⏱️ Расчёт старше суток помечается, старше трёх суток цифры скрываются. У начавшихся, отложенных и отменённых матчей цифр нет.
+- 🧱 Прогнозы модели не сохраняются в базе и не участвуют в value, ведомостях и журнале.
+- 📥 Точность зависит от загруженных результатов: кнопка «Загрузить результаты» берёт последние 7 дней. О прошедших матчах без результата интерфейс предупреждает.
+- 🏷️ Незнакомое название клуба останавливает весь расчёт, пока для него нет псевдонима в `scripts/strength-experiment/db-aliases.json`.
+- 🐳 В контейнерном окружении блок не работает: образ не содержит скрипт расчёта.
+
+**Отчёт файлом**, без включения блока (HTML и JSON в `docs/strength-forecasts/`):
+
+```powershell
+pnpm model:strength upcoming
+```
+
+Повторная проверка назначена на весь сезон 2026-27 и [не раньше 1 июня 2027 года](docs/superpowers/specs/2026-12-05-strength-model-recheck-design.md): до этого метрики модели на этом сезоне не считаются.
+
 ### 🧮 Пример 2. Как принимается решение value
 
 Правило `value-policy-v1` для трёх основных рынков:
@@ -456,6 +501,7 @@ Invoke-RestMethod "$api/value/scanner" -Headers $h
 | `GET`, `POST /fixtures/:fixtureId/odds` | ✍️ Книги коэффициентов |
 | `POST /value-receipts`, `GET /value-receipts/:receiptId/download` | 💰 Квитанции |
 | `GET /value/scanner` | 🔭 Сканер |
+| `GET /experimental-forecasts`, `GET /fixtures/:fixtureId/experimental-forecast` | 🧪 Экспериментальная модель сил (список и матч) |
 | `GET /internal/journal`, `POST /internal/journal/trades` | 📓 Журнал симуляции (защищено) |
 | `GET /evaluation/scorecard`, `GET /evaluation/model-comparison` | 📊 Оценка качества |
 | `GET /internal/operations/overview` | 🛠️ Операции (защищено) |
@@ -505,6 +551,7 @@ ALERT_WEBHOOK_URL=https://example.com/your-webhook
 | 🔑 `FOOTBALL_DATA_API_TOKEN`, `API_FOOTBALL_API_KEY` | Поставщики данных |
 | 🌐 `DATA_PROVIDER_MODE` | `live` или `deterministic` |
 | 📐 `FORECAST_MODEL_VERSION` | `dixon-coles-ensemble-v1` (по умолчанию) или `poisson-ensemble-v1` |
+| 🧪 `STRENGTH_FORECASTS_ENABLED`, `STRENGTH_FORECASTS_INTERVAL_HOURS` | [Экспериментальная модель сил](#-экспериментальная-модель-сил): выключена по умолчанию, период 6 часов |
 | 🔞 `ELIGIBILITY_ALLOWED_REGIONS`, `ELIGIBILITY_REGION`, `ELIGIBILITY_AGE_ACKNOWLEDGED` | Регион и возраст |
 | 🕒 `DISPLAY_TIME_ZONE` | Часовой пояс интерфейса; сценарий по умолчанию берёт `Europe/Warsaw` |
 | 🧩 `API_HOST`, `API_PORT`, `API_ORIGIN` | Адрес API, по умолчанию `127.0.0.1:3001` |
@@ -544,6 +591,7 @@ pnpm exec playwright install chromium
 |---|---|
 | 📘 [Коэффициенты закрытия](docs/closing-odds-operator.md) | Инструкция оператору |
 | 📓 [Журнал симуляции](docs/journal-operator.md) | Инструкция оператору: вход, обновление, переносы матчей |
+| 🧪 [Проверка модели сил](docs/model-experiments/2026-strength-model.md) | Отчёт отложенной проверки и вердикт |
 | 📄 [SPEC.md](SPEC.md) | Исходная спецификация (англ.) |
 | 🏛️ [ARCHITECTURE.md](ARCHITECTURE.md) | Исходная архитектурная схема |
 | 🗂️ [MONOREPO_STRUCTURE.md](MONOREPO_STRUCTURE.md) | Рекомендованная на старте структура |

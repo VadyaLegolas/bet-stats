@@ -11,6 +11,22 @@ export interface UpcomingFixture { fixtureId: string; league: LeagueCode; kickof
 export interface UpcomingRow extends UpcomingFixture { strength: Markets }
 export interface Completeness { league: LeagueCode; played: number; missing: number }
 
+const RESULT_DUE_MS = 3 * 3_600_000;
+const CALLED_OFF: readonly string[] = ["CANCELLED", "POSTPONED"];
+
+/**
+ * A match is played when its latest result is final. The fixture status is not evidence either way: results sync stores
+ * the result and leaves the status as the last fixtures sync wrote it.
+ */
+export function classifyFixture(input: { status: string; kickoffMs: number; result: { status: string; homeGoals: number | null; awayGoals: number | null } | undefined; nowMs: number; horizonMs: number }): "played" | "missing" | "upcoming" | "ignored" {
+  const { result, kickoffMs, nowMs } = input;
+  const started = kickoffMs <= nowMs;
+  if (started && result?.status === "FINISHED" && result.homeGoals !== null && result.awayGoals !== null) return "played";
+  if (CALLED_OFF.includes(input.status)) return "ignored";
+  if (started) return kickoffMs < nowMs - RESULT_DUE_MS ? "missing" : "ignored";
+  return kickoffMs < input.horizonMs ? "upcoming" : "ignored";
+}
+
 export function clubResolver(history: AliasTable, database: AliasTable): (league: LeagueCode, name: string) => string {
   return (league, name) => {
     const table = { ...history[league], ...database[league] };

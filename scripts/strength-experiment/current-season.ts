@@ -2,11 +2,10 @@
 import { createPrismaClient } from "@bet-stats/database";
 
 import type { LeagueCode, Match } from "./dataset.ts";
-import { CURRENT_SEASON, type Completeness, type CurrentForecast, type UpcomingFixture } from "./upcoming.ts";
+import { classifyFixture, CURRENT_SEASON, type Completeness, type CurrentForecast, type UpcomingFixture } from "./upcoming.ts";
 
 const LEAGUE_IDS: Readonly<Record<string, LeagueCode>> = { "league-pl": "en.1", "league-pd": "es.1", "league-bl1": "de.1", "league-sa": "it.1", "league-fl1": "fr.1" };
 const DEMO_TEAM = /^team-/;
-const RESULT_DUE_MS = 3 * 3_600_000;
 
 type Events = Readonly<Record<string, readonly { selection: string; probability: number }[]>>;
 
@@ -26,7 +25,7 @@ export async function readCurrentSeason(input: { databaseUrl: string; now: Date;
       await database.$executeRawUnsafe("SET TRANSACTION READ ONLY");
       const rows = await database.fixture.findMany({
         where: { leagueId: { in: Object.keys(LEAGUE_IDS) }, season: { label: "2026/27" } },
-        select: { id: true, leagueId: true, kickoffUtc: true, status: true, homeTeamId: true, awayTeamId: true, homeTeam: { select: { name: true } }, awayTeam: { select: { name: true } }, resultVersions: { select: { homeGoals: true, awayGoals: true }, orderBy: [{ observedAt: "desc" }, { revision: "desc" }], take: 1 } },
+        select: { id: true, leagueId: true, kickoffUtc: true, status: true, homeTeamId: true, awayTeamId: true, homeTeam: { select: { name: true } }, awayTeam: { select: { name: true } }, resultVersions: { select: { status: true, homeGoals: true, awayGoals: true }, orderBy: [{ observedAt: "desc" }, { revision: "desc" }], take: 1 } },
         orderBy: [{ kickoffUtc: "asc" }, { id: "asc" }],
       });
       const completeness = new Map<LeagueCode, Completeness>(Object.values(LEAGUE_IDS).map((league) => [league, { league, played: 0, missing: 0 }]));
@@ -39,14 +38,12 @@ export async function readCurrentSeason(input: { databaseUrl: string; now: Date;
         const kickoff = row.kickoffUtc.getTime();
         const result = row.resultVersions[0];
         const pairing = () => ({ league, home: input.resolveClub(league, row.homeTeam.name), away: input.resolveClub(league, row.awayTeam.name) });
-        if (row.status === "FINISHED" && result && result.homeGoals !== null && result.awayGoals !== null) {
-          played.push({ ...pairing(), season: CURRENT_SEASON, date: row.kickoffUtc.toISOString().slice(0, 10), homeGoals: result.homeGoals, awayGoals: result.awayGoals });
+        const kind = classifyFixture({ status: row.status, kickoffMs: kickoff, result, nowMs: input.now.getTime(), horizonMs: horizon });
+        if (kind === "played") {
+          played.push({ ...pairing(), season: CURRENT_SEASON, date: row.kickoffUtc.toISOString().slice(0, 10), homeGoals: result!.homeGoals!, awayGoals: result!.awayGoals! });
           completeness.get(league)!.played += 1;
-        } else if (kickoff <= input.now.getTime()) {
-          if (kickoff < input.now.getTime() - RESULT_DUE_MS && !["CANCELLED", "POSTPONED"].includes(row.status)) completeness.get(league)!.missing += 1;
-        } else if (kickoff < horizon && !["CANCELLED", "POSTPONED"].includes(row.status)) {
-          upcoming.push({ ...pairing(), fixtureId: row.id, kickoffUtc: row.kickoffUtc.toISOString(), homeName: row.homeTeam.name, awayName: row.awayTeam.name });
-        }
+        } else if (kind === "missing") completeness.get(league)!.missing += 1;
+        else if (kind === "upcoming") upcoming.push({ ...pairing(), fixtureId: row.id, kickoffUtc: row.kickoffUtc.toISOString(), homeName: row.homeTeam.name, awayName: row.awayTeam.name });
       }
       const snapshots = await database.forecastSnapshot.findMany({
         where: { fixtureId: { in: upcoming.map((fixture) => fixture.fixtureId) }, state: "ISSUED", origin: "PRODUCTION" },

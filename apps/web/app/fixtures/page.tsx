@@ -1,4 +1,7 @@
+import type { ExperimentalListItem } from "@bet-stats/domain";
 import Link from "next/link";
+import { ExperimentalLine, ExperimentalListNotice } from "./experimental-list";
+import { loadExperimentalList } from "./experimental-list-loader";
 import { DateRangeFilter } from "../../components/date-range-filter";
 import { DataStateNotice, type FixtureDataState } from "../../components/data-state-notice";
 import { ProviderStateNotice, type ProviderState } from "../../components/provider-state-notice";
@@ -41,7 +44,7 @@ export function forecastPercentages(probabilities: { home: number; draw: number;
  * yet (a manual fixture sync may outrun the forecast sweep) or the payload is not usable.
  * `| undefined` on the prop keeps `exactOptionalPropertyTypes` honest for a stale API that
  * omits `forecast` entirely. */
-export function FixtureForecastLine({ forecast }: { forecast?: { kind?: string; cutoff?: string; probabilities?: { home?: unknown; draw?: unknown; away?: unknown } } | null | undefined }) {
+export function FixtureForecastLine({ forecast, caption }: { forecast?: { kind?: string; cutoff?: string; probabilities?: { home?: unknown; draw?: unknown; away?: unknown } } | null | undefined; caption?: string | undefined }) {
   const probabilities = forecast?.probabilities;
   const triple = probabilities && typeof probabilities.home === "number" && typeof probabilities.draw === "number" && typeof probabilities.away === "number" ? { home: probabilities.home, draw: probabilities.draw, away: probabilities.away } : null;
   const percentages = forecastPercentages(triple);
@@ -50,6 +53,7 @@ export function FixtureForecastLine({ forecast }: { forecast?: { kind?: string; 
   return (
     <div className="fixture-forecast fixture-row-probs">
       <span className="sr-only">Прогноз: </span>
+      {caption ? <span className="fixture-forecast-caption">{caption}</span> : null}
       <ProbBar probs={values} small />
       <p className="fixture-row-numbers">
         {values.map((value, index) => (
@@ -66,7 +70,8 @@ export function FixtureForecastLine({ forecast }: { forecast?: { kind?: string; 
 /** Одна строка списка матчей: соревнование и время слева, ссылка на матч, блок вероятностей
  * и справа статус, значок LIVE и компактные отметки состояния данных. Значок value здесь
  * намеренно не выводится: у API нет такого признака для матча без введённых коэффициентов. */
-export function FixtureRow({ fixture, returnTo, timeZone }: { fixture: Fixture; returnTo: string; timeZone: string }) {
+export function FixtureRow({ fixture, returnTo, timeZone, experimental }: { fixture: Fixture; returnTo: string; timeZone: string; experimental?: ExperimentalListItem | undefined }) {
+  const experimentalValues = forecastPercentages(experimental?.oneXTwo);
   return (
     <li className="fixture-row">
       <div className="fixture-row-when">
@@ -80,7 +85,14 @@ export function FixtureRow({ fixture, returnTo, timeZone }: { fixture: Fixture; 
           {fixture.teams.home.name} <span className="fixture-vs">против</span> {fixture.teams.away.name}
         </Link>
       </h3>
-      <FixtureForecastLine forecast={fixture.forecast} />
+      {experimental && experimentalValues ? (
+        <div className="fixture-row-probs">
+          <FixtureForecastLine forecast={fixture.forecast} caption="Приложение" />
+          <ExperimentalLine values={[experimentalValues.home, experimentalValues.draw, experimentalValues.away]} leagueMissingResults={experimental.leagueMissingResults} />
+        </div>
+      ) : (
+        <FixtureForecastLine forecast={fixture.forecast} />
+      )}
       <div className="fixture-row-side">
         <p className="fixture-row-status">
           <span>{statusLabel(fixture.status)}</span>
@@ -149,6 +161,8 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
   const search = await searchParams;
   const timeZone = process.env.DISPLAY_TIME_ZONE ?? "UTC";
   const [leagues, autoSync] = await Promise.all([loadLeagues(), Promise.resolve(process.env.FIXTURES_AUTO_SYNC === "true")]);
+  // Свежая отметка на каждый вызов: guard API отклоняет решения старше часа.
+  const experimentalRequest = loadExperimentalList({ apiOrigin: process.env.API_ORIGIN ?? "http://127.0.0.1:3001", headers: { "x-eligibility-region": process.env.ELIGIBILITY_REGION ?? "", "x-age-acknowledged": process.env.ELIGIBILITY_AGE_ACKNOWLEDGED ?? "", "x-eligibility-checked-at": process.env.ELIGIBILITY_CHECKED_AT || new Date().toISOString() } });
   let result: Result;
   try {
     result = await load(search);
@@ -177,6 +191,10 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
     groups.set(label, [...(groups.get(label) ?? []), fixture]);
   }
 
+  const experimental = await experimentalRequest;
+  const experimentalById = new Map(experimental.state === "AVAILABLE" ? experimental.items.map((item) => [item.fixtureId, item]) : []);
+  const experimentalShown = result.items.filter((fixture) => experimentalById.has(fixture.id)).length;
+
   const query = new URLSearchParams(Object.entries(search).flatMap(([key, value]) => typeof value === "string" ? [[key, value]] : []));
   const returnTo = `/fixtures${query.size ? `?${query}` : ""}`;
 
@@ -191,6 +209,8 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
 
       <Filters search={search} leagues={leagues} autoSync={autoSync} />
 
+      <ExperimentalListNotice view={experimental} shown={experimentalShown} timeZone={timeZone} />
+
       {result.items.length === 0 ? (
         <div className="fixture-empty-state">
           <p>
@@ -203,7 +223,7 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
             <h2 className="date-group-heading">{label}</h2>
             <ul className="fixture-list">
               {fixtures.map((fixture) => (
-                <FixtureRow key={fixture.id} fixture={fixture} returnTo={returnTo} timeZone={timeZone} />
+                <FixtureRow key={fixture.id} fixture={fixture} returnTo={returnTo} timeZone={timeZone} experimental={experimentalById.get(fixture.id)} />
               ))}
             </ul>
           </section>

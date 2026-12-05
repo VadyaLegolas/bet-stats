@@ -12,3 +12,13 @@ export class ExperimentalForecastController {
   @Header("Cache-Control", "private, no-store, max-age=0")
   get(@Param("fixtureId") fixtureId: string) { return this.forecasts.get(fixtureId); }
 }
+
+@Controller("experimental-forecasts")
+@UseGuards(EligibilityGuard)
+export class ExperimentalForecastListController {
+  constructor(private readonly forecasts: ExperimentalForecastService) {}
+
+  @Get()
+  @Header("Cache-Control", "private, no-store, max-age=0")
+  list() { return this.forecasts.list(); }
+}

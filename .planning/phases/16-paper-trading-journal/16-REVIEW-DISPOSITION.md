@@ -53,7 +53,7 @@ findings:
     title: "Мёртвый код, дублирование и неточный комментарий"
   - id: IN-09
     severity: info
-    disposition: open
+    disposition: skipped
     title: "Журнал отдаёт беттинговую аналитику без регионального и возрастного гейта"
   - id: IN-10
     severity: info
@@ -99,7 +99,7 @@ findings:
     severity: warning
     disposition: fixed
     title: "После переноса начала матча начавшаяся сделка снова становится изменяемой"
-open: 1
+open: 0
 total: 24
 recorded: 2026-12-05T15:00:00.000Z
 ---
@@ -120,7 +120,7 @@ recorded: 2026-12-05T15:00:00.000Z
 | IN-06 | info | deferred | до появления TLS |
 | IN-07 | info | fixed | quick 261205-p16: ожидание 2 с и выполнение 6 с |
 | IN-08 | info | fixed | quick 261205-p16 |
-| IN-09 | info | open | - |
+| IN-09 | info | skipped | осознанное исключение по решению пользователя 2026-12-05, 16-SECURITY.md R-16-09 |
 | IN-10 | info | fixed | quick 261205-p16 |
 | IN-11 | info | fixed | quick 261205-p16 |
 | IN-12 | info | deferred | quick 261205-p16: комментарий исправлен; общий фрагмент SQL не выделялся |

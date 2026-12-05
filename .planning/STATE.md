@@ -33,7 +33,7 @@ Phase: 16
 Current Plan: Not started
 Total Plans in Phase: 3
 Status: All phases complete
-Last activity: 2026-12-05 - Completed quick task 261205-p16: phase 16 leftovers
+Last activity: 2026-12-05 - Completed quick task 261205-in9: journal gate exception recorded
 
 Progress: [██████████] 100%
 
@@ -521,6 +521,7 @@ None yet.
 | 261205-lst | Show experimental 1X2 forecasts in the match list | 2026-12-05 | 05dae8f | [261205-lst-experimental-forecasts-in-match-list](./quick/261205-lst-experimental-forecasts-in-match-list/) |
 | 261205-rdm | Update the README for the experimental strength model and phase 17 | 2026-12-05 | 24221f0 | [261205-rdm-readme-experimental-model](./quick/261205-rdm-readme-experimental-model/) |
 | 261205-p16 | Close the phase 16 review leftovers and records | 2026-12-05 | 985dbaf | [261205-p16-phase-16-leftovers](./quick/261205-p16-phase-16-leftovers/) |
+| 261205-in9 | Record the journal read without the eligibility gate as an accepted exception | 2026-12-05 | — | [261205-in9-journal-gate-exception](./quick/261205-in9-journal-gate-exception/) |
 
 ### Roadmap Evolution
 

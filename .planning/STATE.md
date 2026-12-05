@@ -5,10 +5,10 @@ current_phase: 16
 current_plan: Not started
 status: completed
 stopped_at: Phase 16 complete — all phases complete
-last_updated: "2026-12-04T23:49:00.306Z"
+last_updated: "2026-12-05T00:00:11.996Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 16 complete
-state_head: 834f8366ea0b26c497983aaecd5bd4afd516d12e
+state_head: f0029ebb2da79ac96ee775007855b64d7c37f3d8
 progress:
   total_phases: 10
   completed_phases: 9
@@ -33,7 +33,7 @@ Phase: 16
 Current Plan: Not started
 Total Plans in Phase: 3
 Status: All phases complete
-Last activity: 2026-12-05 - Completed quick task 261205-10g: bump transitive cross-spawn to clear audit findings
+Last activity: 2026-12-05 - Completed quick task 261205-17z: clear the minimatch findings from the full pnpm audit
 
 Progress: [█████████░] 90%
 
@@ -513,6 +513,7 @@ None yet.
 | 261130-lx1 | Build team evidence against the fixture opponent so head-to-head meetings reach forecasts | 2026-11-30 | b1fffef | [261130-lx1-head-to-head-evidence-per-opponent](./quick/261130-lx1-head-to-head-evidence-per-opponent/) |
 | 73 | app-lifecycle.ps1 больше не падает с общим таймаутом при незапущенном Docker: ждёт движок до 120 с и бросает внятную ошибку, проверяет код возврата docker compose up, ждёт готовности и PostgreSQL, и Redis (90 с) и называет в ошибке готовности конкретный недоступный сервис; инцидент: движок Docker Desktop был не готов, compose-ошибка глоталась, стек поднялся позже — после исправления web/api/gateway и оба контейнера healthy | 2026-11-30 | 042a342 | — |
 | 261205-10g | Bump transitive cross-spawn to 7.1.2 to clear the production audit findings | 2026-12-05 | 834f836 | [261205-10g-bump-transitive-cross-spawn-to-clear-aud](./quick/261205-10g-bump-transitive-cross-spawn-to-clear-aud/) |
+| 261205-17z | Clear the minimatch findings from the full pnpm audit | 2026-12-05 | f0029eb | [261205-17z-clear-minimatch-findings-from-full-pnpm-](./quick/261205-17z-clear-minimatch-findings-from-full-pnpm-/) |
 
 ### Roadmap Evolution
 

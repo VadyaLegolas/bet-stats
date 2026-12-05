@@ -9,7 +9,7 @@ export { createPrismaForecastRepository } from "./forecast-repository.js";
 export type { ForecastPublicationRepository, StoredForecastView } from "./forecast-repository.js";
 export { createDixonColesParameterProvider, fitLeagueDixonColesParameters } from "./dixon-coles-repository.js";
 export type { DixonColesParameters } from "./dixon-coles-repository.js";
-export { persistResults, persistResultsInTransaction } from "./results-persistence.js";
+export { persistResults, persistResultsInTransaction, resolveScheduleStatusInTransaction } from "./results-persistence.js";
 export { createProviderRoutingRepository } from "./provider-routing/repository.js";
 export type { AppendAttemptInput, AppendRouteInput, CapabilityApprovalInput, ProviderAdmissionInput, QuotaObservationInput } from "./provider-routing/repository.js";
 export { DEFAULT_KICKOFF_TOLERANCE_MS, PROVIDER_FIXTURE_RESOLVER_VERSION, resolveProviderFixture } from "./reconciliation/provider-fixture-resolver.js";

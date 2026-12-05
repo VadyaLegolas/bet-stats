@@ -290,7 +290,7 @@ type FixtureReader = Pick<PrismaClient, "fixture" | "evidenceBuild">;
 
 export async function listComparisonFixtures(database: FixtureReader, params: ResolvedComparisonParams): Promise<ComparisonFixture[]> {
   const rows = await database.fixture.findMany({
-    where: { status: "FINISHED", kickoffUtc: { gte: new Date(params.from), lt: new Date(params.to) }, ...(params.leagueIds.length > 0 ? { leagueId: { in: [...params.leagueIds] } } : {}) },
+    where: { resultVersions: { some: {} }, kickoffUtc: { gte: new Date(params.from), lt: new Date(params.to) }, ...(params.leagueIds.length > 0 ? { leagueId: { in: [...params.leagueIds] } } : {}) },
     select: { id: true, kickoffUtc: true, homeTeamId: true, awayTeamId: true, resultVersions: { select: { id: true, observedAt: true, effectiveAt: true, supersedesResultVersionId: true, status: true, homeGoals: true, awayGoals: true }, orderBy: { revision: "asc" } } },
     orderBy: [{ kickoffUtc: "asc" }, { id: "asc" }],
   });

@@ -8,6 +8,27 @@ export async function persistResults(database: PrismaClient, results: readonly N
   await database.$transaction((transaction) => persistResultsInTransaction(transaction as unknown as PrismaClient, results));
 }
 
+/**
+ * Locks the fixture row until the transaction ends. Result and schedule writers both take this lock before they decide on
+ * `Fixture.status`, so neither can decide on a state the other is about to change.
+ */
+async function lockFixture(transaction: PrismaClient, fixtureId: string): Promise<void> {
+  await transaction.$queryRawUnsafe(`SELECT id FROM "Fixture" WHERE id = $1 FOR NO KEY UPDATE`, fixtureId);
+}
+
+/**
+ * The status a schedule sync may write over an existing fixture: the provider's schedule can lag behind the results, so a
+ * fixture whose latest result is FINISHED stays FINISHED. Call it in the same transaction as the write.
+ */
+export async function resolveScheduleStatusInTransaction(transaction: PrismaClient, fixtureId: string, providerStatus: string): Promise<string> {
+  await lockFixture(transaction, fixtureId);
+  const latest = await transaction.$queryRawUnsafe<Array<{ status: string }>>(
+    `SELECT status FROM "ResultVersion" WHERE "fixtureId" = $1 ORDER BY revision DESC LIMIT 1`,
+    fixtureId,
+  );
+  return latest[0]?.status === "FINISHED" ? "FINISHED" : providerStatus;
+}
+
 export async function persistResultsInTransaction(transaction: PrismaClient, results: readonly NormalizedResult[]): Promise<Array<{ fixtureId: string; resultVersionId: string }>> {
   const published: Array<{ fixtureId: string; resultVersionId: string }> = [];
   for (const result of results) {
@@ -22,6 +43,12 @@ export async function persistResultsInTransaction(transaction: PrismaClient, res
       );
       const fixtureId = fixtures[0]?.fixtureId;
       if (!fixtureId) throw new Error("Result fixture identity is unresolved");
+      await lockFixture(transaction, fixtureId);
+      // Runs for a repeated observation too, so a re-sync repairs a stale status.
+      await transaction.$executeRawUnsafe(
+        `UPDATE "Fixture" SET status = 'FINISHED', "updatedAt" = (now() AT TIME ZONE 'UTC') WHERE id = $1 AND status <> 'FINISHED'`,
+        fixtureId,
+      );
 
       const rawPayload = JSON.stringify(result.raw);
       const payloadHash = createHash("sha256").update(rawPayload).digest("hex");

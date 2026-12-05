@@ -22,6 +22,7 @@ const harness = vi.hoisted(() => ({
   receipts: [] as Array<Record<string, unknown>>,
   attempts: [] as Array<Record<string, unknown>>,
   observations: [] as Array<Record<string, unknown>>,
+  latestResultStatus: null as string | null,
 }));
 
 // Vitest aliases @bet-stats/* to workspace package sources in vitest.config.ts, so
@@ -219,6 +220,7 @@ function createFakeDb() {
         harness.order.push("skip-query");
         return harness.maxObservedRows;
       }
+      if (sql.includes('FROM "ResultVersion"')) return harness.latestResultStatus === null ? [] : [{ status: harness.latestResultStatus }];
       if (sql.includes("EXISTS")) return [{ exists: false }];
       if (sql.includes("count(*)")) return [{ count: 0n }];
       return [];
@@ -251,6 +253,7 @@ function resetHarness(options: { maxObservedRows?: Array<{ observedAt: Date | nu
   harness.receipts = [];
   harness.attempts = [];
   harness.observations = [];
+  harness.latestResultStatus = null;
   harness.capabilityUpserts = [];
   harness.leagueFindManyArgs = [];
   harness.leagueRows = null;
@@ -292,6 +295,21 @@ describe("fixtures live sync (emulated db)", () => {
     expect(harness.order.indexOf("skip-query")).toBeLessThan(harness.order.indexOf("fetch"));
     expect(harness.fetchCalls).toHaveLength(1);
     expect((harness.fetchCalls[0]!.window as { competitionCode: string }).competitionCode).toBe("PL");
+  }, 30_000);
+
+  it.each([
+    { latestResultStatus: "FINISHED", expected: "FINISHED" },
+    { latestResultStatus: null, expected: "SCHEDULED" },
+  ])("writes status $expected over a known fixture when the latest result is $latestResultStatus", async ({ latestResultStatus, expected }) => {
+    resetHarness();
+    harness.latestResultStatus = latestResultStatus;
+    harness.fixtureRefs = [{ fixtureId: "fixture-known", provider: "football-data.org", externalId: UNCHANGED_FIXTURE.externalId }];
+    harness.fixtures = [{ id: "fixture-known", status: "FINISHED", kickoffUtc: new Date("2026-10-17T15:00:00.000Z") }];
+    harness.fetchImpl = async () => [UNCHANGED_FIXTURE];
+
+    await new FixturesSyncService().sync({});
+
+    expect(harness.fixtures[0]).toMatchObject({ status: expected, kickoffUtc: new Date(UNCHANGED_FIXTURE.kickoffUtc) });
   }, 30_000);
 
   it("records a route receipt, a SUCCEEDED attempt and a linked observation on a synced league", async () => {

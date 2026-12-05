@@ -10,6 +10,7 @@ import { runReplayResultJob } from "./jobs/results.js";
 import { runReplayStandingsJob } from "./jobs/standings.js";
 import { ensureTeamEvidence, runForecastPublicationSweep } from "./jobs/forecast-sweep.js";
 import { createProductionEnrichmentExecutor } from "./jobs/enrichment.js";
+import { readExperimentalForecastsConfig, startExperimentalForecasts } from "./jobs/experimental-forecasts.js";
 import { createSettlementJobHandler } from "./jobs/settlement.js";
 import { reconcileBacktestDelivery, runBacktestPlan } from "./jobs/backtests.js";
 import { scheduleRetentionPurge } from "./jobs/retention-purge.js";
@@ -267,9 +268,10 @@ export interface WorkerRuntimeStarters {
   backup(input: Parameters<typeof startBackupRuntime>[0]): RuntimeHandle;
   alerts(input: Parameters<typeof startAlertingRuntime>[0]): RuntimeHandle;
   calibration(input: Parameters<typeof startCalibrationRuntime>[0]): RuntimeHandle;
+  experimentalForecasts(input: Parameters<typeof startExperimentalForecasts>[0]): RuntimeHandle;
 }
 
-const PRODUCTION_STARTERS: WorkerRuntimeStarters = { replay: startReplayWorker, backup: startBackupRuntime, alerts: startAlertingRuntime, calibration: startCalibrationRuntime };
+const PRODUCTION_STARTERS: WorkerRuntimeStarters = { replay: startReplayWorker, backup: startBackupRuntime, alerts: startAlertingRuntime, calibration: startCalibrationRuntime, experimentalForecasts: startExperimentalForecasts };
 
 /**
  * Starts every runtime the configuration allows. Backups, alerting and calibration read only the database and Redis, so a
@@ -291,6 +293,14 @@ export function startConfiguredRuntimes(input: {
     add("backup", starters.backup({ databaseUrl, redisUrl, backupConfig: readBackupConfig(input.env) }));
     add("alerts", starters.alerts({ ...shared, alertsConfig: readAlertsConfig(input.env) }));
     add("calibration", starters.calibration(shared));
+  }
+  if (databaseUrl && input.env.STRENGTH_FORECASTS_ENABLED === "true") {
+    // An experimental extra must never stop backups or leave the runtimes above half started.
+    try {
+      add("experimentalForecasts", starters.experimentalForecasts({ databaseUrl, intervalMs: readExperimentalForecastsConfig(input.env).intervalMs }));
+    } catch {
+      console.error(JSON.stringify({ event: "strength.forecasts.failed", code: "STRENGTH_FORECASTS_INTERVAL_INVALID" }));
+    }
   }
   return { names: started.map(([name]) => name), close: () => { for (const [, handle] of started) void handle.close(); } };
 }

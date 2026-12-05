@@ -5,10 +5,10 @@ current_phase: 16
 current_plan: Not started
 status: completed
 stopped_at: Phase 16 complete — all phases complete
-last_updated: "2026-12-05T00:00:11.996Z"
-last_activity: 2026-11-30
+last_updated: "2026-12-05T00:39:41.068Z"
+last_activity: 2026-12-05
 last_activity_desc: Phase 16 complete
-state_head: f0029ebb2da79ac96ee775007855b64d7c37f3d8
+state_head: 1c154c9d5b6dd827b24542ccf9be20b33a6da693
 progress:
   total_phases: 10
   completed_phases: 9
@@ -515,6 +515,7 @@ None yet.
 | 261205-0kh | Report strength model forecasts for upcoming matches and move the recheck to the full season | 2026-12-05 | 49bd2f1 | [261205-0kh-strength-upcoming-report](./quick/261205-0kh-strength-upcoming-report/) |
 | 261205-10g | Bump transitive cross-spawn to 7.1.2 to clear the production audit findings | 2026-12-05 | 834f836 | [261205-10g-bump-transitive-cross-spawn-to-clear-aud](./quick/261205-10g-bump-transitive-cross-spawn-to-clear-aud/) |
 | 261205-17z | Clear the minimatch findings from the full pnpm audit | 2026-12-05 | f0029eb | [261205-17z-clear-minimatch-findings-from-full-pnpm-](./quick/261205-17z-clear-minimatch-findings-from-full-pnpm-/) |
+| 261205-2az | Count a match as played by its final result in the strength model report | 2026-12-05 | 1c154c9 | [261205-2az-strength-report-played-by-result](./quick/261205-2az-strength-report-played-by-result/) |
 
 ### Roadmap Evolution
 

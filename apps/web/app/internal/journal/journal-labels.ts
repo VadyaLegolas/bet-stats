@@ -3,6 +3,7 @@
  * union домена: новый код без русской подписи ломает сборку, а неизвестный код из ответа никогда не показывается как есть.
  * Из домена берутся только типы.
  */
+import { JOURNAL_VOIDING_FIXTURE_STATUSES } from "@bet-stats/domain";
 import type {
   JournalCommand, JournalCorrectionReason, JournalKellyFraction, JournalPolicySplit, JournalRefusalCode, JournalRequestErrorCode, JournalRowStatus,
   JournalStakeMode,
@@ -39,7 +40,7 @@ export const JOURNAL_COPY = {
   newHeading: "Новая запись",
   availableCount: "Квитанций, доступных для записи: ",
   noReceiptsText: "Сейчас нет квитанций, доступных для записи.",
-  noReceiptsHint: "Квитанции кандидатов value появляются после ручного ввода коэффициентов на странице матча. Записать можно только до начала матча.",
+  noReceiptsHint: "Квитанции кандидатов value появляются после ручного ввода коэффициентов на странице матча. Записать можно только до начала матча; прежнее время начала тоже учитывается.",
   addressRefusedPrefix: "Квитанция из адреса недоступна для записи. ",
   receiptField: "Квитанция",
   receiptPlaceholder: "Выберите квитанцию",
@@ -68,7 +69,7 @@ export const JOURNAL_COPY = {
   submit: "Записать сделку в симуляцию",
   submitting: "Запись…",
   appendOnlyNote:
-    "Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча. Исключение: сделку, аннулированную по расписанию, можно отменить, пока новое начало матча впереди.",
+    "Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча; прежнее время начала тоже учитывается. Исключение: сделку, аннулированную по расписанию, можно отменить, пока новое начало матча впереди.",
 } as const;
 
 /** Тексты двух серий, кривых и таблицы значений (Section B). Порог и стартовый банкролл подставляются из ответа API. */
@@ -78,9 +79,9 @@ export const JOURNAL_SERIES_COPY = {
   countVoided: "Аннулировано",
   countCancelled: "Отменено оператором",
   countPendingStake: "Сумма ставок в ожидании, юн.",
-  noTrades: "В этой серии записей нет.",
+  noTrades: "В этой серии нет действующих записей.",
   nothingSettledChip: "Ничего не рассчитано",
-  nothingSettledText: "Записи есть, но ни одна ещё не получила итог, поэтому кривых, просадки, yield и ROI нет.",
+  nothingSettledText: "Нет ни одной рассчитанной сделки, поэтому кривых, просадки, yield и ROI нет.",
   smallSampleChip: "Малая выборка",
   realizedBankroll: "Реализованный банкролл, юн.",
   maxDrawdownUnits: "Максимальная просадка, юн.",
@@ -166,7 +167,7 @@ export const JOURNAL_TRADES_COPY = {
   changeModeAction: "Изменить режим ставки",
   cancelAction: "Отменить сделку",
   cancelHeading: "Отмена сделки",
-  cancelText: "Отмена добавит новую запись. Прежняя запись останется в истории с пометкой и не войдёт в статистику. Отменить отмену нельзя: сделку можно только записать заново до начала матча.",
+  cancelText: "Отмена добавит новую запись. Прежняя запись останется в истории с пометкой и не войдёт в статистику. Отменить отмену нельзя: сделку можно только записать заново, пока матч открыт для записи: прежнее время начала тоже учитывается.",
   /* A trade voided by the schedule: the server refuses a new record unless the new date was known in time. */
   cancelReleasableText: "Отмена добавит новую запись. Прежняя запись останется в истории с пометкой и не войдёт в статистику. Отменить отмену нельзя: новую запись по этому матчу приложение примет, только если новая дата была известна системе до прежнего времени начала.",
   confirmCancel: "Подтвердить отмену сделки",
@@ -199,7 +200,7 @@ export const JOURNAL_REASON_TEXT: Readonly<Record<JournalCorrectionReason, strin
 };
 
 /** Статусы матча, по которым приём результатов сейчас не загружает итог; ожидающей сделке по ним называется срок аннулирования (D-13). */
-export const JOURNAL_STOPPED_FIXTURE_STATUSES: readonly string[] = ["POSTPONED", "CANCELLED", "SUSPENDED"];
+export const JOURNAL_STOPPED_FIXTURE_STATUSES: readonly string[] = JOURNAL_VOIDING_FIXTURE_STATUSES;
 
 export const correctionReasonText = (reason: JournalCorrectionReason): string => `Причина: ${JOURNAL_REASON_TEXT[reason]}`;
 export const cancellationReasonText = (reason: JournalCorrectionReason): string => `Причина отмены: ${JOURNAL_REASON_TEXT[reason]}`;
@@ -250,7 +251,7 @@ export const JOURNAL_REFUSAL_TEXT: Readonly<Record<JournalRefusalCode | JournalR
   FIXTURE_NOT_SCHEDULED: "Матч не находится в статусе «запланирован».",
   FIXTURE_STARTED: "Матч начался или прежнее время его начала уже наступило: записать или изменить сделку нельзя.",
   FIXTURE_SETTLED: "По матчу уже есть результат: записать или изменить сделку нельзя.",
-  RECEIPT_NOT_SETTLEABLE: "Время квитанции не позволяет рассчитать её для этого матча. Введите коэффициенты заново на странице матча до начала матча.",
+  RECEIPT_NOT_SETTLEABLE: "Время квитанции не позволяет рассчитать её для этого матча. Введите коэффициенты заново на странице матча до начала матча. Если это не помогает, нужен новый прогноз по матчу.",
   RECEIPT_DATA_UNAVAILABLE: "В квитанции не хватает данных для записи. Введите коэффициенты заново на странице матча, чтобы получить новую квитанцию.",
   KELLY_NOT_POSITIVE: "Доля Келли по модели не больше нуля: запись в режиме Келли не создаётся.",
   BANKROLL_EXHAUSTED: "Реализованный банкролл серии Келли не больше нуля.",

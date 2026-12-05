@@ -106,6 +106,9 @@ export class ReconciliationService implements OnModuleDestroy {
       const current = await tx.reconciliationCase.findUnique({ where: { id: command.caseId }, include: { candidates: true, decisions: true } });
       if (!current) throw new NotFoundException("Not found");
       if (current.version !== command.expectedVersion) throw new ConflictException("Review case changed");
+      // One live decision per case: a resolved case changes only by superseding, and a decision is superseded once.
+      if (current.status === "RESOLVED" && command.supersedesDecisionId === undefined) throw new ConflictException("Review case changed");
+      if (command.supersedesDecisionId !== undefined && current.decisions.some((decision) => decision.supersedesDecisionId === command.supersedesDecisionId)) throw new ConflictException("Review case changed");
       let canonicalEntityId = command.canonicalEntityId;
       if (kind === "approve") canonicalEntityId = current.candidates.find((candidate) => candidate.id === command.candidateId)?.canonicalEntityId;
       if (kind === "reject-create") {

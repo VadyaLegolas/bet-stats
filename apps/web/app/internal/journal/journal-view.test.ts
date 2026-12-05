@@ -268,7 +268,7 @@ describe("refusal and result texts (D-19, D-24)", () => {
     ["NOT_VALUE_CANDIDATE", "Квитанция не является кандидатом value. Выберите квитанцию из списка доступных для записи."],
     ["FORECAST_NOT_ISSUED", "Снимок прогноза этой квитанции не выпущен. Введите коэффициенты заново на странице матча, чтобы получить новую квитанцию."],
     ["RECEIPT_SUPERSEDED", "Есть более новая квитанция по этому матчу, рынку и выбору. Обновите журнал и выберите новую квитанцию из списка."],
-    ["RECEIPT_NOT_SETTLEABLE", "Время квитанции не позволяет рассчитать её для этого матча. Введите коэффициенты заново на странице матча до начала матча."],
+    ["RECEIPT_NOT_SETTLEABLE", "Время квитанции не позволяет рассчитать её для этого матча. Введите коэффициенты заново на странице матча до начала матча. Если это не помогает, нужен новый прогноз по матчу."],
     ["RECEIPT_DATA_UNAVAILABLE", "В квитанции не хватает данных для записи. Введите коэффициенты заново на странице матча, чтобы получить новую квитанцию."],
     ["SLOT_OCCUPIED", "Для этого матча, рынка и выбора в этом режиме уже есть действующая сделка. Измените режим или отмените её в разделе «Сделки»."],
   ])("names the next step for %s", (code, text) => {
@@ -410,7 +410,7 @@ describe("JournalView: page states (D-19, D-24)", () => {
     expect(markup).not.toContain("запишите первую сделку симуляции");
     expect(markup).toContain("Квитанций, доступных для записи: 0");
     expect(markup).toContain("Сейчас нет квитанций, доступных для записи.");
-    expect(markup).toContain("Квитанции кандидатов value появляются после ручного ввода коэффициентов на странице матча. Записать можно только до начала матча.");
+    expect(markup).toContain("Квитанции кандидатов value появляются после ручного ввода коэффициентов на странице матча. Записать можно только до начала матча; прежнее время начала тоже учитывается.");
     expect(markup).toContain('<a href="/fixtures">Открыть матчи</a>');
     expect(markup).not.toContain("<form");
     expect(markup).not.toContain("<select");
@@ -508,7 +508,7 @@ describe("JournalEntryForm: a new record (Section A, D-06, D-08)", () => {
     expect(radio(markup, "FLAT")).toContain('checked=""');
     expect(isDisabled(submitButton(markup))).toBe(false);
     expect(submitButton(markup)).toContain("Записать сделку в симуляцию");
-    expect(markup).toContain("Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча. Исключение: сделку, аннулированную по расписанию, можно отменить, пока новое начало матча впереди.</p>");
+    expect(markup).toContain("Запись нельзя отредактировать. Изменить режим или отменить сделку можно новой записью и только до начала матча; прежнее время начала тоже учитывается. Исключение: сделку, аннулированную по расписанию, можно отменить, пока новое начало матча впереди.</p>");
     expect(markup).toContain('<div role="status" class="status-line"></div>');
   });
 
@@ -714,7 +714,7 @@ const settledRun = (count: number, prefix: string, overrides: Partial<JournalTra
 const seriesPage = (trades: readonly JournalTradeFact[]): string => page(ready(response(trades)));
 
 const GATE_NOTE = "Кривые и просадка показаны как факты и ничего не говорят о качестве модели.";
-const NOTHING_SETTLED_TEXT = "Записи есть, но ни одна ещё не получила итог, поэтому кривых, просадки, yield и ROI нет.";
+const NOTHING_SETTLED_TEXT = "Нет ни одной рассчитанной сделки, поэтому кривых, просадки, yield и ROI нет.";
 const NOT_POSITIVE = "Реализованный банкролл серии не больше нуля. Процент просадки может превышать 100.";
 
 describe("JournalSeriesSection: counts and states (D-10, D-14, D-19)", () => {
@@ -728,7 +728,7 @@ describe("JournalSeriesSection: counts and states (D-10, D-14, D-19)", () => {
       expect(series).toContain('<dl class="journal-counts">');
       for (const label of ["Рассчитано", "В ожидании", "Аннулировано", "Отменено оператором"]) expect(factsOf(series, label)).toEqual(["0"]);
       expect(factsOf(series, "Сумма ставок в ожидании, юн.")).toEqual(["0.0000"]);
-      expect(series).toContain("В этой серии записей нет.");
+      expect(series).toContain("В этой серии нет действующих записей.");
       for (const absent of ["journal-facts", "<svg", "Yield", "ROI", "Ничего не рассчитано", "Малая выборка"]) expect(series).not.toContain(absent);
     }
     expect(seriesOf(markup, "kelly")).toContain("Келли это описание модели, а не совет.");
@@ -740,12 +740,12 @@ describe("JournalSeriesSection: counts and states (D-10, D-14, D-19)", () => {
     const flat = seriesOf(markup, "flat");
     expect(flat).toContain("Ничего не рассчитано");
     expect(flat).toContain(NOTHING_SETTLED_TEXT);
-    expect(flat).not.toContain("В этой серии записей нет.");
+    expect(flat).not.toContain("В этой серии нет действующих записей.");
     expect(factsOf(flat, "В ожидании")).toEqual(["1"]);
     expect(factsOf(flat, "Сумма ставок в ожидании, юн.")).toEqual(["1.0000"]);
     for (const absent of ["journal-facts", "<svg", "<dt>Yield</dt>", "<dt>ROI", "Значения кривых таблицей"]) expect(flat).not.toContain(absent);
     const kelly = seriesOf(markup, "kelly");
-    expect(kelly).toContain("В этой серии записей нет.");
+    expect(kelly).toContain("В этой серии нет действующих записей.");
     expect(kelly).not.toContain("Ничего не рассчитано");
     expect(markup).not.toContain("Журнал сейчас недоступен");
     expect(markup).not.toContain("В журнале пока нет записей");
@@ -1046,7 +1046,9 @@ describe("JournalTrades: correction chains (D-13, D-14, D-21, D-22)", () => {
 
   it("shows the match status of a pending trade and the explanation only for a stopped match", () => {
     expect(rowOf(history(), "pending")).toContain(POSTPONED_NOTE);
-    for (const status of ["CANCELLED", "SUSPENDED"]) expect(rowOf(page(ready(response([trade("a", { fixtureStatus: status })]))), "a")).toContain(POSTPONED_NOTE);
+    expect(rowOf(page(ready(response([trade("a", { fixtureStatus: "CANCELLED" })]))), "a")).toContain(POSTPONED_NOTE);
+    // The schedule voids only postponed and cancelled matches, so no other status may promise it.
+    expect(rowOf(page(ready(response([trade("a", { fixtureStatus: "SUSPENDED" })]))), "a")).not.toContain(POSTPONED_NOTE);
     const scheduled = rowOf(page(ready(response([trade("a")]))), "a");
     expect(scheduled).toContain("Статус матча: запланирован.");
     expect(scheduled).not.toContain(POSTPONED_NOTE);
@@ -1175,7 +1177,7 @@ describe("JournalCorrectionPanel: cancel and mode change (D-21)", () => {
   it("explains a cancel, offers three reasons without a default and two buttons", () => {
     const panel = panelOf(openPage(draftFor("cancel")));
     expect(panel).toContain(">Отмена сделки</h4>");
-    expect(panel).toContain("Отмена добавит новую запись. Прежняя запись останется в истории с пометкой и не войдёт в статистику. Отменить отмену нельзя: сделку можно только записать заново до начала матча.");
+    expect(panel).toContain("Отмена добавит новую запись. Прежняя запись останется в истории с пометкой и не войдёт в статистику. Отменить отмену нельзя: сделку можно только записать заново, пока матч открыт для записи: прежнее время начала тоже учитывается.");
     expect(panel).toContain("<legend>Причина</legend>");
     expect([...panel.matchAll(/<span>([^<]*)<\/span>/g)].map((match) => match[1])).toEqual(["ошибка ввода", "не та квитанция", "передумал"]);
     expect(panel).not.toContain('checked=""');

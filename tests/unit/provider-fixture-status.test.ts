@@ -31,6 +31,15 @@ describe("football-data.org stopped match statuses", () => {
   });
 });
 
+describe("football-data.org extra time statuses", () => {
+  // A knockout match caught in extra time must not fail the whole synchronisation window.
+  it.each(["EXTRA_TIME", "PENALTY_SHOOTOUT"])("reads %s as in play", (status) => {
+    const payload = { competition: { code: "CL", name: "Champions League" }, matches: [match(1, status)] };
+
+    expect(normalizeCompetitionMatches(payload)[0]!.status).toBe("IN_PLAY");
+  });
+});
+
 describe("API-Football stopped match statuses", () => {
   it.each(["SUSP", "INT", "ABD", "AWD", "WO", "CANC"])("reads %s as cancelled", (short) => {
     expect(apiFootball(short)).toBe("CANCELLED");

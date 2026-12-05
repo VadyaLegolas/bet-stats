@@ -14,6 +14,7 @@ function fakeStarters() {
       backup: vi.fn(() => ({ close })),
       alerts: vi.fn(() => ({ close })),
       calibration: vi.fn(() => ({ close })),
+      experimentalForecasts: vi.fn(() => ({ close })),
     } satisfies WorkerRuntimeStarters,
   };
 }

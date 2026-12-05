@@ -33,7 +33,7 @@ Phase: 16
 Current Plan: Not started
 Total Plans in Phase: 3
 Status: All phases complete
-Last activity: 2026-12-05 - Completed quick task 261205-17z: clear the minimatch findings from the full pnpm audit
+Last activity: 2026-12-05 - Completed quick task 261205-bov: keep fixture status in step with stored results
 
 Progress: [█████████░] 90%
 
@@ -515,6 +515,7 @@ None yet.
 | 261205-0kh | Report strength model forecasts for upcoming matches and move the recheck to the full season | 2026-12-05 | 49bd2f1 | [261205-0kh-strength-upcoming-report](./quick/261205-0kh-strength-upcoming-report/) |
 | 261205-10g | Bump transitive cross-spawn to 7.1.2 to clear the production audit findings | 2026-12-05 | 834f836 | [261205-10g-bump-transitive-cross-spawn-to-clear-aud](./quick/261205-10g-bump-transitive-cross-spawn-to-clear-aud/) |
 | 261205-17z | Clear the minimatch findings from the full pnpm audit | 2026-12-05 | f0029eb | [261205-17z-clear-minimatch-findings-from-full-pnpm-](./quick/261205-17z-clear-minimatch-findings-from-full-pnpm-/) |
+| 261205-bov | Keep Fixture.status in step with stored results and select the comparison cohort by results | 2026-12-05 | 3485894 | [261205-bov-fixture-status-stays-stale-after-results](./quick/261205-bov-fixture-status-stays-stale-after-results/) |
 | 261205-2az | Count a match as played by its final result in the strength model report | 2026-12-05 | 1c154c9 | [261205-2az-strength-report-played-by-result](./quick/261205-2az-strength-report-played-by-result/) |
 
 ### Roadmap Evolution

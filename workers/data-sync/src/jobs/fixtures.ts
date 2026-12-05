@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { resolveProviderFixture, type createProviderRoutingRepository, type PrismaClient, type ReplayProviderPolicyRepository } from "@bet-stats/database";
+import { resolveProviderFixture, resolveScheduleStatusInTransaction, type createProviderRoutingRepository, type PrismaClient, type ReplayProviderPolicyRepository } from "@bet-stats/database";
 import { evaluateCapability, reservePriorityRequest, type CapabilityDecision } from "@bet-stats/domain";
 import { createProviderRoute, isConfiguredCompetitionCode, providerRouteJobId, type FixtureProvider, type NormalizedFixture, type RequestedDateWindow } from "@bet-stats/football-data";
 
@@ -279,9 +279,10 @@ async function persistCanonicalFixture(database: PrismaClient, leagueId: string,
     );
     const fixtureId = references[0]?.fixtureId ?? randomUUID();
     if (references[0]) {
+      const status = await resolveScheduleStatusInTransaction(transaction, fixtureId, fixture.status);
       await transaction.$executeRawUnsafe(
         `UPDATE "Fixture" SET "kickoffUtc" = $1::timestamptz, status = $2, "updatedAt" = now() WHERE id = $3`,
-        fixture.kickoffUtc, fixture.status, fixtureId,
+        fixture.kickoffUtc, status, fixtureId,
       );
     } else {
       await transaction.$executeRawUnsafe(

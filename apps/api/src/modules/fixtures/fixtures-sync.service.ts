@@ -2,7 +2,7 @@ import { BadRequestException, ServiceUnavailableException, Injectable, type OnMo
 import { createHash, randomUUID } from "node:crypto";
 
 import { readServerConfig } from "@bet-stats/config";
-import { createPrismaClient, createProviderRoutingRepository, type PrismaClient } from "@bet-stats/database";
+import { createPrismaClient, createProviderRoutingRepository, resolveScheduleStatusInTransaction, type PrismaClient } from "@bet-stats/database";
 import { evaluateCapability, PROVIDER_ROUTE_POLICY_VERSION, reservePriorityRequest, routeReceiptContentHash, type ProviderRouteReceiptContent } from "@bet-stats/domain";
 import { createProviderRoute, FootballDataOrgClient, isConfiguredCompetitionCode } from "@bet-stats/football-data";
 
@@ -135,6 +135,13 @@ export class FixturesSyncService implements OnModuleDestroy {
     });
   }
 
+  private async updateSchedule(database: PrismaClient, fixtureId: string, fixture: { kickoffUtc: string; status: string }): Promise<void> {
+    await database.$transaction(async (transaction) => {
+      const status = await resolveScheduleStatusInTransaction(transaction as unknown as PrismaClient, fixtureId, fixture.status);
+      await transaction.fixture.update({ where: { id: fixtureId }, data: { kickoffUtc: new Date(fixture.kickoffUtc), status } });
+    });
+  }
+
   private async syncLeague(league: Awaited<ReturnType<PrismaClient["league"]["findFirst"]>> & { id: string; name: string; countryCode: string; externalRefs: Array<{ externalId: string }> }, now: Date, range: { dateFrom: string; dateTo: string }, force: boolean): Promise<SyncLeagueResult> {
     const database = this.database!;
     const code = league.externalRefs[0]?.externalId;
@@ -214,7 +221,7 @@ export class FixturesSyncService implements OnModuleDestroy {
         let fixtureId: string;
         if (reference) {
           fixtureId = reference.fixtureId;
-          await database.fixture.update({ where: { id: fixtureId }, data: { kickoffUtc: new Date(fixture.kickoffUtc), status: fixture.status } });
+          await this.updateSchedule(database, fixtureId, fixture);
         } else {
           const candidateId = randomUUID();
           try {
@@ -229,7 +236,7 @@ export class FixturesSyncService implements OnModuleDestroy {
             const winner = await database.fixtureExternalRef.findUnique({ where: { provider_externalId: { provider: fixture.provider, externalId: fixture.externalId } } });
             if (!winner) throw error;
             fixtureId = winner.fixtureId;
-            await database.fixture.update({ where: { id: fixtureId }, data: { kickoffUtc: new Date(fixture.kickoffUtc), status: fixture.status } });
+            await this.updateSchedule(database, fixtureId, fixture);
           }
         }
         const payloadHash = createHash("sha256").update(JSON.stringify(fixture.raw)).digest("hex");

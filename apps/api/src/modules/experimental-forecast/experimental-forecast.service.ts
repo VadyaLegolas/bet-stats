@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import { Inject, Injectable, NotFoundException, Optional, type OnModuleDestroy } from "@nestjs/common";
 import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
-import type { ExperimentalForecastView } from "@bet-stats/domain";
+import type { ExperimentalForecastView, ExperimentalListItem, ExperimentalListView } from "@bet-stats/domain";
 
 /**
  * Serves the file the worker writes. The numbers come from a model that failed its holdout: they are never stored,
@@ -84,6 +84,24 @@ export function resolveExperimentalForecast(input: { fixture: { id: string; kick
   };
 }
 
+/** The list applies the per-match rules to each fixture the file names; a fixture without numbers is left out. */
+export function resolveExperimentalList(input: { fixtures: readonly { id: string; kickoffUtc: Date; status: string }[]; fileText: string | null; now: Date }): ExperimentalListView {
+  const report = input.fileText === null ? null : parseReport(input.fileText, input.now.getTime());
+  if (!report) return { state: "UNAVAILABLE" };
+  const age = input.now.getTime() - report.generatedAt;
+  if (age >= OUTDATED_MS) return { state: "OUTDATED" };
+  const items: ExperimentalListItem[] = [];
+  for (const fixture of input.fixtures) {
+    const view = resolveExperimentalForecast({ fixture, fileText: input.fileText, now: input.now });
+    if (view.state === "AVAILABLE") items.push({ fixtureId: fixture.id, leagueMissingResults: view.leagueMissingResults, oneXTwo: view.oneXTwo });
+  }
+  return { state: "AVAILABLE", generatedAt: new Date(report.generatedAt).toISOString(), stale: age >= STALE_MS, items };
+}
+
+function fileFixtureIds(fileText: string, now: number): string[] {
+  return parseReport(fileText, now)?.rows.flatMap((row) => typeof row.fixtureId === "string" ? [row.fixtureId] : []) ?? [];
+}
+
 export interface ExperimentalForecastOptions {
   database?: Pick<PrismaClient, "fixture"> | null;
   filePath?: string;
@@ -110,6 +128,15 @@ export class ExperimentalForecastService implements OnModuleDestroy {
     // Missing or unreadable is the same to the reader: there is no forecast to show.
     const fileText = await readFile(this.filePath, "utf8").catch(() => null);
     return resolveExperimentalForecast({ fixture, fileText, now: this.now() });
+  }
+
+  async list(): Promise<ExperimentalListView> {
+    if (!this.database) return { state: "UNAVAILABLE" };
+    const fileText = await readFile(this.filePath, "utf8").catch(() => null);
+    const now = this.now();
+    const ids = fileText === null ? [] : fileFixtureIds(fileText, now.getTime());
+    const fixtures = ids.length === 0 ? [] : await this.database.fixture.findMany({ where: { id: { in: ids } }, select: { id: true, kickoffUtc: true, status: true } });
+    return resolveExperimentalList({ fixtures, fileText, now });
   }
 
   async onModuleDestroy(): Promise<void> { await this.owned?.$disconnect(); }

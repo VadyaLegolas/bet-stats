@@ -33,7 +33,7 @@ Phase: 16
 Current Plan: Not started
 Total Plans in Phase: 3
 Status: All phases complete
-Last activity: 2026-12-05 - Completed quick task 261205-xsb: experimental strength model block
+Last activity: 2026-12-05 - Completed quick task 261205-lst: experimental forecasts in the match list
 
 Progress: [█████████░] 90%
 
@@ -518,6 +518,7 @@ None yet.
 | 261205-bov | Keep Fixture.status in step with stored results and select the comparison cohort by results | 2026-12-05 | 3485894 | [261205-bov-fixture-status-stays-stale-after-results](./quick/261205-bov-fixture-status-stays-stale-after-results/) |
 | 261205-2az | Count a match as played by its final result in the strength model report | 2026-12-05 | 1c154c9 | [261205-2az-strength-report-played-by-result](./quick/261205-2az-strength-report-played-by-result/) |
 | 261205-xsb | Show the strength model as an experimental block on the match page | 2026-12-05 | 29570dd | [261205-xsb-experimental-strength-forecast-block](./quick/261205-xsb-experimental-strength-forecast-block/) |
+| 261205-lst | Show experimental 1X2 forecasts in the match list | 2026-12-05 | 05dae8f | [261205-lst-experimental-forecasts-in-match-list](./quick/261205-lst-experimental-forecasts-in-match-list/) |
 
 ### Roadmap Evolution
 

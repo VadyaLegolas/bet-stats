@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { NotFoundException } from "../../apps/api/node_modules/@nestjs/common/index.js";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ExperimentalForecastService, resolveExperimentalForecast } from "../../apps/api/src/modules/experimental-forecast/experimental-forecast.service.js";
+import { ExperimentalForecastService, resolveExperimentalForecast, resolveExperimentalList } from "../../apps/api/src/modules/experimental-forecast/experimental-forecast.service.js";
 
 const now = new Date("2026-12-05T12:00:00.000Z");
 const kickoff = new Date("2026-12-12T15:00:00.000Z");
@@ -98,5 +98,49 @@ describe("experimental forecast service", () => {
   it("answers 404 for an unknown fixture and without a database", async () => {
     await expect(service(null, file()).get("nope")).rejects.toBeInstanceOf(NotFoundException);
     await expect(new ExperimentalForecastService({ database: null }).get("fixture-1")).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe("experimental forecast list", () => {
+  const second = { id: "fixture-2", kickoffUtc: kickoff, status: "SCHEDULED" };
+  const two = (overrides: Record<string, unknown> = {}) => file({ rows: [row(), { ...row(), fixtureId: "fixture-2" }], ...overrides });
+  const list = (fileText: string | null, fixtures = [fixture, second]) => resolveExperimentalList({ fixtures, fileText, now });
+
+  it("serves 1X2 for every covered fixture", () => {
+    expect(list(two({ completeness: [{ league: "en.1", missing: 2 }] }))).toEqual({
+      state: "AVAILABLE", generatedAt: hoursAgo(1), stale: false,
+      items: [
+        { fixtureId: "fixture-1", leagueMissingResults: 2, oneXTwo: { home: 0.5, draw: 0.3, away: 0.2 } },
+        { fixtureId: "fixture-2", leagueMissingResults: 2, oneXTwo: { home: 0.5, draw: 0.3, away: 0.2 } },
+      ],
+    });
+  });
+
+  it("leaves out started, called off and moved fixtures", () => {
+    const view = list(two(), [{ ...fixture, kickoffUtc: now }, { ...second, status: "POSTPONED" }]);
+    expect(view).toMatchObject({ state: "AVAILABLE", items: [] });
+    expect(list(two(), [{ ...fixture, kickoffUtc: new Date(kickoff.getTime() + 60_000) }])).toMatchObject({ items: [] });
+  });
+
+  it("marks an old file and hides an outdated or unreadable one", () => {
+    expect(list(two({ generatedAt: hoursAgo(24) }))).toMatchObject({ state: "AVAILABLE", stale: true });
+    expect(list(two({ generatedAt: hoursAgo(72) }))).toEqual({ state: "OUTDATED" });
+    expect(list(null)).toEqual({ state: "UNAVAILABLE" });
+    expect(list("[]")).toEqual({ state: "UNAVAILABLE" });
+  });
+
+  it("reads only the fixtures named in the file", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "forecast-list-"));
+    const filePath = join(directory, "latest.json");
+    writeFileSync(filePath, two());
+    const queries: unknown[] = [];
+    const database = { fixture: { findMany: async (query: unknown) => { queries.push(query); return [fixture, second]; } } };
+    try {
+      await expect(new ExperimentalForecastService({ database: database as never, filePath, now: () => now }).list()).resolves.toMatchObject({ state: "AVAILABLE", items: [{ fixtureId: "fixture-1" }, { fixtureId: "fixture-2" }] });
+      expect(queries).toEqual([{ where: { id: { in: ["fixture-1", "fixture-2"] } }, select: { id: true, kickoffUtc: true, status: true } }]);
+      await expect(new ExperimentalForecastService({ database: null, filePath, now: () => now }).list()).resolves.toEqual({ state: "UNAVAILABLE" });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

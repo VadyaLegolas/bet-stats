@@ -19,7 +19,9 @@ commit: 29570dd
 ## Verification
 
 - `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:integration:docker`: see the pull request.
-- Not done: a run against the working database and a look at a real match page (needs the user's consent).
+- With the user's consent, over a read-only database session: the worker job ran the script and wrote 70 fixtures;
+  one upcoming match page showed the same rounded values as the file. Nothing was compared with results.
+- Not checked: the full worker process with `STRENGTH_FORECASTS_ENABLED=true`.
 - No strength model metric was computed; tests use synthetic data.
 
 ## Deferred review findings

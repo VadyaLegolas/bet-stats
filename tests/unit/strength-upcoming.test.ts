@@ -4,9 +4,36 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { Match } from "../../scripts/strength-experiment/dataset.ts";
-import { clubResolver, predictUpcoming, renderUpcoming, type UpcomingFixture } from "../../scripts/strength-experiment/upcoming.ts";
+import { classifyFixture, clubResolver, predictUpcoming, renderUpcoming, type UpcomingFixture } from "../../scripts/strength-experiment/upcoming.ts";
 
 const read = (name: string) => JSON.parse(readFileSync(resolve(import.meta.dirname, "../../scripts/strength-experiment", name), "utf8"));
+
+describe("which matches count as played", () => {
+  const now = Date.parse("2026-12-05T12:00:00.000Z");
+  const hours = (value: number) => now + value * 3_600_000;
+  const finished = { status: "FINISHED", homeGoals: 1, awayGoals: 0 };
+  const classify = (status: string, offset: number, result?: { status: string; homeGoals: number | null; awayGoals: number | null }) => classifyFixture({ status, kickoffMs: hours(offset), result, nowMs: now, horizonMs: hours(24 * 14) });
+
+  // Results sync stores a result but leaves the fixture status as it was.
+  it.each(["SCHEDULED", "IN_PLAY", "FINISHED"])("counts a finished result as played even when the fixture says %s", (status) => {
+    expect(classify(status, -48, finished)).toBe("played");
+  });
+
+  it("does not trust a fixture status or an unfinished result without a final score", () => {
+    expect(classify("FINISHED", -48)).toBe("missing");
+    expect(classify("IN_PLAY", -48, { status: "IN_PLAY", homeGoals: 1, awayGoals: 0 })).toBe("missing");
+    expect(classify("SCHEDULED", -48, { status: "FINISHED", homeGoals: null, awayGoals: null })).toBe("missing");
+  });
+
+  it("sorts the rest into upcoming and ignored", () => {
+    expect(classify("SCHEDULED", 24)).toBe("upcoming");
+    expect(classify("SCHEDULED", -1)).toBe("ignored");
+    expect(classify("SCHEDULED", 24 * 20)).toBe("ignored");
+    expect(classify("POSTPONED", -48)).toBe("ignored");
+    expect(classify("CANCELLED", 24)).toBe("ignored");
+    expect(classify("SCHEDULED", 24, finished)).toBe("upcoming");
+  });
+});
 
 describe("database club names", () => {
   const resolveClub = clubResolver(read("aliases.json"), read("db-aliases.json"));

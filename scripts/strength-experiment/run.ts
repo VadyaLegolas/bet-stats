@@ -1,11 +1,12 @@
-// Usage: pnpm model:strength fetch | upcoming [--days N] | tune | holdout
+// Usage: pnpm model:strength fetch | upcoming [--days N] [--out FILE] | tune | holdout
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { predictBaseRate, predictProductModels } from "./baselines.ts";
 import { ALIASES_PATH, DATA_COMMIT, loadDataset, MANIFEST_PATH, readJson, sha256, type AliasTable } from "./dataset.ts";
 import { BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED } from "./metrics.ts";
+import { readOutOption, writeJsonAtomically } from "./output.ts";
 import { assertHoldoutAllowed, buildReport } from "./report.ts";
 import { HOLDOUT_SEASONS, tune, TUNING_SEASONS } from "./tune.ts";
 import { clubResolver, predictUpcoming, renderUpcoming } from "./upcoming.ts";
@@ -41,13 +42,21 @@ if (command === "fetch") {
   const rows = predictUpcoming({ history: loadDataset().matches, played: current.played, fixtures: current.fixtures, settings: frozen.chosen });
   const generatedAt = now.toISOString();
   const codeCommit = git("rev-parse", "--short", "HEAD");
-  const directory = join(root, "docs/strength-forecasts");
-  const stem = join(directory, generatedAt.slice(0, 16).replace("T", "-").replace(":", ""));
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(`${stem}.json`, `${JSON.stringify({ generatedAt, codeCommit, settings: frozen.chosen, completeness: current.completeness, rows }, null, 2)}\n`, { flag: "wx" });
-  writeFileSync(`${stem}.html`, renderUpcoming({ rows, generatedAt, settings: frozen.chosen, codeCommit, timeZone: process.env.DISPLAY_TIME_ZONE || Intl.DateTimeFormat().resolvedOptions().timeZone, completeness: current.completeness }), { flag: "wx" });
-  console.log(`fixtures ${rows.length}, played ${current.played.length}, missing results ${current.completeness.reduce((sum, entry) => sum + entry.missing, 0)}`);
-  console.log(`${stem}.html`);
+  const document = { generatedAt, codeCommit, settings: frozen.chosen, completeness: current.completeness, rows };
+  const out = readOutOption(process.argv);
+  if (out !== null) {
+    // For the worker: only this file, nothing under docs/.
+    writeJsonAtomically(resolve(out), document);
+    console.log(`fixtures ${rows.length}, played ${current.played.length}`);
+  } else {
+    const directory = join(root, "docs/strength-forecasts");
+    const stem = join(directory, generatedAt.slice(0, 16).replace("T", "-").replace(":", ""));
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(`${stem}.json`, `${JSON.stringify(document, null, 2)}\n`, { flag: "wx" });
+    writeFileSync(`${stem}.html`, renderUpcoming({ rows, generatedAt, settings: frozen.chosen, codeCommit, timeZone: process.env.DISPLAY_TIME_ZONE || Intl.DateTimeFormat().resolvedOptions().timeZone, completeness: current.completeness }), { flag: "wx" });
+    console.log(`fixtures ${rows.length}, played ${current.played.length}, missing results ${current.completeness.reduce((sum, entry) => sum + entry.missing, 0)}`);
+    console.log(`${stem}.html`);
+  }
 } else if (command === "tune") {
   const result = tune(loadDataset().matches, { log: (line) => console.log(line) });
   // No timestamps: two runs over the same data write the same bytes.
@@ -76,6 +85,6 @@ if (command === "fetch") {
   writeFileSync(RESULT_MARKDOWN, report.markdown, { flag: "wx" });
   console.log(`verdict: ${report.data.verdict.passed ? "PASSED" : "NOT PASSED"}`);
 } else {
-  console.error("Usage: pnpm model:strength fetch | upcoming [--days N] | tune | holdout");
+  console.error("Usage: pnpm model:strength fetch | upcoming [--days N] [--out FILE] | tune | holdout");
   process.exitCode = 1;
 }

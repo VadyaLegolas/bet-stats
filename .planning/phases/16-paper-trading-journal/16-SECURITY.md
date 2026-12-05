@@ -67,6 +67,22 @@ created: "2026-11-29"
 | T-16-36 | Tampering | прогон задевает постоянную базу или диски | high | mitigate | одноразовые контейнеры и ворота Docker, отчёты 16-10 и 16-11 | closed |
 | T-16-37 | Tampering | дедупликация payload скрывает возврат расписания | medium | accept | названо в инструкции | closed |
 | T-16-38 | Tampering | потеря раннего свидетельства при пустом `sourceUpdatedAt` | medium | accept | названо в инструкции | closed |
+| T-16-39 | Spoofing | кликджекинг через фрейм шлюза | high | mitigate | `withFrameProtection` в `security.mjs`, тесты `frame:` в `operator-gateway.test.ts`; с 261205-p16 заголовки ставит и web | closed |
+| T-16-40 | Tampering | процентное кодирование пути | high | mitigate | заголовки не зависят от классификации пути; тест вариантов `%6A` и `%2F` | closed |
+| T-16-41 | Tampering | заголовки upstream ослабляют защиту | medium | mitigate | `security.mjs`: `X-Frame-Options` заменяется, политика дописывается к upstream | closed |
+| T-16-42 | Elevation of privilege | оболочка защищённой страницы по кодированному пути | low | accept | R-16-05 | closed — accepted |
+| T-16-43 | Tampering | старый процесс шлюза без заголовков | medium | mitigate | `docs/journal-operator.md`: перезапуск или пересборка шлюза | closed |
+| T-16-44 | Tampering | отмена под видом освобождения слота | high | mitigate | `isJournalSlotReleasable` и `evaluateJournalCorrection` в `admission.ts`, триггер `guard_paper_trade` | closed |
+| T-16-45 | Tampering | ошибка провайдера аннулирует сыгранный матч | medium | accept | R-16-08 | closed — accepted |
+| T-16-46 | Repudiation | выборочная синхронизация меняет аннулированные | medium | accept | R-16-06 | closed — accepted |
+| T-16-47 | Tampering | нечитаемые моменты времени | low | mitigate | `isJournalTradeVoidedBySchedule`: сравнения через `isBefore` | closed |
+| T-16-48 | Repudiation | показатели меняются без следа правила | medium | mitigate | `schedule-void-v1` в `policy.ts`, `voidReason` в строке ответа, методология | closed |
+| T-16-49 | Information disclosure | соединение с `ResultVersion` | low | mitigate | явные колонки в `journal.repository.ts`; `clv-evaluation-only` и `journal-isolation` тесты | closed |
+| T-16-50 | Repudiation | тексты расходятся с кодом | medium | mitigate | число часов из ответа API и `JOURNAL_SCHEDULE_VOID_RULE` в `model-card.ts` | closed |
+| T-16-51 | Tampering | освобождение слота из старой вкладки | medium | mitigate | признак `releasable` от сервера, повторная проверка в `admission.ts` | closed |
+| T-16-52 | Repudiation | денежные глаголы, советы, обещания | medium | mitigate | `responsible-copy.test.ts` по поверхности журнала и методологии | closed |
+| T-16-53 | Tampering | гейт задевает постоянную базу и процессы | high | mitigate | `playwright.phase06.config.ts` на порту 3240, одноразовые контейнеры; соблюдение ворот взято из отчётов плана | closed |
+| T-16-54 | Repudiation | зелёный гейт ценой ослабления тестов | medium | mitigate | по отчёту 16-14; поиск коммитов 16-14 в `vitest.config.ts` и `ci.yml` пуст | closed |
 
 ---
 
@@ -81,6 +97,7 @@ created: "2026-11-29"
 | R-16-05 | T-16-42 | кодированный путь мог бы отдавать оболочку защищённой страницы без пароля (без данных); по отчёту 16-14, в e2e такой путь ответил 404 | пользователь (UAT, пункт 14) | 2026-11-29 |
 | R-16-06 | T-16-46 | выборочный запуск синхронизации влияет на то, какие сделки аннулированы; исход берётся только у провайдера | пользователь (UAT, пункт 14) | 2026-11-29 |
 | R-16-07 | вне реестра (ревью WR-07) | маршрут `/internal/operations/gateway` отправляет `operator_token` на любое имя из заголовка `Host`; при подмене DNS пропуск или операторский доступ может получить внешний сайт (локальный запуск; по чтению кода, прогоном не проверялось) | пользователь («Ничего, принять») | 2026-11-30 |
+| R-16-08 | T-16-45 | нужна ошибка провайдера вместе с незагруженным результатом; без отмены результат в срок рассчитывает сделку обратно | план 16-13; отдельное подтверждение пользователя в записях UAT не названо | 2026-11-29 |
 
 T-16-17 принят пользователем 2026-11-29. Вне реестра остаётся WR-02 (встраивание во фрейм): пользователь решил исправить.
 
@@ -95,6 +112,7 @@ T-16-17 принят пользователем 2026-11-29. Вне реестр�
 | 2026-11-29 | 29 | 28 | 1 | оркестратор execute-phase (L1) |
 | 2026-11-29 | 39 | 38 | 1 | оркестратор после планов 16-10 и 16-11 (L1) |
 | 2026-11-29 | 39 | 39 | 0 | решение пользователя по T-16-17 |
+| 2026-12-05 | 55 | 55 | 0 | quick 261205-p16: добавлены T-16-39..54, проверка L1 поиском по коду |
 
 ---
 

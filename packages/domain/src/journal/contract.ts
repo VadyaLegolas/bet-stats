@@ -25,7 +25,7 @@ export type JournalKellyFraction = (typeof JOURNAL_KELLY_FRACTIONS)[number];
 export const JOURNAL_CORRECTION_REASONS = /*#__PURE__*/ Object.freeze(["INPUT_ERROR", "WRONG_RECEIPT", "CHANGED_MIND"] as const);
 export type JournalCorrectionReason = (typeof JOURNAL_CORRECTION_REASONS)[number];
 
-/** Rule refusals of a write, in the order they are checked. */
+/** Rule refusals of a write. The admission rules are checked in this order; SLOT_OCCUPIED is decided by the repository, outside it. */
 export const JOURNAL_REFUSAL_CODES = /*#__PURE__*/ Object.freeze([
   "RECEIPT_NOT_FOUND",
   "NOT_VALUE_CANDIDATE",
@@ -230,8 +230,6 @@ export interface JournalResponse {
   /** Already in display order; consumers must not sort. */
   readonly chains: readonly JournalChain[];
 }
-
-export type JournalTradesSnapshot = Pick<JournalResponse, "state" | "generatedAt" | "chains">;
 
 export interface JournalMutationResult {
   /** False when the identical trade already existed. */

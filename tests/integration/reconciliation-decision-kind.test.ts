@@ -81,11 +81,11 @@ const state = async (caseId: string) => ({
   teams: await database.team.count(),
 });
 
-const decide = (caseId: string, kind: string) =>
+const decide = (caseId: string, kind: string, extra: Record<string, unknown> = {}) =>
   fetch(`${apiOrigin}/internal/reconciliation/${caseId}/${encodeURIComponent(kind)}`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-operator-credential": CREDENTIAL },
-    body: JSON.stringify({ expectedVersion: 1, idempotencyKey: `${caseId}-key`, note: "Compared against the official source", candidateId: `${caseId}-candidate`, canonicalEntityId: "team-other", canonicalName: "Other FC", countryCode: "GB", supersedesDecisionId: `${caseId}-prior` }),
+    body: JSON.stringify({ expectedVersion: 1, idempotencyKey: `${caseId}-key`, note: "Compared against the official source", candidateId: `${caseId}-candidate`, canonicalEntityId: "team-other", canonicalName: "Other FC", countryCode: "GB", supersedesDecisionId: `${caseId}-prior`, ...extra }),
   });
 
 describe("reconciliation decision kind", () => {
@@ -112,5 +112,30 @@ describe("reconciliation decision kind", () => {
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ version: 2, decision: { action, evidence: { kind } } });
     expect((await state(caseId)).case).toMatchObject({ status: "RESOLVED", version: 2 });
+  });
+});
+
+describe("reconciliation decisions on a settled history", () => {
+  it.each(["approve", "manual-link", "reject-create"])("refuses a new %s decision on a resolved case without writing", async (kind) => {
+    const caseId = await seedCase();
+    await database.reconciliationCase.update({ where: { id: caseId }, data: { status: "RESOLVED", resolvedAt: new Date() } });
+    const before = await state(caseId);
+
+    // The shared body names a predecessor; a new decision on a resolved case is one that does not.
+    const response = await decide(caseId, kind, { supersedesDecisionId: undefined });
+
+    expect(response.status).toBe(409);
+    expect(await state(caseId)).toEqual(before);
+  });
+
+  it("refuses to replace a decision that is already replaced", async () => {
+    const caseId = await seedCase();
+    await database.reconciliationDecision.create({ data: { id: `${caseId}-next`, caseId, action: "LINK", method: "OPERATOR_CONFIRMED", canonicalEntityId: "team-other", evidence: {}, confidence: 1, actor: "operator", supersedesDecisionId: `${caseId}-prior` } });
+    const before = await state(caseId);
+
+    const response = await decide(caseId, "correction", { supersedesDecisionId: `${caseId}-prior` });
+
+    expect(response.status).toBe(409);
+    expect(await state(caseId)).toEqual(before);
   });
 });

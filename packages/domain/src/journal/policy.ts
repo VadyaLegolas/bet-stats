@@ -10,7 +10,6 @@ export const JOURNAL_POLICY_V1 = /*#__PURE__*/ Object.freeze({
   startingBankrollUnits: "100",
   flatStakeUnits: "1",
   kellyFractions: /*#__PURE__*/ Object.freeze({ QUARTER: "0.25", EIGHTH: "0.125" } as const),
-  defaultKellyFraction: "QUARTER",
   /** Settled trades a split needs before yield and ROI are shown (D-17). */
   sampleGate: 30,
   /** Decimal places of a stake; the Kelly stake is rounded down to them (D-11). */

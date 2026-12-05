@@ -39,8 +39,10 @@ interface Slot {
 
 type SlotReader = Pick<PrismaClient, "paperTrade">;
 
-const TRANSACTION_MAX_WAIT_MS = 5_000;
-const TRANSACTION_TIMEOUT_MS = 8_000;
+const TRANSACTION_MAX_WAIT_MS = 2_000;
+const TRANSACTION_TIMEOUT_MS = 6_000;
+/** Waiting plus running; stays below the timeout of the web proxy. */
+export const JOURNAL_TRANSACTION_BUDGET_MS = TRANSACTION_MAX_WAIT_MS + TRANSACTION_TIMEOUT_MS;
 
 /** The unsuperseded record of a slot, not counting the row a correction is about to supersede. */
 function activeRecord(reader: SlotReader, slot: Slot, replacedTradeId: string | null = null) {
@@ -95,7 +97,7 @@ function correctionTargetOf(trades: readonly JournalTradeFact[], tradeId: string
 /** A cancel carries no stake of its own and needs no admission: it only closes its target (D-22). */
 const NO_STAKE = Object.freeze({ stakeUnits: null, kellyVersion: null, kellyFraction: null, kellyOptimalFraction: null, bankrollBasisUnits: null });
 
-/** The terms of a cancel. It stores the kickoff its decision was made by: that of the trade it closes. */
+/** The terms of a cancel. It stores the current kickoff of the fixture, which the correction target carries. */
 function cancelTerms(target: JournalCorrectionTarget | null) {
   if (target === null) throw refusal("TRADE_NOT_FOUND");
   return { stake: NO_STAKE, priced: {}, kickoffAt: target.kickoffAt };

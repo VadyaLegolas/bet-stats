@@ -10,6 +10,7 @@ import type { FormEvent, ReactNode, Ref } from "react";
 
 import { financialOutcomeLabel, oddsMarketLabel, selectionLabelFor } from "../../../components/enum-labels";
 import { formatCapturedWarsaw, formatKickoffWarsaw } from "../../../components/time-format";
+import { JournalChoice as Choice } from "./journal-choice";
 import type { JournalStakeChoice } from "./journal-entry-form";
 import {
   JOURNAL_COPY, JOURNAL_REASON_TEXT, JOURNAL_STATUS_CHIP, JOURNAL_STOPPED_FIXTURE_STATUSES, JOURNAL_TRADES_COPY, cancellationReasonText,
@@ -96,17 +97,6 @@ function modeOptions(row: JournalTradeRow): readonly ModeOption[] {
     if (preview.refusal !== null) return blocked(journalRefusalText(preview.refusal));
     return { ...mode, available: true, note: previewNote(preview) };
   });
-}
-
-function Choice({ name, value, label, checked, disabled = false, describedBy, onChange }: {
-  name: string; value: string; label: string; checked: boolean; disabled?: boolean; describedBy?: string; onChange: () => void;
-}) {
-  return (
-    <label className="journal-choice">
-      <input type="radio" name={name} value={value} checked={checked} disabled={disabled} aria-describedby={describedBy} onChange={onChange} />
-      <span>{label}</span>
-    </label>
-  );
 }
 
 /** Панель отмены или смены режима. Без состояния: причину и режим держит клиент. */

@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 
 import { EvidenceController } from "./modules/evidence/evidence.controller.js";
 import { EvidenceService } from "./modules/evidence/evidence.service.js";
+import { ExperimentalForecastModule } from "./modules/experimental-forecast/experimental-forecast.module.js";
 import { FixturesController, FixturesInternalController } from "./modules/fixtures/fixtures.controller.js";
 import { FixturesService } from "./modules/fixtures/fixtures.service.js";
 import { FixturesSyncService } from "./modules/fixtures/fixtures-sync.service.js";
@@ -26,7 +27,7 @@ import { PrivacyModule } from "./modules/privacy/privacy.module.js";
 import { JournalModule } from "./modules/journal/journal.module.js";
 
 @Module({
-  imports: [ClosingOddsModule, EvaluationModule, ForecastsModule, JournalModule, MediaModule, OddsModule, OperationsModule, PrivacyModule, ProvidersModule, ValueModule],
+  imports: [ClosingOddsModule, EvaluationModule, ExperimentalForecastModule, ForecastsModule, JournalModule, MediaModule, OddsModule, OperationsModule, PrivacyModule, ProvidersModule, ValueModule],
   controllers: [EligibilityController, EvidenceController, FixturesController, FixturesInternalController, HealthController, ReconciliationController, ReplayController],
   providers: [EligibilityGuard, EvidenceService, FixturesService, FixturesSyncService, OperatorGuard, ReconciliationService, ReplayService, ResultsSyncService],
 })

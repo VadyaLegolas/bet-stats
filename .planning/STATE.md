@@ -11,10 +11,10 @@ last_activity_desc: Phase 16 complete
 state_head: 1c154c9d5b6dd827b24542ccf9be20b33a6da693
 progress:
   total_phases: 10
-  completed_phases: 9
+  completed_phases: 10
   total_plans: 69
   completed_plans: 69
-  percent: 90
+  percent: 100
 milestone_name: Reliability, Model Quality and Value Experience
 ---
 
@@ -33,9 +33,9 @@ Phase: 16
 Current Plan: Not started
 Total Plans in Phase: 3
 Status: All phases complete
-Last activity: 2026-12-05 - Completed quick task 261205-rdm: README update
+Last activity: 2026-12-05 - Completed quick task 261205-p16: phase 16 leftovers
 
-Progress: [█████████░] 90%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -520,6 +520,7 @@ None yet.
 | 261205-xsb | Show the strength model as an experimental block on the match page | 2026-12-05 | 29570dd | [261205-xsb-experimental-strength-forecast-block](./quick/261205-xsb-experimental-strength-forecast-block/) |
 | 261205-lst | Show experimental 1X2 forecasts in the match list | 2026-12-05 | 05dae8f | [261205-lst-experimental-forecasts-in-match-list](./quick/261205-lst-experimental-forecasts-in-match-list/) |
 | 261205-rdm | Update the README for the experimental strength model and phase 17 | 2026-12-05 | 24221f0 | [261205-rdm-readme-experimental-model](./quick/261205-rdm-readme-experimental-model/) |
+| 261205-p16 | Close the phase 16 review leftovers and records | 2026-12-05 | 985dbaf | [261205-p16-phase-16-leftovers](./quick/261205-p16-phase-16-leftovers/) |
 
 ### Roadmap Evolution
 

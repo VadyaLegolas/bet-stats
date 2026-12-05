@@ -5,7 +5,9 @@ function normalizeStatus(status: string): CanonicalFixtureStatus {
   switch (status) {
     case "SCHEDULED":
     case "TIMED": return "SCHEDULED";
-    case "IN_PLAY": return "IN_PLAY";
+    case "IN_PLAY":
+    case "EXTRA_TIME":
+    case "PENALTY_SHOOTOUT": return "IN_PLAY";
     case "PAUSED": return "PAUSED";
     case "FINISHED": return "FINISHED";
     case "POSTPONED": return "POSTPONED";

@@ -290,7 +290,7 @@ Plans:
 | 9. Degradation Alerting | 8/8 | Complete    | 2026-11-16 |
 | 10. Performance Audit and Budgets | 4/4 | Complete    | 2026-11-17 |
 | 11. Dixon-Coles Model Version | 7/7 | Complete    | 2026-11-24 |
-| 12. Calibration Layer and Versioned Rollback | 7/7 | In Progress | - |
+| 12. Calibration Layer and Versioned Rollback | 7/7 | Complete    | 2026-11-24 |
 | 13. CLV Price Diary | 4/4 | Complete    | 2026-11-24 |
 | 14. Asian Handicap and Exact Score Markets | 9/9 | Complete    | 2026-11-25 |
 | 15. 7-Day Value Scanner | 6/6 | Complete    | 2026-11-28 |
@@ -305,6 +305,7 @@ Plans:
 **Deferred at:** 2026-11-29 during /gsd-verify-work 16 session completion
 **Follow-ups:**
 - [ ] Test 2: не проверяем на телефоне, пока достаточно на пк (deferred 2026-11-29)
+  - 2026-12-05 (quick 261205-p16): эмуляция 375 px по статической разметке страницы в светлой, тёмной и forced-colors темах — горизонтальной прокрутки страницы нет, длинные названия в фактах под полем переносятся целиком, линии и пунктир кривых видны. Раскрытый список квитанций и настоящий телефон не проверялись.
 
 ### Phase 17: Team Strength Model Offline Check
 

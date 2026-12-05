@@ -512,12 +512,14 @@ None yet.
 | 261130-j83 | Fix the security findings of the project review: dependencies, cross-site writes, readiness probes, worker runtimes | 2026-11-30 | 898bce6 | [261130-j83-security-fixes-from-project-review](./quick/261130-j83-security-fixes-from-project-review/) |
 | 261130-lx1 | Build team evidence against the fixture opponent so head-to-head meetings reach forecasts | 2026-11-30 | b1fffef | [261130-lx1-head-to-head-evidence-per-opponent](./quick/261130-lx1-head-to-head-evidence-per-opponent/) |
 | 73 | app-lifecycle.ps1 больше не падает с общим таймаутом при незапущенном Docker: ждёт движок до 120 с и бросает внятную ошибку, проверяет код возврата docker compose up, ждёт готовности и PostgreSQL, и Redis (90 с) и называет в ошибке готовности конкретный недоступный сервис; инцидент: движок Docker Desktop был не готов, compose-ошибка глоталась, стек поднялся позже — после исправления web/api/gateway и оба контейнера healthy | 2026-11-30 | 042a342 | — |
+| 261205-0kh | Report strength model forecasts for upcoming matches and move the recheck to the full season | 2026-12-05 | 49bd2f1 | [261205-0kh-strength-upcoming-report](./quick/261205-0kh-strength-upcoming-report/) |
 | 261205-10g | Bump transitive cross-spawn to 7.1.2 to clear the production audit findings | 2026-12-05 | 834f836 | [261205-10g-bump-transitive-cross-spawn-to-clear-aud](./quick/261205-10g-bump-transitive-cross-spawn-to-clear-aud/) |
 | 261205-17z | Clear the minimatch findings from the full pnpm audit | 2026-12-05 | f0029eb | [261205-17z-clear-minimatch-findings-from-full-pnpm-](./quick/261205-17z-clear-minimatch-findings-from-full-pnpm-/) |
 
 ### Roadmap Evolution
 
 - Phase 17 added: Team Strength Model Offline Check
+- Phase 17 executed inline (no GSD subagents, no separate verification): holdout verdict not passed, 1 of 12 conditions (BTTS Brier vs base rates, +0.00214 vs +0.00200)
 - Phase 6 edited: edited field: goal (MVP user-story framing; preserved nine completed plans)
 
 ## Deferred Items

@@ -27,3 +27,5 @@
 .git
 .worktrees
 backups
+
+.cache

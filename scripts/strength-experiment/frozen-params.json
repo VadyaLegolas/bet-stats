@@ -1,0 +1,154 @@
+{
+  "dataCommit": "e6744429ee395bc86f247348c6184bb08d4eb361",
+  "manifestSha256": "f4d767439e25e76a5c521685641fed218049ddb2a0abafdb915fcbf3a6802645",
+  "tuningSeasons": [
+    "2022-23",
+    "2023-24"
+  ],
+  "chosen": {
+    "halfLifeDays": 180,
+    "ridge": 2
+  },
+  "grid": [
+    {
+      "halfLifeDays": 90,
+      "ridge": 0.5,
+      "logLoss": 0.9930808425848453,
+      "brier": 0.5926676384312368,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 90,
+      "ridge": 1,
+      "logLoss": 0.9911098230040797,
+      "brier": 0.5914836222703778,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 90,
+      "ridge": 2,
+      "logLoss": 0.9895980498572833,
+      "brier": 0.5905527324857571,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 90,
+      "ridge": 5,
+      "logLoss": 0.9923504905742836,
+      "brier": 0.5922119557436688,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 90,
+      "ridge": 10,
+      "logLoss": 1.0019282996954129,
+      "brier": 0.5984637087290636,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 180,
+      "ridge": 0.5,
+      "logLoss": 0.9866049205880422,
+      "brier": 0.5883366613669035,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 180,
+      "ridge": 1,
+      "logLoss": 0.9858100354980596,
+      "brier": 0.5878391555343817,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 180,
+      "ridge": 2,
+      "logLoss": 0.985104645350145,
+      "brier": 0.5873785599419318,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 180,
+      "ridge": 5,
+      "logLoss": 0.9860542307125975,
+      "brier": 0.5878875445401704,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 180,
+      "ridge": 10,
+      "logLoss": 0.9910305788059038,
+      "brier": 0.5909960764004183,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 365,
+      "ridge": 0.5,
+      "logLoss": 0.9866153571400192,
+      "brier": 0.5881140860038224,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 365,
+      "ridge": 1,
+      "logLoss": 0.9861256770361826,
+      "brier": 0.5878246843505928,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 365,
+      "ridge": 2,
+      "logLoss": 0.9856322561749117,
+      "brier": 0.5875179865164154,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 365,
+      "ridge": 5,
+      "logLoss": 0.9857016898184131,
+      "brier": 0.5875166208792539,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 365,
+      "ridge": 10,
+      "logLoss": 0.987727288053316,
+      "brier": 0.5887260307631288,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 730,
+      "ridge": 0.5,
+      "logLoss": 0.9895441194648433,
+      "brier": 0.5899245288844613,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 730,
+      "ridge": 1,
+      "logLoss": 0.9890715728444195,
+      "brier": 0.5896566995748739,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 730,
+      "ridge": 2,
+      "logLoss": 0.9885676274593715,
+      "brier": 0.5893538901801774,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 730,
+      "ridge": 5,
+      "logLoss": 0.9882126808681629,
+      "brier": 0.5891153441898596,
+      "matches": 3578
+    },
+    {
+      "halfLifeDays": 730,
+      "ridge": 10,
+      "logLoss": 0.988924189900008,
+      "brier": 0.5895167645324576,
+      "matches": 3578
+    }
+  ]
+}

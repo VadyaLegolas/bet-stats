@@ -16,7 +16,7 @@ Milestone v1.1 (Reliability, Model Quality and Value Experience) continues the p
 - [x] **Phase 14: Asian Handicap and Exact Score Markets** - Users see and settle Asian handicap and exact-score probabilities derived from the frozen score matrix, with push-aware value receipts. (completed 2026-11-25)
 - [x] **Phase 15: 7-Day Value Scanner** - Users see one consolidated, freshness-aware list of value candidates across the next seven days without N+1 queries or recompute drift. (completed 2026-11-28)
 - [x] **Phase 16: Paper-Trading Journal** - The operator records simulated trades against immutable receipts and sees bankroll, drawdown, ROI, and yield with append-only corrections. (completed 2026-11-30)
-- [ ] **Phase 17: Team Strength Model Offline Check** - An offline walk-forward on open history decides whether a team attack/defence strength model beats base rates, V1 and V2.
+- [x] **Phase 17: Team Strength Model Offline Check** - An offline walk-forward on open history decides whether a team attack/defence strength model beats base rates, V1 and V2. (completed 2026-12-04; verdict: not passed, 11 of 12 conditions)
 
 ## Phase Details
 
@@ -320,7 +320,7 @@ Plans:
 **Plans:** 4 plans
 
 Plans:
-- [ ] 17-01-PLAN.md — Данные openfootball: загрузка, манифест, псевдонимы, разбор
-- [ ] 17-02-PLAN.md — Модель сил команд в домене
-- [ ] 17-03-PLAN.md — Скользящий прогон, базовые модели, метрики, настройка
-- [ ] 17-04-PLAN.md — Отложенная проверка и отчёт
+- [x] 17-01-PLAN.md — Данные openfootball: загрузка, манифест, псевдонимы, разбор
+- [x] 17-02-PLAN.md — Модель сил команд в домене
+- [x] 17-03-PLAN.md — Скользящий прогон, базовые модели, метрики, настройка
+- [x] 17-04-PLAN.md — Отложенная проверка и отчёт

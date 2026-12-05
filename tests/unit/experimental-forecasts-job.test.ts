@@ -112,4 +112,22 @@ describe("experimental forecasts in the worker composition", () => {
     startConfiguredRuntimes({ config: {}, env: { STRENGTH_FORECASTS_ENABLED: "true" }, starters: fake });
     expect(fake.experimentalForecasts).not.toHaveBeenCalled();
   });
+
+  it("ignores a bad interval while the feature is off", () => {
+    const fake = starters();
+    startConfiguredRuntimes({ config: { DATABASE_URL: databaseUrl, REDIS_URL: "redis://127.0.0.1:6379" }, env: { STRENGTH_FORECASTS_INTERVAL_HOURS: "0" }, starters: fake });
+    expect(fake.backup).toHaveBeenCalledTimes(1);
+    expect(fake.calibration).toHaveBeenCalledTimes(1);
+    expect(fake.experimentalForecasts).not.toHaveBeenCalled();
+  });
+
+  it("leaves the other runtimes running and logs a code when the interval is invalid", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fake = starters();
+    startConfiguredRuntimes({ config: { DATABASE_URL: databaseUrl, REDIS_URL: "redis://127.0.0.1:6379" }, env: { STRENGTH_FORECASTS_ENABLED: "true", STRENGTH_FORECASTS_INTERVAL_HOURS: "48" }, starters: fake });
+    expect(fake.calibration).toHaveBeenCalledTimes(1);
+    expect(fake.experimentalForecasts).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(JSON.stringify({ event: "strength.forecasts.failed", code: "STRENGTH_FORECASTS_INTERVAL_INVALID" }));
+    log.mockRestore();
+  });
 });

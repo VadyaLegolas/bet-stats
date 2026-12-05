@@ -294,8 +294,14 @@ export function startConfiguredRuntimes(input: {
     add("alerts", starters.alerts({ ...shared, alertsConfig: readAlertsConfig(input.env) }));
     add("calibration", starters.calibration(shared));
   }
-  const experimental = readExperimentalForecastsConfig(input.env);
-  if (databaseUrl && experimental.enabled) add("experimentalForecasts", starters.experimentalForecasts({ databaseUrl, intervalMs: experimental.intervalMs }));
+  if (databaseUrl && input.env.STRENGTH_FORECASTS_ENABLED === "true") {
+    // An experimental extra must never stop backups or leave the runtimes above half started.
+    try {
+      add("experimentalForecasts", starters.experimentalForecasts({ databaseUrl, intervalMs: readExperimentalForecastsConfig(input.env).intervalMs }));
+    } catch {
+      console.error(JSON.stringify({ event: "strength.forecasts.failed", code: "STRENGTH_FORECASTS_INTERVAL_INVALID" }));
+    }
+  }
   return { names: started.map(([name]) => name), close: () => { for (const [, handle] of started) void handle.close(); } };
 }
 

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -11,6 +12,8 @@ import { seedJournalCandidate } from "../helpers/journal-seed.js";
 const databaseRoot = resolve(import.meta.dirname, "../../packages/database");
 const container = `bet-stats-ai-pg-${process.pid}`;
 const MODEL = "test/model:free";
+/** Only for the throwaway container of this run. */
+const password = randomUUID();
 
 const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
@@ -43,9 +46,9 @@ describe("AI review on PostgreSQL", () => {
   const code = (error: unknown) => (error as { getResponse(): { code: string } }).getResponse().code;
 
   beforeAll(async () => {
-    docker("run", "-d", "--name", container, "-e", "POSTGRES_PASSWORD=ai_test", "-p", "127.0.0.1::5432", "postgres:18.6-alpine");
+    docker("run", "-d", "--name", container, "-e", `POSTGRES_PASSWORD=${password}`, "-p", "127.0.0.1::5432", "postgres:18.6-alpine");
     const port = docker("port", container, "5432/tcp").split(":").at(-1)!;
-    const url = `postgresql://postgres:ai_test@127.0.0.1:${port}/postgres`;
+    const url = `postgresql://postgres:${password}@127.0.0.1:${port}/postgres`;
     for (let attempt = 0; ; attempt += 1) {
       try {
         docker("exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres");

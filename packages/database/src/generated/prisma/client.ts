@@ -353,3 +353,9 @@ export type Calibrator = Prisma.CalibratorModel
  * 20261125_phase12_calibrator_transitions), not by Prisma.
  */
 export type CalibratorEvent = Prisma.CalibratorEventModel
+/**
+ * Model Bet
+ * Personal history of real bets entered by hand. Mutable bookkeeping, unrelated to forecasts and to PaperTrade;
+ * only apps/api/src/modules/bets reads or writes it.
+ */
+export type Bet = Prisma.BetModel

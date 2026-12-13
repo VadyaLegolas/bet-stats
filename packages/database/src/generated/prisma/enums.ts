@@ -135,3 +135,13 @@ export const RetainedViewResourceType = {
 } as const
 
 export type RetainedViewResourceType = (typeof RetainedViewResourceType)[keyof typeof RetainedViewResourceType]
+
+
+export const BetStatus = {
+  PENDING: 'PENDING',
+  WON: 'WON',
+  LOST: 'LOST',
+  VOID: 'VOID'
+} as const
+
+export type BetStatus = (typeof BetStatus)[keyof typeof BetStatus]

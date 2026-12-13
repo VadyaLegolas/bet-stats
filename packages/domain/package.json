@@ -8,6 +8,10 @@
       "types": "./src/index.ts",
       "default": "./dist/index.js"
     },
+    "./bets": {
+      "types": "./src/bets/index.ts",
+      "default": "./dist/bets/index.js"
+    },
     "./strength": {
       "types": "./src/strength/index.ts",
       "default": "./dist/strength/index.js"

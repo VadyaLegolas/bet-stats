@@ -1273,3 +1273,27 @@ model CalibratorEvent {
   @@index([modelVersion, configHash, market, seq])
   @@index([calibratorId, seq])
 }
+
+enum BetStatus {
+  PENDING
+  WON
+  LOST
+  VOID
+}
+
+/// Personal history of real bets entered by hand. Mutable bookkeeping, unrelated to forecasts and to PaperTrade;
+/// only apps/api/src/modules/bets reads or writes it.
+model Bet {
+  id        String    @id @db.Uuid
+  placedOn  DateTime  @db.Date
+  selection String    @default("") @db.VarChar(200)
+  odds      Decimal   @db.Decimal(7, 3)
+  stake     Decimal   @db.Decimal(12, 2)
+  currency  String    @default("PLN") @db.VarChar(3)
+  status    BetStatus @default(PENDING)
+  payout    Decimal?  @db.Decimal(12, 2)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([placedOn, createdAt])
+}

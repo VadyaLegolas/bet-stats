@@ -107,7 +107,7 @@ export function FixtureRow({ fixture, returnTo, timeZone, experimental }: { fixt
   );
 }
 
-function Filters({ search, leagues, autoSync, retry = false }: { search: Search; leagues: readonly string[]; autoSync: boolean; retry?: boolean }) {
+function Filters({ search, leagues, autoSync }: { search: Search; leagues: readonly string[]; autoSync: boolean }) {
   return (
     <DateRangeFilter from={first(search.from)} to={first(search.to)} competition={first(search.competition)} leagues={leagues} autoSync={autoSync} />
   );
@@ -173,7 +173,11 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
         <p role="alert" className="notice notice--danger">
           Не удалось загрузить матчи. Ваша фильтрация сохранена. Выберите «Повторить загрузку матчей».
         </p>
-        <Filters search={search} leagues={leagues} autoSync={autoSync} retry />
+        <form action="/fixtures">
+          {Object.entries(search).map(([name, value]) => first(value) !== undefined && <input key={name} type="hidden" name={name} value={first(value)} />)}
+          <button type="submit" className="btn-secondary">Повторить загрузку матчей</button>
+        </form>
+        <Filters search={search} leagues={leagues} autoSync={autoSync} />
       </section>
     );
   }

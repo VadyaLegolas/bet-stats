@@ -2,7 +2,7 @@
 
 import { clearOddsDraftAfterSubmission, FORECAST_KINDS, isCoreMarket, MARKET_FAMILIES, parseOddsDraft, selectionsFor, serializeOddsDraft, type CalibratedForecastResponseDto, type ForecastComparisonDto, type ForecastKind, type ForecastResponseDto, type ForecastMarket, type MarketFamily, type OddsMarket, type OddsSelection } from "@bet-stats/domain";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { confidenceComponentLabel, forecastKindLabel, extendedUnavailableLabel, forecastLimitationLabel, MARKET_FAMILY_LABELS, MARKET_LABELS, SELECTION_LABELS, selectionLabelFor } from "../../../components/enum-labels";
 import { ResponsiveEvidence, type EvidenceColumn } from "../../../components/responsive-evidence";
@@ -102,9 +102,10 @@ export function ForecastWorkbench({ fixtureId, forecasts, timeZone, extendedMark
   const [availabilityReason, setAvailabilityReason] = useState("");
   const [availabilityUpdatedAt, setAvailabilityUpdatedAt] = useState<string>();
   const [forecastId, setForecastId] = useState(initialState?.forecastId ?? forecasts[0]?.id ?? ""); const [family, setFamily] = useState<MarketFamily>(initialState?.family ?? "ONE_X_TWO"); const [ahLine, setAhLine] = useState(initialState?.ahLine ?? ""); const [lineError, setLineError] = useState(initialState?.lineError ?? false); const [sourceLabel, setSourceLabel] = useState(""); const [fields, setFields] = useState<OddsFields>(initialState?.fields ?? {}); const [restoredDraft, setRestoredDraft] = useState(false); const [draftReady, setDraftReady] = useState(false); const [fieldErrors, setFieldErrors] = useState<OddsFields>(initialState?.fieldErrors ?? {}); const [oddsSnapshots, setOddsSnapshots] = useState<OddsSnapshot[]>(() => [...(initialState?.oddsSnapshots ?? [])]); const [oddsId, setOddsId] = useState(initialState?.oddsId ?? ""); const [selection, setSelection] = useState<OddsSelection>("HOME"); const [result, setResult] = useState<ValueResult | null>(null); const [message, setMessage] = useState(initialState?.message ?? ""); const [copyMessage, setCopyMessage] = useState(""); const [pending, setPending] = useState(false);
-  const initialPair = useMemo(() => initializeComparisonPair(typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search), forecasts), []);
+  // Only the first render chooses the pair: later forecasts must not override what the user picked.
+  const [initialPair] = useState(() => initializeComparisonPair(typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search), forecasts));
   const [leftId, setLeftId] = useState(initialPair.leftId); const [rightId, setRightId] = useState(initialPair.rightId); const [revisionComparison, setRevisionComparison] = useState<ForecastComparisonDto | null>(null); const [revisionMessage, setRevisionMessage] = useState(""); const [revisionPending, setRevisionPending] = useState(false); const revisionHeading = useRef<HTMLHeadingElement>(null);
-  async function loadAvailability() {
+  const loadAvailability = useCallback(async () => {
     const response = await fetch(`/internal-api/fixtures/${encodeURIComponent(fixtureId)}/forecasts/availability`, { cache: "no-store" });
     const value = await response.json() as Array<{ kind: string; reason: string | null }>;
     if (!response.ok || !Array.isArray(value) || value.map(({ kind }) => kind).join(",") !== FORECAST_KINDS.join(",")) throw new Error("FORECAST_AVAILABILITY_UNAVAILABLE");
@@ -112,7 +113,7 @@ export function ForecastWorkbench({ fixtureId, forecasts, timeZone, extendedMark
     setAvailabilityUpdatedAt(new Date().toISOString());
     setAvailabilityReason("");
     setAvailabilityState("available");
-  }
+  }, [fixtureId]);
   async function retryAvailability() {
     try { await loadAvailability(); } catch (error) {
       setAvailabilityReason("Корректные данные в других частях этой страницы не изменились. Повторите попытку.");
@@ -121,7 +122,7 @@ export function ForecastWorkbench({ fixtureId, forecasts, timeZone, extendedMark
     }
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate fetch-on-mount: availability loads once per fixture
-  useEffect(() => { let active = true; void loadAvailability().catch(() => { if (active) { setAvailabilityReason("Корректные данные в других частях этой страницы не изменились. Повторите попытку."); setAvailabilityState("unavailable"); } }); return () => { active = false; }; }, [fixtureId]);
+  useEffect(() => { let active = true; void loadAvailability().catch(() => { if (active) { setAvailabilityReason("Корректные данные в других частях этой страницы не изменились. Повторите попытку."); setAvailabilityState("unavailable"); } }); return () => { active = false; }; }, [loadAvailability]);
   // Saved books are immutable, so the «Снимок коэффициентов» select re-lists them from
   // storage on every mount instead of only the books saved in this tab. No auto-selection:
   // a newer book never replaces the user's choice by itself.

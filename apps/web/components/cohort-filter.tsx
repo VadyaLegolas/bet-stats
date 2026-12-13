@@ -4,7 +4,6 @@ import Form from "next/form";
 import { useState } from "react";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const DAY_MS = 86_400_000;
 
 /** Instant from the URL identity → whole UTC day for the picker. `to` walks back one
  * millisecond before flooring, because the API's end bound is exclusive and without that

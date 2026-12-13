@@ -1297,3 +1297,25 @@ model Bet {
 
   @@index([placedOn, createdAt])
 }
+
+enum AiReviewStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+/// Saved «ИИ-разбор»: the candidates the server chose and the text of a free language model. Experimental-model numbers
+/// are never stored here; only apps/api/src/modules/ai-review reads or writes it.
+model AiReview {
+  id         String         @id @default(uuid()) @db.Uuid
+  periodFrom DateTime       @db.Date
+  periodTo   DateTime       @db.Date
+  model      String         @db.VarChar(200)
+  status     AiReviewStatus @default(PENDING)
+  errorCode  String?        @db.VarChar(64)
+  candidates Json
+  answer     Json?
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+}

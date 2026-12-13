@@ -1,0 +1,35 @@
+/* «ИИ-разбор»: карточки вариантов по порядку, числа отдельно от текста модели. Токены общие с сайтом. */
+
+.ai { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+.ai h1, .ai h2, .ai h3, .ai p, .ai dl, .ai dd, .ai ol { margin: 0; }
+.ai h2 { font-size: 1.25rem; font-weight: 600; }
+.ai section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.ai ol { list-style: none; padding: 0; display: grid; gap: var(--space-3); counter-reset: variant; }
+.ai-muted { color: var(--color-muted); font-size: 0.9375rem; }
+
+.ai-panel, .ai-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  padding: var(--space-6);
+}
+.ai-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-4); }
+.ai-form .field:first-child { flex: 1 1 18rem; }
+.ai-form .field { flex: 0 1 12rem; }
+.ai select, .ai input { width: 100%; min-width: 0; }
+.ai-history { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
+.ai-history .field { flex: 1 1 18rem; max-width: 30rem; }
+.ai-history p { overflow-wrap: anywhere; }
+.ai-summary { font-size: 1.125rem; border-inline-start: 4px solid var(--color-accent); padding-inline-start: var(--space-4); }
+
+.ai-card { display: grid; gap: var(--space-3); counter-increment: variant; overflow-wrap: anywhere; }
+.ai-card-head > p:first-child { color: var(--color-muted); font-size: 0.875rem; }
+.ai-card h3 { font-size: 1.125rem; font-weight: 600; }
+.ai-card h3::before { content: counter(variant) ". "; }
+.ai-pick { font-weight: 600; color: var(--color-accent-text); }
+.ai-card dl { display: flex; flex-wrap: wrap; gap: var(--space-6); border-block: 2px dashed var(--color-border); padding-block: var(--space-3); }
+.ai-card dt { color: var(--color-muted); font-size: 0.875rem; }
+.ai-card dd { font-family: var(--font-heading); font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ai-card .ai-edge { color: var(--color-success); }
+.ai-card[data-kind="LIKELY"] { border-style: dashed; }
+.ai-second { color: var(--color-muted); font-size: 0.9375rem; }

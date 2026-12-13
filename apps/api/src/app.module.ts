@@ -18,6 +18,7 @@ import { ReconciliationController } from "./modules/reconciliation/reconciliatio
 import { ReconciliationService } from "./modules/reconciliation/reconciliation.service.js";
 import { ReplayController } from "./modules/replay/replay.controller.js";
 import { ReplayService } from "./modules/replay/replay.service.js";
+import { AiReviewModule } from "./modules/ai-review/ai-review.module.js";
 import { BetsModule } from "./modules/bets/bets.module.js";
 import { ClosingOddsModule } from "./modules/closing-odds/closing-odds.module.js";
 import { EvaluationModule } from "./modules/evaluation/evaluation.module.js";
@@ -28,7 +29,7 @@ import { PrivacyModule } from "./modules/privacy/privacy.module.js";
 import { JournalModule } from "./modules/journal/journal.module.js";
 
 @Module({
-  imports: [BetsModule, ClosingOddsModule, EvaluationModule, ExperimentalForecastModule, ForecastsModule, JournalModule, MediaModule, OddsModule, OperationsModule, PrivacyModule, ProvidersModule, ValueModule],
+  imports: [AiReviewModule, BetsModule, ClosingOddsModule, EvaluationModule, ExperimentalForecastModule, ForecastsModule, JournalModule, MediaModule, OddsModule, OperationsModule, PrivacyModule, ProvidersModule, ValueModule],
   controllers: [EligibilityController, EvidenceController, FixturesController, FixturesInternalController, HealthController, ReconciliationController, ReplayController],
   providers: [EligibilityGuard, EvidenceService, FixturesService, FixturesSyncService, OperatorGuard, ReconciliationService, ReplayService, ResultsSyncService],
 })

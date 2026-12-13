@@ -145,3 +145,12 @@ export const BetStatus = {
 } as const
 
 export type BetStatus = (typeof BetStatus)[keyof typeof BetStatus]
+
+
+export const AiReviewStatus = {
+  PENDING: 'PENDING',
+  DONE: 'DONE',
+  FAILED: 'FAILED'
+} as const
+
+export type AiReviewStatus = (typeof AiReviewStatus)[keyof typeof AiReviewStatus]

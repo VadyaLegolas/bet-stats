@@ -9,6 +9,7 @@ const DESTINATIONS = [
   { label: "Сканер", href: "/scanner", current: (pathname: string) => pathname.startsWith("/scanner") },
   { label: "Результаты", href: "/scorecards", current: (pathname: string) => pathname.startsWith("/scorecards") },
   { label: "Журнал", href: "/internal/operations/gateway?to=journal", current: (pathname: string) => pathname.startsWith("/internal/journal"), external: true },
+  { label: "ИИ-разбор", href: "/internal/operations/gateway?to=ai", current: (pathname: string) => pathname.startsWith("/internal/ai-review"), external: true },
   { label: "Мои ставки", href: "/internal/operations/gateway?to=bets", current: (pathname: string) => pathname.startsWith("/internal/bets"), external: true },
   { label: "Методология", href: "/methodology", current: (pathname: string) => pathname.startsWith("/methodology") },
   { label: "FAQ", href: "/faq", current: (pathname: string) => pathname.startsWith("/faq") },

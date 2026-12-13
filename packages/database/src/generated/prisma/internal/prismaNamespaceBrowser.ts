@@ -110,7 +110,8 @@ export const ModelName = {
   OpsAlertDelivery: 'OpsAlertDelivery',
   Calibrator: 'Calibrator',
   CalibratorEvent: 'CalibratorEvent',
-  Bet: 'Bet'
+  Bet: 'Bet',
+  AiReview: 'AiReview'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1116,6 +1117,21 @@ export const BetScalarFieldEnum = {
 } as const
 
 export type BetScalarFieldEnum = (typeof BetScalarFieldEnum)[keyof typeof BetScalarFieldEnum]
+
+
+export const AiReviewScalarFieldEnum = {
+  id: 'id',
+  periodFrom: 'periodFrom',
+  periodTo: 'periodTo',
+  model: 'model',
+  status: 'status',
+  errorCode: 'errorCode',
+  candidates: 'candidates',
+  answer: 'answer',
+  createdAt: 'createdAt'
+} as const
+
+export type AiReviewScalarFieldEnum = (typeof AiReviewScalarFieldEnum)[keyof typeof AiReviewScalarFieldEnum]
 
 
 export const SortOrder = {

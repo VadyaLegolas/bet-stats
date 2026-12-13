@@ -455,7 +455,8 @@ export const ModelName = {
   OpsAlertTransition: 'OpsAlertTransition',
   OpsAlertDelivery: 'OpsAlertDelivery',
   Calibrator: 'Calibrator',
-  CalibratorEvent: 'CalibratorEvent'
+  CalibratorEvent: 'CalibratorEvent',
+  Bet: 'Bet'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -471,7 +472,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "league" | "season" | "providerCapability" | "providerRequestReservation" | "team" | "player" | "fixture" | "backtestPlan" | "backtestWindow" | "backtestEvaluation" | "sourceObservation" | "standingSnapshot" | "standingSnapshotRow" | "replayPlan" | "replayPreview" | "syncRun" | "replayDelivery" | "syncAttempt" | "providerCircuitState" | "providerRouteReceipt" | "providerRouteAttempt" | "enrichmentDecisionReceipt" | "providerQuotaObservation" | "providerThrottleReservation" | "evidenceBuild" | "evidenceComponent" | "lineupObservation" | "forecastSnapshot" | "forecastMarket" | "manualOddsSnapshot" | "retentionSubject" | "retentionConsent" | "retainedOddsHistory" | "retainedViewHistory" | "retentionPurgeAudit" | "backupRun" | "backupVerificationReceipt" | "manualOddsSelection" | "valueReceipt" | "paperTrade" | "resultVersion" | "settlementReceipt" | "forecastScore" | "closingOddsObservation" | "valueSettlement" | "leagueExternalRef" | "seasonExternalRef" | "teamExternalRef" | "playerExternalRef" | "fixtureExternalRef" | "fixtureProvenance" | "reconciliationCase" | "reconciliationCandidate" | "reconciliationDecision" | "opsAlert" | "opsAlertTransition" | "opsAlertDelivery" | "calibrator" | "calibratorEvent"
+    modelProps: "league" | "season" | "providerCapability" | "providerRequestReservation" | "team" | "player" | "fixture" | "backtestPlan" | "backtestWindow" | "backtestEvaluation" | "sourceObservation" | "standingSnapshot" | "standingSnapshotRow" | "replayPlan" | "replayPreview" | "syncRun" | "replayDelivery" | "syncAttempt" | "providerCircuitState" | "providerRouteReceipt" | "providerRouteAttempt" | "enrichmentDecisionReceipt" | "providerQuotaObservation" | "providerThrottleReservation" | "evidenceBuild" | "evidenceComponent" | "lineupObservation" | "forecastSnapshot" | "forecastMarket" | "manualOddsSnapshot" | "retentionSubject" | "retentionConsent" | "retainedOddsHistory" | "retainedViewHistory" | "retentionPurgeAudit" | "backupRun" | "backupVerificationReceipt" | "manualOddsSelection" | "valueReceipt" | "paperTrade" | "resultVersion" | "settlementReceipt" | "forecastScore" | "closingOddsObservation" | "valueSettlement" | "leagueExternalRef" | "seasonExternalRef" | "teamExternalRef" | "playerExternalRef" | "fixtureExternalRef" | "fixtureProvenance" | "reconciliationCase" | "reconciliationCandidate" | "reconciliationDecision" | "opsAlert" | "opsAlertTransition" | "opsAlertDelivery" | "calibrator" | "calibratorEvent" | "bet"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -4841,6 +4842,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    Bet: {
+      payload: Prisma.$BetPayload<ExtArgs>
+      fields: Prisma.BetFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BetFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BetFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload>
+        }
+        findFirst: {
+          args: Prisma.BetFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BetFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload>
+        }
+        findMany: {
+          args: Prisma.BetFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload>[]
+        }
+        create: {
+          args: Prisma.BetCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload>
+        }
+        createMany: {
+          args: Prisma.BetCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BetCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload>[]
+        }
+        delete: {
+          args: Prisma.BetDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload>
+        }
+        update: {
+          args: Prisma.BetUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload>
+        }
+        deleteMany: {
+          args: Prisma.BetDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BetUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BetUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload>[]
+        }
+        upsert: {
+          args: Prisma.BetUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BetPayload>
+        }
+        aggregate: {
+          args: Prisma.BetAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBet>
+        }
+        groupBy: {
+          args: Prisma.BetGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BetGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BetCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BetCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -5853,6 +5928,22 @@ export const CalibratorEventScalarFieldEnum = {
 export type CalibratorEventScalarFieldEnum = (typeof CalibratorEventScalarFieldEnum)[keyof typeof CalibratorEventScalarFieldEnum]
 
 
+export const BetScalarFieldEnum = {
+  id: 'id',
+  placedOn: 'placedOn',
+  selection: 'selection',
+  odds: 'odds',
+  stake: 'stake',
+  currency: 'currency',
+  status: 'status',
+  payout: 'payout',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BetScalarFieldEnum = (typeof BetScalarFieldEnum)[keyof typeof BetScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -6207,6 +6298,20 @@ export type EnumReconciliationActionFieldRefInput<$PrismaModel> = FieldRefInputT
 export type ListEnumReconciliationActionFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ReconciliationAction[]'>
     
 
+
+/**
+ * Reference to a field of type 'BetStatus'
+ */
+export type EnumBetStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BetStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'BetStatus[]'
+ */
+export type ListEnumBetStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BetStatus[]'>
+    
+
 /**
  * Batch Payload for updateMany & deleteMany & createMany
  */
@@ -6417,6 +6522,7 @@ export type GlobalOmitConfig = {
   opsAlertDelivery?: Prisma.OpsAlertDeliveryOmit
   calibrator?: Prisma.CalibratorOmit
   calibratorEvent?: Prisma.CalibratorEventOmit
+  bet?: Prisma.BetOmit
 }
 
 /* Types for Logging */

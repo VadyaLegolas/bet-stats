@@ -1,0 +1,134 @@
+/* «Мои ставки»: крупный итог и записи в виде букмекерских купонов. Токены общие с сайтом. */
+
+.bets {
+  --bets-up: var(--color-success);
+  --bets-down: var(--color-danger);
+  --bets-bar-up: #0B7A5A;
+  --bets-bar-down: #a32b2b;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+:root[data-theme="dark"] .bets { --bets-bar-up: #2bb58a; --bets-bar-down: #d0524f; }
+
+.bets h1, .bets h2, .bets h3, .bets p, .bets figure, .bets dl, .bets dd, .bets ul, .bets ol { margin: 0; }
+.bets ul, .bets ol { list-style: none; padding: 0; }
+.bets h2 { font-size: 1.125rem; font-weight: 600; }
+.bets [data-tone="up"] { color: var(--bets-up); }
+.bets [data-tone="down"] { color: var(--bets-down); }
+
+.bets-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+
+.bets button.bets-quiet, .bets-toggle button {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+.bets button.bets-quiet:hover:not(:disabled), .bets-toggle button:hover:not(:disabled) { background: var(--color-surface-hover); border-color: var(--color-border-strong); }
+.bets-toggle { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.bets .bets-toggle button { border-radius: var(--radius-pill); }
+.bets .bets-toggle button[aria-pressed="true"] { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent-text); }
+.bets button.bets-lost { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-on-danger); }
+.bets button.bets-lost:hover:not(:disabled) { background: var(--color-danger); border-color: var(--color-danger); text-decoration: underline; }
+
+/* Итог: единственный крупный акцент страницы. */
+.bets-summary {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.bets-total h2 { color: var(--color-muted); font-size: 1rem; font-weight: 400; }
+.bets-total p {
+  font-family: var(--font-heading);
+  font-size: clamp(2.5rem, 9vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.bets-summary dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-4); border-block-start: 2px dashed var(--color-border); padding-block-start: var(--space-4); }
+.bets-summary dt { color: var(--color-muted); font-size: 0.875rem; }
+.bets-summary dd { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.bets-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+@media (min-width: 900px) { .bets-workspace { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); } }
+
+.bets-new, .bets-chart, .bets-workspace > .bets-placeholder {
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+.bets-new { display: grid; gap: var(--space-4); }
+.bets-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.bets-form-wide { grid-column: 1 / -1; }
+.bets .bets-form input { width: 100%; min-width: 0; }
+.bets .bets-money-input { min-height: 52px; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bets-payout { color: var(--color-muted); }
+.bets-payout strong { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.bets-error { color: var(--color-danger); font-size: 0.875rem; }
+.bets-hint { color: var(--color-muted); font-size: 0.875rem; }
+.bets-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.bets-placeholder { color: var(--color-muted); }
+
+.bets-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); min-width: 0; }
+.bets-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.bets-chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.bets-chart figcaption p { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+
+.bets-plot { position: relative; height: 13rem; touch-action: pan-y; }
+.bets-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.bets-plot line, .bets-plot polyline { vector-effect: non-scaling-stroke; }
+.bets-zero { stroke: var(--color-border-strong); stroke-width: 1; }
+.bets-crosshair { stroke: var(--color-muted); stroke-width: 1; }
+.bets-area { fill: var(--color-accent); opacity: 0.1; }
+.bets-line { fill: none; stroke: var(--color-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.bets-dot { position: absolute; width: 10px; height: 10px; margin: -7px 0 0 -7px; border: 2px solid var(--color-surface); border-radius: 50%; background: var(--color-accent); box-sizing: content-box; pointer-events: none; }
+
+.bets .bets-months { display: flex; gap: var(--space-2); overflow-x: auto; }
+.bets-months li { display: grid; flex: 1 0 5.5rem; max-width: 9rem; gap: var(--space-2); justify-items: center; }
+.bets-month-value { font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bets-month-track { position: relative; width: 100%; height: 9rem; }
+.bets-month-zero { position: absolute; left: 0; right: 0; height: 1px; background: var(--color-border-strong); }
+.bets-month-bar { position: absolute; left: 50%; width: min(2rem, 60%); transform: translateX(-50%); }
+.bets-month-bar[data-tone="up"] { background: var(--bets-bar-up); border-radius: 4px 4px 0 0; }
+.bets-month-bar[data-tone="down"] { background: var(--bets-bar-down); border-radius: 0 0 4px 4px; }
+.bets-month-name { color: var(--color-muted); font-size: 0.8125rem; }
+
+.bets-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.bets-history > ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.bets-history > button { justify-self: center; }
+.bets-slip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-inline-start: 6px solid var(--color-signal);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+.bets-slip[data-status="WON"] { border-inline-start-color: var(--bets-bar-up); }
+.bets-slip[data-status="LOST"] { border-inline-start-color: var(--bets-bar-down); }
+.bets-slip[data-status="VOID"] { border-inline-start-color: var(--color-neutral-bar); }
+.bets-slip-main { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); }
+.bets-slip-what { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.bets-slip h3 { font-size: 1.0625rem; font-weight: 600; }
+.bets-slip-what p, .bets-slip-status { color: var(--color-muted); font-size: 0.875rem; }
+.bets-slip-result { display: grid; justify-items: end; }
+.bets-slip-net { font-family: var(--font-heading); font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bets-slip .bets-actions { border-block-start: 2px dashed var(--color-border); padding-block-start: var(--space-3); }
+.bets-slip .bets-form .bets-actions, .bets-inline .bets-actions { border: 0; padding: 0; }
+.bets-inline { display: grid; gap: var(--space-2); }
+.bets-inline .field { max-width: 22rem; }
+
+@media (forced-colors: active) {
+  .bets-month-bar { background: CanvasText; }
+  .bets-line, .bets-zero, .bets-crosshair { stroke: CanvasText; }
+  .bets-dot { background: CanvasText; }
+  .bets .bets-toggle button[aria-pressed="true"] { border-width: 3px; }
+}

@@ -217,6 +217,7 @@ pwsh -File scripts/app-lifecycle.ps1
 | 🧩 API | `http://127.0.0.1:3001` |
 | 🛡️ Шлюз оператора | `http://127.0.0.1:8080/internal/operations` |
 | 📓 Журнал симуляции | `http://127.0.0.1:8080/internal/journal` |
+| 💰 Мои ставки | `http://127.0.0.1:8080/internal/bets` |
 | 🐘 PostgreSQL | `127.0.0.1:5432` |
 | 🔴 Redis | `127.0.0.1:6379` |
 
@@ -339,6 +340,10 @@ docker compose -f infra/docker-compose.operator.yml --env-file .env up -d --buil
 - ⏱️ Свежесть от времени сохранения коэффициентов (`scanner-freshness-v1`): свежие меньше 6 часов, стареющие 6–24 часа включительно, устаревшие больше 24 часов, они вынесены в отдельный блок.
 - 🕳️ «Кандидатов нет» и «Сканер недоступен» — разные состояния. Список ограничен 200 строками.
 - 🔞 Нужны переменные `ELIGIBILITY_*`.
+
+### 💰 Мои ставки
+
+Личный учёт настоящих ставок в злотых: дата, на что, коэффициент, сумма; потом отметка «выиграла», «проиграла» или «возврат». Страница `/internal/bets` показывает итог, прибыль, убыток, ROI, графики и всю историю, выгружает CSV. Сайт никуда не ставит, это только учёт. Открывается пунктом «Мои ставки» в меню (тот же вход оператора, что у журнала). Данные лежат в таблице `Bet` основной базы; миграцию применяет `scripts\dev-full.ps1`.
 
 ### 📓 Журнал симуляции
 
@@ -503,6 +508,7 @@ Invoke-RestMethod "$api/value/scanner" -Headers $h
 | `GET /value/scanner` | 🔭 Сканер |
 | `GET /experimental-forecasts`, `GET /fixtures/:fixtureId/experimental-forecast` | 🧪 Экспериментальная модель сил (список и матч) |
 | `GET /internal/journal`, `POST /internal/journal/trades` | 📓 Журнал симуляции (защищено) |
+| `GET /internal/bets`, `POST /internal/bets` | 💰 История своих ставок (защищено) |
 | `GET /evaluation/scorecard`, `GET /evaluation/model-comparison` | 📊 Оценка качества |
 | `GET /internal/operations/overview` | 🛠️ Операции (защищено) |
 

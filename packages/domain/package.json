@@ -8,6 +8,10 @@
       "types": "./src/index.ts",
       "default": "./dist/index.js"
     },
+    "./ai-review": {
+      "types": "./src/ai-review/index.ts",
+      "default": "./dist/ai-review/index.js"
+    },
     "./bets": {
       "types": "./src/bets/index.ts",
       "default": "./dist/bets/index.js"

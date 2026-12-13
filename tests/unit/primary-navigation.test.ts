@@ -40,6 +40,7 @@ describe("operator gateway entry route", () => {
     ["", "/internal/operations"],
     ["?to=journal", "/internal/journal"],
     ["?to=bets", "/internal/bets"],
+    ["?to=ai", "/internal/ai-review"],
     ["?to=https://example.test/", "/internal/operations"],
     ["?to=constructor", "/internal/operations"],
   ])("opens the allowed page for %j", async (search, pathname) => {

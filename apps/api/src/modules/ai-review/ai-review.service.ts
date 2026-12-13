@@ -1,0 +1,233 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+import {
+  BadRequestException, ConflictException, HttpException, Inject, Injectable, Logger, Optional, ServiceUnavailableException, UnprocessableEntityException,
+  type OnModuleDestroy,
+} from "@nestjs/common";
+import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
+import {
+  buildReviewMessages, experimentalProbability, parseReviewAnswer, parseReviewRequest, selectReviewCandidates,
+  type ReviewAnswer, type ReviewCandidate, type ReviewExperimental, type ReviewFixture, type ReviewListResponse, type ReviewReceipt,
+} from "@bet-stats/domain";
+
+import { resolveExperimentalForecast } from "../experimental-forecast/experimental-forecast.service.js";
+import { OpenRouterError, completeChat, fetchFreeModels, type FreeModel } from "./openrouter.js";
+
+const EXPERIMENT_FILE = resolve(import.meta.dirname, "../../../../..", ".cache/strength-forecasts/latest.json");
+const DAY_MS = 86_400_000;
+const MODELS_TTL_MS = 10 * 60_000;
+/** A request still PENDING after this long lost its process: the model call itself is capped well below. */
+const PENDING_LIMIT_MS = 5 * 60_000;
+const HISTORY_LIMIT = 20;
+
+export interface AiReviewOptions {
+  client?: PrismaClient;
+  fetchImpl?: typeof fetch;
+  apiKey?: string;
+  experimentFile?: string;
+  now?: () => Date;
+}
+
+const warsawDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" });
+
+@Injectable()
+export class AiReviewService implements OnModuleDestroy {
+  private client: PrismaClient | undefined;
+  private readonly fetchImpl: typeof fetch;
+  private readonly apiKey: string | undefined;
+  private readonly experimentFile: string;
+  private readonly now: () => Date;
+  private models: { readonly at: number; readonly list: readonly FreeModel[] } | undefined;
+  private starting = false;
+
+  constructor(@Optional() @Inject("AI_REVIEW_OPTIONS") options: AiReviewOptions = {}) {
+    this.client = options.client;
+    this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
+    this.apiKey = options.apiKey ?? (process.env.OPENROUTER_API_KEY?.trim() || undefined);
+    this.experimentFile = options.experimentFile ?? EXPERIMENT_FILE;
+    this.now = options.now ?? (() => new Date());
+  }
+
+  private get prisma(): PrismaClient {
+    return (this.client ??= createPrismaClient());
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.client?.$disconnect();
+  }
+
+  async freeModels(): Promise<{ readonly models: readonly FreeModel[] }> {
+    try {
+      return { models: await this.modelList() };
+    } catch {
+      throw new ServiceUnavailableException({ code: "MODELS_UNAVAILABLE" });
+    }
+  }
+
+  private async modelList(): Promise<readonly FreeModel[]> {
+    const now = this.now().getTime();
+    if (!this.models || now - this.models.at > MODELS_TTL_MS) this.models = { at: now, list: await fetchFreeModels(this.fetchImpl) };
+    return this.models.list;
+  }
+
+  async list(): Promise<ReviewListResponse> {
+    try {
+      const rows = await this.prisma.aiReview.findMany({ orderBy: { createdAt: "desc" }, take: HISTORY_LIMIT });
+      const now = this.now();
+      const stored = rows.map((row) => ({ row, candidates: row.candidates as unknown as ReviewCandidate[] }));
+      const experimental = await this.experimentalByFixture(stored.flatMap((entry) => entry.candidates.map((candidate) => candidate.fixtureId)));
+      return {
+        configured: this.apiKey !== undefined,
+        reviews: stored.map(({ row, candidates }) => {
+          const interrupted = row.status === "PENDING" && now.getTime() - row.createdAt.getTime() > PENDING_LIMIT_MS;
+          return {
+            id: row.id,
+            from: row.periodFrom.toISOString().slice(0, 10),
+            to: row.periodTo.toISOString().slice(0, 10),
+            model: row.model,
+            createdAt: row.createdAt.toISOString(),
+            status: interrupted ? "FAILED" : row.status,
+            errorCode: interrupted ? "INTERRUPTED" : row.errorCode,
+            candidates: candidates.map((candidate) => ({
+              ...candidate,
+              experimentalProbability: experimentalProbability(experimental.get(candidate.fixtureId) ?? null, candidate.market, candidate.selection),
+            })),
+            answer: row.answer as unknown as ReviewAnswer | null,
+          };
+        }),
+      };
+    } catch (error) {
+      throw this.unavailable(error);
+    }
+  }
+
+  async start(query: unknown): Promise<ReviewListResponse> {
+    const request = parseReviewRequest(query);
+    if (!request) throw new BadRequestException({ code: "INVALID_REVIEW_REQUEST" });
+    const apiKey = this.apiKey;
+    if (!apiKey) throw new ServiceUnavailableException({ code: "NOT_CONFIGURED" });
+    const { models } = await this.freeModels();
+    if (!models.some((model) => model.id === request.model)) throw new UnprocessableEntityException({ code: "MODEL_NOT_FREE" });
+    // One review at a time: the free allowance is small.
+    if (this.starting) throw new ConflictException({ code: "BUSY" });
+    this.starting = true;
+    try {
+      const running = await this.prisma.aiReview.count({ where: { status: "PENDING", createdAt: { gt: new Date(this.now().getTime() - PENDING_LIMIT_MS) } } });
+      if (running > 0) throw new ConflictException({ code: "BUSY" });
+      const candidates = selectReviewCandidates(await this.loadFixtures(request.from, request.to));
+      if (candidates.length === 0) throw new UnprocessableEntityException({ code: "NO_CANDIDATES" });
+      const row = await this.prisma.aiReview.create({
+        data: {
+          periodFrom: new Date(`${request.from}T00:00:00Z`), periodTo: new Date(`${request.to}T00:00:00Z`), model: request.model,
+          candidates: candidates.map((candidate) => ({ ...candidate, experimentalProbability: null })) as never,
+          createdAt: this.now(),
+        },
+      });
+      // Free models answer slowly and the gateway waits 10 s: the answer is stored later and the page polls for it.
+      void this.answer(row.id, apiKey, request.model, candidates);
+    } catch (error) {
+      throw error instanceof HttpException ? error : this.unavailable(error);
+    } finally {
+      this.starting = false;
+    }
+    return this.list();
+  }
+
+  private async answer(id: string, apiKey: string, model: string, candidates: readonly ReviewCandidate[]): Promise<void> {
+    try {
+      const content = await completeChat({ fetchImpl: this.fetchImpl, apiKey, model, messages: buildReviewMessages(candidates) });
+      const parsed = parseReviewAnswer(content, candidates);
+      await this.prisma.aiReview.update({
+        where: { id },
+        data: parsed ? { status: "DONE", answer: parsed as never } : { status: "FAILED", errorCode: "BAD_ANSWER" },
+      });
+    } catch (error) {
+      const errorCode = error instanceof OpenRouterError ? error.code : "MODEL_FAILED";
+      this.log(errorCode, error);
+      await this.prisma.aiReview.update({ where: { id }, data: { status: "FAILED", errorCode } }).catch((failure: unknown) => this.log("REVIEW_NOT_SAVED", failure));
+    }
+  }
+
+  private async experimentalByFixture(ids: readonly string[]): Promise<ReadonlyMap<string, ReviewExperimental>> {
+    const result = new Map<string, ReviewExperimental>();
+    const fileText = await readFile(this.experimentFile, "utf8").catch(() => null);
+    if (fileText === null || ids.length === 0) return result;
+    const fixtures = await this.prisma.fixture.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, kickoffUtc: true, status: true } });
+    const now = this.now();
+    for (const fixture of fixtures) {
+      const view = resolveExperimentalForecast({ fixture, fileText, now });
+      if (view.state === "AVAILABLE") result.set(fixture.id, view);
+    }
+    return result;
+  }
+
+  /** Matches of the period that have not started, with the latest issued forecast and the latest receipt per outcome. */
+  private async loadFixtures(from: string, to: string): Promise<readonly ReviewFixture[]> {
+    const now = this.now();
+    // The period is in Warsaw days; the query is widened by a day and filtered by the local date below.
+    const fixtures = (await this.prisma.fixture.findMany({
+      where: {
+        status: "SCHEDULED",
+        kickoffUtc: { gt: now, gte: new Date(Date.parse(`${from}T00:00:00Z`) - DAY_MS), lt: new Date(Date.parse(`${to}T00:00:00Z`) + 2 * DAY_MS) },
+      },
+      include: { homeTeam: true, awayTeam: true, league: true },
+      orderBy: { kickoffUtc: "asc" },
+    })).filter((fixture) => {
+      const day = warsawDay.format(fixture.kickoffUtc);
+      return day >= from && day <= to;
+    });
+    const ids = fixtures.map((fixture) => fixture.id);
+    const issued = { state: "ISSUED", origin: "PRODUCTION" } as const;
+    const [forecasts, receipts, experimental] = await Promise.all([
+      this.prisma.forecastSnapshot.findMany({
+        where: { fixtureId: { in: ids }, ...issued }, orderBy: [{ issuedAt: "desc" }, { id: "desc" }],
+        distinct: ["fixtureId"], select: { fixtureId: true, probabilities: true },
+      }),
+      this.prisma.valueReceipt.findMany({
+        where: { fixtureId: { in: ids }, supersededBy: { is: null }, forecastSnapshot: issued },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        include: { oddsSnapshot: { include: { selections: true } } },
+      }),
+      this.experimentalByFixture(ids),
+    ]);
+    const probabilities = new Map(forecasts.map((forecast) => [forecast.fixtureId, forecast.probabilities as unknown as ReviewFixture["probabilities"]]));
+    const latest = new Map<string, { fixtureId: string; receipt: ReviewReceipt }>();
+    for (const row of receipts) {
+      const key = JSON.stringify([row.fixtureId, row.market, row.selection]);
+      if (latest.has(key)) continue;
+      const decimalOdds = Number(row.oddsSnapshot.selections.find((entry) => entry.selection === row.selection)?.decimalOdds);
+      const modelProbability = Number(row.modelProbability);
+      const edge = Number(row.edge);
+      // Only a complete candidate may be offered; any other receipt still marks the match as checked against odds.
+      const complete = row.modelProbability !== null && row.edge !== null && [decimalOdds, modelProbability, edge].every(Number.isFinite);
+      latest.set(key, {
+        fixtureId: row.fixtureId,
+        receipt: {
+          market: row.market, selection: row.selection, outcome: complete ? row.outcome : "INCOMPLETE",
+          modelProbability: complete ? modelProbability : 0, decimalOdds: complete ? decimalOdds : 0, edge: complete ? edge : 0,
+          expectedValue: row.expectedValue === null ? null : Number(row.expectedValue),
+        },
+      });
+    }
+    return fixtures.flatMap((fixture) => {
+      const forecast = probabilities.get(fixture.id);
+      if (!forecast) return [];
+      return [{
+        fixtureId: fixture.id, kickoffAt: fixture.kickoffUtc.toISOString(), competition: fixture.league.name,
+        home: fixture.homeTeam.name, away: fixture.awayTeam.name, probabilities: forecast,
+        receipts: [...latest.values()].filter((entry) => entry.fixtureId === fixture.id).map((entry) => entry.receipt),
+        experimental: experimental.get(fixture.id) ?? null,
+      }];
+    });
+  }
+
+  private log(code: string, error: unknown): void {
+    new Logger("AiReviewService").warn(JSON.stringify({ code, reason: error instanceof Error ? error.message : String(error) }));
+  }
+
+  private unavailable(error: unknown): ServiceUnavailableException {
+    this.log("AI_REVIEW_UNAVAILABLE", error);
+    return new ServiceUnavailableException({ code: "AI_REVIEW_UNAVAILABLE" });
+  }
+}

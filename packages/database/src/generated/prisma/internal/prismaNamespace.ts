@@ -456,7 +456,8 @@ export const ModelName = {
   OpsAlertDelivery: 'OpsAlertDelivery',
   Calibrator: 'Calibrator',
   CalibratorEvent: 'CalibratorEvent',
-  Bet: 'Bet'
+  Bet: 'Bet',
+  AiReview: 'AiReview'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -472,7 +473,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "league" | "season" | "providerCapability" | "providerRequestReservation" | "team" | "player" | "fixture" | "backtestPlan" | "backtestWindow" | "backtestEvaluation" | "sourceObservation" | "standingSnapshot" | "standingSnapshotRow" | "replayPlan" | "replayPreview" | "syncRun" | "replayDelivery" | "syncAttempt" | "providerCircuitState" | "providerRouteReceipt" | "providerRouteAttempt" | "enrichmentDecisionReceipt" | "providerQuotaObservation" | "providerThrottleReservation" | "evidenceBuild" | "evidenceComponent" | "lineupObservation" | "forecastSnapshot" | "forecastMarket" | "manualOddsSnapshot" | "retentionSubject" | "retentionConsent" | "retainedOddsHistory" | "retainedViewHistory" | "retentionPurgeAudit" | "backupRun" | "backupVerificationReceipt" | "manualOddsSelection" | "valueReceipt" | "paperTrade" | "resultVersion" | "settlementReceipt" | "forecastScore" | "closingOddsObservation" | "valueSettlement" | "leagueExternalRef" | "seasonExternalRef" | "teamExternalRef" | "playerExternalRef" | "fixtureExternalRef" | "fixtureProvenance" | "reconciliationCase" | "reconciliationCandidate" | "reconciliationDecision" | "opsAlert" | "opsAlertTransition" | "opsAlertDelivery" | "calibrator" | "calibratorEvent" | "bet"
+    modelProps: "league" | "season" | "providerCapability" | "providerRequestReservation" | "team" | "player" | "fixture" | "backtestPlan" | "backtestWindow" | "backtestEvaluation" | "sourceObservation" | "standingSnapshot" | "standingSnapshotRow" | "replayPlan" | "replayPreview" | "syncRun" | "replayDelivery" | "syncAttempt" | "providerCircuitState" | "providerRouteReceipt" | "providerRouteAttempt" | "enrichmentDecisionReceipt" | "providerQuotaObservation" | "providerThrottleReservation" | "evidenceBuild" | "evidenceComponent" | "lineupObservation" | "forecastSnapshot" | "forecastMarket" | "manualOddsSnapshot" | "retentionSubject" | "retentionConsent" | "retainedOddsHistory" | "retainedViewHistory" | "retentionPurgeAudit" | "backupRun" | "backupVerificationReceipt" | "manualOddsSelection" | "valueReceipt" | "paperTrade" | "resultVersion" | "settlementReceipt" | "forecastScore" | "closingOddsObservation" | "valueSettlement" | "leagueExternalRef" | "seasonExternalRef" | "teamExternalRef" | "playerExternalRef" | "fixtureExternalRef" | "fixtureProvenance" | "reconciliationCase" | "reconciliationCandidate" | "reconciliationDecision" | "opsAlert" | "opsAlertTransition" | "opsAlertDelivery" | "calibrator" | "calibratorEvent" | "bet" | "aiReview"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -4916,6 +4917,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    AiReview: {
+      payload: Prisma.$AiReviewPayload<ExtArgs>
+      fields: Prisma.AiReviewFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AiReviewFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AiReviewFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload>
+        }
+        findFirst: {
+          args: Prisma.AiReviewFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AiReviewFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload>
+        }
+        findMany: {
+          args: Prisma.AiReviewFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload>[]
+        }
+        create: {
+          args: Prisma.AiReviewCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload>
+        }
+        createMany: {
+          args: Prisma.AiReviewCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AiReviewCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload>[]
+        }
+        delete: {
+          args: Prisma.AiReviewDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload>
+        }
+        update: {
+          args: Prisma.AiReviewUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload>
+        }
+        deleteMany: {
+          args: Prisma.AiReviewDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AiReviewUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AiReviewUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload>[]
+        }
+        upsert: {
+          args: Prisma.AiReviewUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AiReviewPayload>
+        }
+        aggregate: {
+          args: Prisma.AiReviewAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAiReview>
+        }
+        groupBy: {
+          args: Prisma.AiReviewGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AiReviewGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AiReviewCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AiReviewCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -5944,6 +6019,21 @@ export const BetScalarFieldEnum = {
 export type BetScalarFieldEnum = (typeof BetScalarFieldEnum)[keyof typeof BetScalarFieldEnum]
 
 
+export const AiReviewScalarFieldEnum = {
+  id: 'id',
+  periodFrom: 'periodFrom',
+  periodTo: 'periodTo',
+  model: 'model',
+  status: 'status',
+  errorCode: 'errorCode',
+  candidates: 'candidates',
+  answer: 'answer',
+  createdAt: 'createdAt'
+} as const
+
+export type AiReviewScalarFieldEnum = (typeof AiReviewScalarFieldEnum)[keyof typeof AiReviewScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -6312,6 +6402,20 @@ export type EnumBetStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Prisma
 export type ListEnumBetStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BetStatus[]'>
     
 
+
+/**
+ * Reference to a field of type 'AiReviewStatus'
+ */
+export type EnumAiReviewStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AiReviewStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'AiReviewStatus[]'
+ */
+export type ListEnumAiReviewStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AiReviewStatus[]'>
+    
+
 /**
  * Batch Payload for updateMany & deleteMany & createMany
  */
@@ -6523,6 +6627,7 @@ export type GlobalOmitConfig = {
   calibrator?: Prisma.CalibratorOmit
   calibratorEvent?: Prisma.CalibratorEventOmit
   bet?: Prisma.BetOmit
+  aiReview?: Prisma.AiReviewOmit
 }
 
 /* Types for Logging */

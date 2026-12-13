@@ -5,6 +5,8 @@ const protectedPrefixes = [
   "/internal-api/pipeline/replay",
   "/internal/operations",
   "/internal-api/operations",
+  "/internal/ai-review",
+  "/internal-api/ai-review",
   "/internal/bets",
   "/internal-api/bets",
   "/internal/journal",

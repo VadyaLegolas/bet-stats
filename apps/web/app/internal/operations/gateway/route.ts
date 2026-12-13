@@ -14,7 +14,7 @@ function browserHostname(host: string | null): string | null {
 export async function GET(request: NextRequest) {
   // A closed choice, never a path taken from the request: the redirect carries the operator token.
   const to = request.nextUrl.searchParams.get("to");
-  const pathname = to === "journal" ? "/internal/journal" : to === "bets" ? "/internal/bets" : "/internal/operations";
+  const pathname = to === "journal" ? "/internal/journal" : to === "bets" ? "/internal/bets" : to === "ai" ? "/internal/ai-review" : "/internal/operations";
   const secret = process.env.OPERATOR_PROXY_SIGNING_SECRET;
   const username = process.env.OPERATOR_BASIC_USERNAME;
   const password = process.env.OPERATOR_BASIC_PASSWORD;

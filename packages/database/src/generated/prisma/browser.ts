@@ -335,3 +335,9 @@ export type CalibratorEvent = Prisma.CalibratorEventModel
  * only apps/api/src/modules/bets reads or writes it.
  */
 export type Bet = Prisma.BetModel
+/**
+ * Model AiReview
+ * Saved «ИИ-разбор»: the candidates the server chose and the text of a free language model. Experimental-model numbers
+ * are never stored here; only apps/api/src/modules/ai-review reads or writes it.
+ */
+export type AiReview = Prisma.AiReviewModel

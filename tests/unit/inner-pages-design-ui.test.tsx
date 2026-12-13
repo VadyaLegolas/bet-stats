@@ -193,7 +193,7 @@ describe("faq design markup", () => {
     expect(list.match(/<li>/g)?.length).toBe(16);
     expect(markup).toContain('<dl class="faq-list">');
     const questions = innerOf(markup, '<dl class="faq-list">', "dl");
-    expect(questions.match(/<dt>/g)?.length).toBe(12);
+    expect(questions.match(/<dt>/g)?.length).toBe(14);
     expect(markup).not.toContain("<details");
     expect(markup).not.toContain("<summary");
   });

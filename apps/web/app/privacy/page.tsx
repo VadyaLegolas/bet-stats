@@ -1,10 +1,16 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { formatInstant } from "../../components/time-format";
 
 type PrivacyStatus = { status: "OFF" | "ON" | "UNAVAILABLE"; reason?: string; policyVersion?: string; effectiveAt?: string; categories?: readonly string[] };
+
+// The privacy session is deliberately short-lived while the trusted auth
+// session outlives it: re-establish it from POST /internal-api/privacy/session
+// (the call the account layer performs) instead of failing the page — a stale
+// privacy credential then costs one honest retry, not a dead form.
+const renewSession = async () => (await fetch("/internal-api/privacy/session", { method: "POST", cache: "no-store" })).ok;
 
 export default function PrivacyPage() {
   const [status, setStatus] = useState<PrivacyStatus | null>(null), [pending, setPending] = useState(false), [confirming, setConfirming] = useState(false), [error, setError] = useState(""), [success, setSuccess] = useState(false);
@@ -12,14 +18,9 @@ export default function PrivacyPage() {
   // Browser zone for human timestamps: only read after the status fetch (SSR
   // renders the «Недоступно» branch), so hydration can never mismatch.
   const displayZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  // The privacy session is deliberately short-lived while the trusted auth
-  // session outlives it: re-establish it from POST /internal-api/privacy/session
-  // (the call the account layer performs) instead of failing the page — a stale
-  // privacy credential then costs one honest retry, not a dead form.
-  const renewSession = async () => (await fetch("/internal-api/privacy/session", { method: "POST", cache: "no-store" })).ok;
-  const load = async () => { let response = await fetch("/internal-api/privacy/status", { cache: "no-store" }); if (!response.ok && await renewSession()) response = await fetch("/internal-api/privacy/status", { cache: "no-store" }); setStatus(response.ok ? await response.json() as PrivacyStatus : { status: "UNAVAILABLE", reason: "STATUS_UNAVAILABLE" }); };
+  const load = useCallback(async () => { let response = await fetch("/internal-api/privacy/status", { cache: "no-store" }); if (!response.ok && await renewSession()) response = await fetch("/internal-api/privacy/status", { cache: "no-store" }); setStatus(response.ok ? await response.json() as PrivacyStatus : { status: "UNAVAILABLE", reason: "STATUS_UNAVAILABLE" }); }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate fetch-on-mount: privacy status loads once on page mount
-  useEffect(() => { void load(); }, []); useEffect(() => { if (confirming) dialogHeading.current?.focus(); }, [confirming]); useEffect(() => { if (success) successHeading.current?.focus(); }, [success]);
+  useEffect(() => { void load(); }, [load]); useEffect(() => { if (confirming) dialogHeading.current?.focus(); }, [confirming]); useEffect(() => { if (success) successHeading.current?.focus(); }, [success]);
   const optIn = async () => { setPending(true); setError(""); try { let response = await fetch("/internal-api/privacy/consent", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", cache: "no-store" }); if (!response.ok && await renewSession()) response = await fetch("/internal-api/privacy/consent", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", cache: "no-store" }); if (!response.ok) throw new Error(); await load(); } catch { setError("Не удалось сохранить согласие. Хранение истории остаётся отключённым."); } finally { setPending(false); } };
   const close = () => { setConfirming(false); queueMicrotask(() => withdrawalTrigger.current?.focus()); };
   const withdraw = async () => { setPending(true); setError(""); setSuccess(false); try { let response = await fetch("/internal-api/privacy/withdrawal", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", cache: "no-store" }); if (!response.ok && await renewSession()) response = await fetch("/internal-api/privacy/withdrawal", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", cache: "no-store" }); const payload = await response.json() as { correlationId?: string }; if (!response.ok) throw new Error(payload.correlationId ?? "Недоступно"); setConfirming(false); setSuccess(true); await load(); } catch (failure) { setConfirming(false); setError(`Удаление истории не завершено. Ничего не помечено как удалённое. Идентификатор корреляции: ${failure instanceof Error ? failure.message : "Недоступно"}.`); queueMicrotask(() => errorAlert.current?.focus()); } finally { setPending(false); } };

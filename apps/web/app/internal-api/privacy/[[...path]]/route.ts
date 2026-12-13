@@ -47,7 +47,6 @@ export function createPrivacySessionAssertion(input: { secret: string; subjectId
 }
 
 export function resolvePrivacySessionSubject(cookieHeader: string | undefined, secret: string, trusted?: SessionClaims): string | null {
-  const cookie = cookieHeader?.split(";").map((part) => part.trim()).find((part) => part.startsWith("privacy_session="));
   const claims = parseSignedSession({ cookieHeader, name: "privacy_session", secret, purpose: "privacy-session" });
   return claims && (!trusted || (claims.subjectId === trusted.subjectId && claims.sessionId === trusted.sessionId && claims.version === trusted.version)) ? claims.subjectId : null;
 }

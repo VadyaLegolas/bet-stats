@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { impactLabel, incidentStatusLabel, serviceStateLabel } from "../../../components/enum-labels";
 import { formatInstant } from "../../../components/time-format";
@@ -52,7 +52,7 @@ export default function OperationsPage() {
     const value = Number.parseInt(new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("alertPage") ?? "1", 10);
     return Number.isFinite(value) && value > 0 ? value : 1;
   }, []);
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const response = await fetch(`/internal-api/operations/overview${overviewFetchSearch(query, alertPage)}`, { cache: "no-store" });
@@ -60,13 +60,15 @@ export default function OperationsPage() {
       setOverview(await response.json() as Overview);
     } catch {
       if (typeof window !== "undefined" && window.location.port === "3000") {
+        // The gateway is a route handler that leaves this origin, so it needs a real page load.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.href = `/internal/operations/gateway${window.location.search}`;
         return;
       }
       setError("Этот операционный блок недоступен. Ранее показанные безопасные сведения остаются без изменений.");
     }
     finally { setLoading(false); }
-  };
+  }, [query, alertPage]);
   const trigger = async (kind: "backup" | "drill") => {
     setTriggerPending(kind); setTriggerNotice(null); setTriggerNoticeFailed(false);
     try {
@@ -80,7 +82,7 @@ export default function OperationsPage() {
     } finally { setTriggerPending(null); }
   };
   // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate fetch-on-mount: the operations overview loads once on page mount
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [load]);
 
   return <section className="page-stack">
     <header><h1 tabIndex={-1}>Центр операций</h1><p>Только безопасные операционные метаданные. Сырые полезные нагрузки, учётные данные, заголовки, трассировки стека и журналы здесь недоступны никогда.</p><p className="journal-ops-link"><a href="/internal/journal">Журнал симуляции</a></p><button disabled={loading} onClick={() => void load()}>{loading && overview ? "Обновление…" : "Обновить операционные данные"}</button></header>

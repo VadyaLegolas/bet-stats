@@ -44,14 +44,25 @@ export type DrillSqlQuery = <T = Record<string, unknown>>(text: string, params?:
  */
 export const DRILL_CANONICAL_TABLES = ["League", "Season", "Team", "Fixture", "ForecastSnapshot", "ValueReceipt", "ResultVersion", "SettlementReceipt", "ManualOddsSnapshot"] as const;
 
-/** One UNION ALL pass over every canonical table — captured against the source DB at drill start. */
-export function buildCanonicalCountQuery(): string {
-  return DRILL_CANONICAL_TABLES.map((table) => `SELECT '${table}' AS "table", count(*)::int AS "count" FROM "${table}"`).join(" UNION ALL ");
+/** The instant pg_dump was started, as embedded in a system-generated dump name. */
+function dumpStartedAt(fileName: string): Date {
+  return new Date(fileName.replace(/^.*-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z\.dump$/, "$1-$2-$3T$4:$5:$6.000Z"));
+}
+
+/**
+ * One UNION ALL pass over every canonical table. `asOf` bounds the rows to the
+ * ones that already existed then. It is inlined as an untyped literal built
+ * from a Date, so each column reads it in its own type: `timestamp` columns
+ * (stored as UTC) drop the zone, `timestamptz` columns honour it.
+ */
+export function buildCanonicalCountQuery(asOf?: Date): string {
+  const bound = asOf ? ` WHERE "createdAt" <= '${asOf.toISOString()}'` : "";
+  return DRILL_CANONICAL_TABLES.map((table) => `SELECT '${table}' AS "table", count(*)::int AS "count" FROM "${table}"${bound}`).join(" UNION ALL ");
 }
 
 /** Row counts keyed by table name; a table missing from the result counts as zero. */
-export async function captureSourceCounts(query: DrillSqlQuery): Promise<Record<string, number>> {
-  const rows = await query<{ table: string; count: number }>(buildCanonicalCountQuery());
+export async function captureSourceCounts(query: DrillSqlQuery, asOf?: Date): Promise<Record<string, number>> {
+  const rows = await query<{ table: string; count: number }>(buildCanonicalCountQuery(asOf));
   const counts: Record<string, number> = {};
   for (const table of DRILL_CANONICAL_TABLES) counts[table] = 0;
   for (const row of rows) if ((DRILL_CANONICAL_TABLES as readonly string[]).includes(row.table)) counts[row.table] = Number(row.count);
@@ -91,8 +102,8 @@ export type ChainIntegrityResult = Readonly<{ passed: boolean; checks: Record<st
  *     snapshot and odds rows, SettlementReceipt revisions above 1 carrying a
  *     supersedes pointer); (d) row-count parity — FAIL only when the restored
  *     count is below the captured count (truncation is the real signal);
- *     positive deltas are recorded without failing because live writes between
- *   capture and dump snapshot are legitimate (Pitfall 7).
+ *     positive deltas are recorded without failing because rows written between
+ *     the dump's start and its snapshot are legitimate (Pitfall 7).
  */
 export async function runChainIntegrityChecks(input: { query: DrillSqlQuery; sourceCounts: Readonly<Record<string, number>> }): Promise<ChainIntegrityResult> {
   const { query, sourceCounts } = input;
@@ -330,13 +341,17 @@ export async function runBackupDrill(input: RunBackupDrillInput): Promise<Backup
   }
   if (!identity) return record({ overall: "UNVERIFIED", failureReason: "PG_IDENTITY_UNRESOLVED" });
 
-  // (2b) Parity baseline (D-09): source row counts captured at drill start,
-  // before the throwaway container starts. A failing capture is a missing
-  // precondition — UNVERIFIED, no container started.
+  // (2b) Parity baseline (D-09): counts of the source rows that already existed
+  // when this dump was started — rows written since are not in the dump and
+  // must not read as truncation. Captured before the throwaway container
+  // starts; a failing capture is a missing precondition — UNVERIFIED, no
+  // container started.
   let sourceCounts: Record<string, number>;
   try {
-    sourceCounts = await captureSourceCounts((text, params) => input.database.$queryRawUnsafe(text, ...(params ?? [])));
+    const asOf = dumpStartedAt(backupFileName);
+    sourceCounts = await captureSourceCounts((text, params) => input.database.$queryRawUnsafe(text, ...(params ?? [])), asOf);
     checks.sourceCounts = sourceCounts;
+    checks.sourceCountsAsOf = asOf.toISOString();
   } catch (error) {
     checks.sourceCounts = { error: redactDrillExcerpt(error instanceof Error ? error.message : String(error)) };
     return record({ overall: "UNVERIFIED", failureReason: "SOURCE_COUNTS_UNAVAILABLE" });

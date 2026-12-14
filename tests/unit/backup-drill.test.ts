@@ -424,6 +424,35 @@ describe("captureSourceCounts", () => {
   });
 });
 
+describe("parity baseline is bounded at the dump's own timestamp", () => {
+  it("counts only source rows that existed when the restored dump was started", async () => {
+    const texts: string[] = [];
+    const fake = fakeDatabase({});
+    const database = fake.database as unknown as { $queryRawUnsafe: (text: string) => Promise<unknown> };
+    const inner = database.$queryRawUnsafe;
+    database.$queryRawUnsafe = async (text: string) => {
+      texts.push(text);
+      return inner(text);
+    };
+    const { exec } = drillExec({});
+    const result = await runBackupDrill({
+      config: drillConfig({}),
+      database: fake.database,
+      exec,
+      fs: { ...nodeBackupFs, list: async () => [DUMP_NAME] },
+      now: () => NOW,
+      prismaProjectRoot: PRISMA_ROOT,
+      containerSuffix: "unit-test",
+      createDrillQuery: () => fakeDrillQuery(SOURCE_COUNTS).query,
+    });
+
+    expect(result.overall).toBe("VERIFIED");
+    // DUMP_NAME is 19:00:00Z, an hour before NOW: every table is bounded there.
+    expect(texts[0]!.match(/WHERE "createdAt" <= '2026-10-22T19:00:00\.000Z'/g)).toHaveLength(9);
+    expect((fake.receipts[0]!.checks as Record<string, unknown>).sourceCountsAsOf).toBe("2026-10-22T19:00:00.000Z");
+  });
+});
+
 describe("runChainIntegrityChecks", () => {
   const sourceCounts = { League: 1, Team: 1 };
 

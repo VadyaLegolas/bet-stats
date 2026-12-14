@@ -92,7 +92,8 @@ describe("backup dump and receipt drill", () => {
     databaseUrl = `postgresql://postgres:postgres@127.0.0.1:${postgresPort}/bet_stats`;
     execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], { cwd: databaseRoot, env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: "pipe" });
     database = createPrismaClient(databaseUrl);
-    await database.$executeRawUnsafe(`INSERT INTO "League" (id,name,"countryCode","updatedAt") VALUES ('bk-league','Backup League','GB',now());`);
+    // Older than the dump by construction: a dump name carries whole seconds only.
+    await database.$executeRawUnsafe(`INSERT INTO "League" (id,name,"countryCode","createdAt","updatedAt") VALUES ('bk-league','Backup League','GB',now() - interval '1 minute',now());`);
     backupDir = tempDir();
   }, 120_000);
 
@@ -256,6 +257,23 @@ describe("backup dump and receipt drill", () => {
     expect(cleanupAudit).toMatchObject({ containerName: drillContainer, preInspect: 0, verdict: "REMOVED" });
     expect(cleanupAudit!.rmExitCode).toBe(0);
     expect(cleanupAudit!.postInspect, "the receipt must persist the real post-rm exit code").not.toBe(0);
+  }, 120_000);
+
+  it("stays VERIFIED when rows are written after the dump it restores", async () => {
+    const config = readBackupConfig({ BACKUP_ENABLED: "true", BACKUP_DIR: backupDir, BACKUP_PG_CONTAINER: postgresName });
+    await database.$executeRawUnsafe(`INSERT INTO "League" (id,name,"countryCode","updatedAt") VALUES ('bk-late','Late League','GB',now());`);
+    try {
+      const result = await runBackupDrill({ config, database, exec: recordingExec({ record: [] }) });
+
+      expect(result.failureReason).toBeUndefined();
+      expect(result.overall).toBe("VERIFIED");
+      const row = await database.backupVerificationReceipt.findUniqueOrThrow({ where: { id: result.drillId } });
+      const checks = row.checks as unknown as Record<string, Record<string, { state?: string; source?: number; restored?: number }>>;
+      expect(checks.parity?.League).toMatchObject({ state: "PASSED", source: 1, restored: 1 });
+    } finally {
+      // The receipt assertions of the following tests count only their own rows.
+      await database.$executeRawUnsafe(`DELETE FROM "League" WHERE id = 'bk-late';`);
+    }
   }, 120_000);
 
   it("persists FAILED containerCleanup with the drill overall untouched when the pre-rm identity check fails on a live daemon", async () => {

@@ -3,10 +3,12 @@ import Link from "next/link";
 import { RiskDisclosure } from "../../components/risk-disclosure";
 
 
-type ShotId = "home" | "fixtures" | "workbench" | "odds" | "scorecards" | "evidence" | "operations";
+type ShotId = "home" | "fixtures" | "workbench" | "odds" | "scorecards" | "evidence" | "operations" | "aiReview" | "bets";
 
 // Intrinsic pixel sizes come from the capture run of scripts/capture-faq-screenshots.mjs
 // (PNG IHDR), so the browser reserves the right box before the bytes arrive.
+// ai-review.png and bets.png are not part of that script: they were taken from a disposable database with
+// demo records, so no real bet or saved review is ever published.
 const SCREENSHOTS: Record<ShotId, { src: string; width: number; height: number; alt: string }> = {
   home: {
     src: "/images/faq/home.png",
@@ -43,6 +45,18 @@ const SCREENSHOTS: Record<ShotId, { src: string; width: number; height: number; 
     width: 1600,
     height: 2824,
     alt: "Страница исторических доказательств команды на момент начала матча: запрошенная и определённые точки отсчёта, сводки формы за 5 и 10 матчей с честными ограничениями, компоненты доказательств и трассировка подходящих матчей с датами, источниками и квитанцией воспроизведения.",
+  },
+  aiReview: {
+    src: "/images/faq/ai-review.png",
+    width: 1280,
+    height: 2461,
+    alt: "Страница «ИИ-разбор» на демонстрационных данных: выбор бесплатной модели и дат, сохранённый разбор с кнопками «Проверить результаты» и «Удалить разбор», итог «Сыграло 1 из 2», карточки прогнозов с отметками «Счёт 2:1. Сыграл», «Счёт 0:0. Не сыграл», «Результата ещё нет» и кнопкой «Удалить прогноз».",
+  },
+  bets: {
+    src: "/images/faq/bets.png",
+    width: 1280,
+    height: 3053,
+    alt: "Страница «Мои ставки» на демонстрационных данных: выбор периода, крупный итог с прибылью, убытком и ROI, форма новой ставки, график баланса по дням, столбики по месяцам и история ставок с отметками «выиграла», «проиграла», «возврат».",
   },
   operations: {
     src: "/images/faq/operations.png",
@@ -282,6 +296,11 @@ export default function FaqPage() {
             и нажмите «Проверить результаты». У каждого прогноза появится счёт и отметка «сыграл» или «не сыграл», сверху —
             общий итог. Кнопка «Удалить прогноз» убирает один вариант, «Удалить разбор» — весь разбор; вернуть их нельзя.
           </p>
+          <p>
+            <strong>Отметки:</strong> «Сыграл» и «Не сыграл»; у азиатского гандикапа бывает «наполовину» и «Возврат
+            ставки»; «Результата ещё нет» — матч не сыгран или итоги не загружены. На снимке — демонстрационные данные.
+          </p>
+          <Screenshot id="aiReview" />
         </li>
 
         <li>
@@ -311,6 +330,8 @@ export default function FaqPage() {
             <strong>История:</strong> все записи хранятся в базе проекта. Их можно отфильтровать по результату,
             исправить, удалить (без восстановления) и скачать в CSV для Excel.
           </p>
+          <p>На снимке — демонстрационные данные.</p>
+          <Screenshot id="bets" />
         </li>
 
         <li>
@@ -561,6 +582,13 @@ export default function FaqPage() {
           <dd>
             Страница называет причину: нет ключа, на эти даты нет прогнозов, исчерпан бесплатный лимит, модель не
             ответила или ответила не по формату. В последних трёх случаях помогает другая модель или повтор позже.
+          </dd>
+
+          <dt><strong>Матч уже сыгран, а проверка пишет «Результата ещё нет»?</strong></dt>
+          <dd>
+            Проверка читает только загруженные результаты. Откройте «Матчи», нажмите «Загрузить результаты», вернитесь
+            в разбор и нажмите «Проверить результаты» ещё раз. Если отметка осталась, поставщик данных ещё не опубликовал
+            итог или матч перенесён.
           </dd>
 
           <dt><strong>Почему матча с моими коэффициентами нет в «Лучших вариантах»?</strong></dt>

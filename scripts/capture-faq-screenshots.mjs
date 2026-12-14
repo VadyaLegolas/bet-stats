@@ -11,12 +11,12 @@ import { chromium } from "@playwright/test";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = path.join(ROOT, "apps", "web", "public", "images", "faq");
 const BASE = process.env.FAQ_CAPTURE_BASE ?? "http://127.0.0.1:3000";
-// Running example: Juventus FC - SS Lazio (Serie A). Evidence URLs are exact
+// Running example: Juventus FC - AC Monza (Serie A). Evidence URLs are exact
 // (teamId + asOf kickoff + fixtureId); overriding FIXTURE requires a matching
 // TEAM and AS_OF or the evidence page will have nothing published.
-const FIXTURE_ID = process.env.FAQ_CAPTURE_FIXTURE ?? "6ac69f78-0f7d-401e-8653-404268252782";
+const FIXTURE_ID = process.env.FAQ_CAPTURE_FIXTURE ?? "cdf543cb-13f6-4d8e-a087-1b5455acf7aa";
 const TEAM_ID = process.env.FAQ_CAPTURE_TEAM ?? "cmv9oe2yk0021sogjbith744v";
-const EVIDENCE_AS_OF = process.env.FAQ_CAPTURE_AS_OF ?? "2026-10-18T18:45:00.000Z";
+const EVIDENCE_AS_OF = process.env.FAQ_CAPTURE_AS_OF ?? "2026-12-14T19:45:00.000Z";
 // The operations overview proxy is HMAC-signed like the operator gateway does it:
 // the browser never holds the signing secret, so this capture signs in-process.
 const OPERATIONS_QUERY = "?page=1&pageSize=25&windowHours=24";

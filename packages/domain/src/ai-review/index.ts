@@ -89,6 +89,19 @@ export interface ReviewListResponse {
   readonly reviews: readonly ReviewItem[];
 }
 
+export type ReviewVerdict = "HIT" | "HALF_HIT" | "PUSH" | "HALF_MISS" | "MISS" | "PENDING" | "VOID" | "UNKNOWN";
+
+/** Прогноз против итога матча; счёт есть только у сыгранного матча. */
+export interface ReviewCheck {
+  readonly verdict: ReviewVerdict;
+  readonly score: string | null;
+}
+
+export interface ReviewCheckResponse {
+  /** По ключу варианта. */
+  readonly checks: Readonly<Record<string, ReviewCheck>>;
+}
+
 export interface ReviewRequest {
   readonly from: string;
   readonly to: string;

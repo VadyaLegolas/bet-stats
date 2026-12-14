@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Query, Res, UseGuards } from "@nestjs/common";
+import { Controller, Delete, Get, Param, Post, Query, Res, UseGuards } from "@nestjs/common";
 
 import { PRIVATE_NO_STORE } from "../eligibility/eligibility.controller.js";
 import { OperatorGuard } from "../reconciliation/operator.guard.js";
@@ -22,6 +22,24 @@ export class AiReviewController {
   async models(@Res() response: HttpResponse): Promise<unknown> {
     response.setHeader("Cache-Control", PRIVATE_NO_STORE);
     return response.status(200).json(await this.reviews.freeModels());
+  }
+
+  @Get(":id/check")
+  async check(@Param("id") id: string, @Res() response: HttpResponse): Promise<unknown> {
+    response.setHeader("Cache-Control", PRIVATE_NO_STORE);
+    return response.status(200).json(await this.reviews.check(id));
+  }
+
+  @Delete(":id")
+  async remove(@Param("id") id: string, @Res() response: HttpResponse): Promise<unknown> {
+    response.setHeader("Cache-Control", PRIVATE_NO_STORE);
+    return response.status(200).json(await this.reviews.remove(id));
+  }
+
+  @Delete(":id/picks/:key")
+  async removePick(@Param("id") id: string, @Param("key") key: string, @Res() response: HttpResponse): Promise<unknown> {
+    response.setHeader("Cache-Control", PRIVATE_NO_STORE);
+    return response.status(200).json(await this.reviews.removePick(id, key));
   }
 
   @Post()

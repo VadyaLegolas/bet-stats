@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildReviewMessages, parseReviewAnswer, parseReviewRequest, selectReviewCandidates, type ReviewFixture } from "@bet-stats/domain";
+import { buildReviewMessages, checkPrediction, parseReviewAnswer, parseReviewRequest, selectReviewCandidates, type ReviewFixture } from "@bet-stats/domain";
 
 const fixture = (id: string, patch: Partial<ReviewFixture> = {}): ReviewFixture => ({
   fixtureId: id, kickoffAt: "2026-12-16T19:00:00.000Z", competition: "Serie A", home: `Home ${id}`, away: `Away ${id}`,
@@ -75,5 +75,30 @@ describe("model answer", () => {
 
   it.each(["no json here", "{}", '{"picks":[{"key":"zz"}]}', "{broken"])("refuses %j", (answer) => {
     expect(parseReviewAnswer(answer, candidates)).toBeNull();
+  });
+});
+
+describe("checkPrediction", () => {
+  const result = (homeGoals: number | null, awayGoals: number | null, status = "FINISHED") => ({ status, homeGoals, awayGoals });
+  it.each([
+    ["ONE_X_TWO", "HOME", 2, 1, "HIT"],
+    ["ONE_X_TWO", "DRAW", 2, 1, "MISS"],
+    ["ONE_X_TWO", "AWAY", 0, 1, "HIT"],
+    ["OVER_UNDER_2_5", "OVER_2_5", 2, 1, "HIT"],
+    ["OVER_UNDER_2_5", "UNDER_2_5", 2, 1, "MISS"],
+    ["BTTS", "NO", 2, 0, "HIT"],
+    ["ASIAN_HANDICAP:-1", "HOME", 2, 1, "PUSH"],
+    ["ASIAN_HANDICAP:-0.75", "HOME", 2, 1, "HALF_HIT"],
+    ["ASIAN_HANDICAP:-1.25", "HOME", 2, 1, "HALF_MISS"],
+    ["EXACT_SCORE", "2-1", 2, 1, "HIT"],
+  ])("grades %s %s at %i:%i as %s", (market, selection, home, away, verdict) => {
+    expect(checkPrediction(market, selection, result(home, away))).toEqual({ verdict, score: `${home}:${away}` });
+  });
+
+  it("says when there is nothing to compare with", () => {
+    expect(checkPrediction("ONE_X_TWO", "HOME", null)).toEqual({ verdict: "PENDING", score: null });
+    expect(checkPrediction("ONE_X_TWO", "HOME", result(null, null, "POSTPONED"))).toEqual({ verdict: "PENDING", score: null });
+    expect(checkPrediction("ONE_X_TWO", "HOME", result(1, 0, "ABANDONED"))).toEqual({ verdict: "VOID", score: null });
+    expect(checkPrediction("CORNERS", "OVER", result(1, 0))).toEqual({ verdict: "UNKNOWN", score: "1:0" });
   });
 });

@@ -1,4 +1,4 @@
-import type { ReviewCandidate, ReviewItem, ReviewListResponse } from "@bet-stats/domain/ai-review";
+import type { ReviewCandidate, ReviewCheck, ReviewCheckResponse, ReviewItem, ReviewListResponse, ReviewVerdict } from "@bet-stats/domain/ai-review";
 
 /** Заметное расхождение второго мнения с расчётом приложения, в долях вероятности. */
 const DIVERGENCE = 0.05;
@@ -37,7 +37,37 @@ export function ranked(review: ReviewItem, kind: ReviewCandidate["kind"]): reado
     .sort((left, right) => (position.get(left.candidate.key) ?? picks.length) - (position.get(right.candidate.key) ?? picks.length));
 }
 
+const VERDICTS: Readonly<Record<ReviewVerdict, string>> = {
+  HIT: "✓ Сыграл",
+  HALF_HIT: "✓ Сыграл наполовину",
+  PUSH: "↺ Возврат ставки",
+  HALF_MISS: "✗ Не сыграл наполовину",
+  MISS: "✗ Не сыграл",
+  PENDING: "Результата ещё нет",
+  VOID: "Матч отменён",
+  UNKNOWN: "Этот рынок не проверяется",
+};
+
+export const verdictText = ({ verdict, score }: ReviewCheck): string => `${score === null ? "" : `Счёт ${score}. `}${VERDICTS[verdict]}`;
+
+/** Итог по прогнозам: возвраты, отменённые и матчи без результата не считаются ни удачными, ни неудачными. */
+export function checkSummary(candidates: readonly ReviewCandidate[], checks: Readonly<Record<string, ReviewCheck>>): string {
+  const verdicts = candidates.map((candidate) => checks[candidate.key]?.verdict ?? "PENDING");
+  const count = (...wanted: readonly ReviewVerdict[]) => verdicts.filter((verdict) => wanted.includes(verdict)).length;
+  const hit = count("HIT", "HALF_HIT");
+  const decided = hit + count("MISS", "HALF_MISS");
+  const parts = [decided > 0 ? `Сыграло ${hit} из ${decided}.` : "Проверить пока нечего."];
+  const pending = count("PENDING");
+  const refunded = count("PUSH");
+  const skipped = count("VOID", "UNKNOWN");
+  if (pending > 0) parts.push(`Без результата: ${pending}. Загрузите результаты на странице «Матчи» и проверьте ещё раз.`);
+  if (refunded > 0) parts.push(`Возвратов: ${refunded}.`);
+  if (skipped > 0) parts.push(`Не проверяются: ${skipped}.`);
+  return parts.join(" ");
+}
+
 const MESSAGES: Readonly<Record<string, string>> = {
+  NOT_FOUND: "Этот разбор или прогноз уже удалён. Обновите страницу.",
   NOT_CONFIGURED: "Нет ключа OpenRouter. Впишите OPENROUTER_API_KEY в .env и перезапустите приложение.",
   NO_CANDIDATES: "На эти даты нечего разбирать: нет прогнозов с подходящими вариантами. Прогнозы выпускаются примерно за две недели до матча.",
   MODEL_NOT_FREE: "Эта модель больше не бесплатная. Выберите другую.",
@@ -78,3 +108,8 @@ export const loadModels = (fetchImpl: typeof fetch = fetch) =>
   call<{ models: readonly FreeModelOption[] }>("/internal-api/ai-review/models", {}, (data) => Array.isArray(data.models), fetchImpl);
 export const startReview = (request: { from: string; to: string; model: string }, fetchImpl: typeof fetch = fetch) =>
   call<ReviewListResponse>(`/internal-api/ai-review?${new URLSearchParams(request)}`, { method: "POST" }, (data) => Array.isArray(data.reviews), fetchImpl);
+export const checkReview = (id: string, fetchImpl: typeof fetch = fetch) =>
+  call<ReviewCheckResponse>(`/internal-api/ai-review/${id}/check`, {}, (data) => typeof data.checks === "object", fetchImpl);
+/** Без `key` удаляется весь разбор, с `key` только один прогноз из него. */
+export const deleteReview = (id: string, key?: string, fetchImpl: typeof fetch = fetch) =>
+  call<ReviewListResponse>(`/internal-api/ai-review/${id}${key ? `/picks/${key}` : ""}`, { method: "DELETE" }, (data) => Array.isArray(data.reviews), fetchImpl);

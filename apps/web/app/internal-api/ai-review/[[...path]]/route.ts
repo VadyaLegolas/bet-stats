@@ -5,6 +5,8 @@ import { isSameOriginMutation, verifyIngressRequest } from "../../../../src/secu
 const PATH_PREFIX = "/internal-api/ai-review";
 /** Below the 10 s upstream timeout of the gateway, so the client receives a typed code. */
 const UPSTREAM_TIMEOUT_MS = 9_500;
+const REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PICK_KEY = /^c\d{1,3}$/;
 const privateHeaders = { "cache-control": "private, no-store, max-age=0" };
 
 const notFound = () => NextResponse.json({ message: "Not found" }, { status: 404, headers: privateHeaders });
@@ -13,6 +15,11 @@ const notFound = () => NextResponse.json({ message: "Not found" }, { status: 404
 function upstreamPath(method: string, segments: readonly string[]): string | null {
   if (segments.length === 0 && (method === "GET" || method === "POST")) return "/internal/ai-review";
   if (method === "GET" && segments.length === 1 && segments[0] === "models") return "/internal/ai-review/models";
+  const [id, action, key] = segments;
+  if (!id || !REVIEW_ID.test(id)) return null;
+  if (method === "GET" && segments.length === 2 && action === "check") return `/internal/ai-review/${id}/check`;
+  if (method === "DELETE" && segments.length === 1) return `/internal/ai-review/${id}`;
+  if (method === "DELETE" && segments.length === 3 && action === "picks" && PICK_KEY.test(key!)) return `/internal/ai-review/${id}/picks/${key}`;
   return null;
 }
 
@@ -24,7 +31,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path?: s
   const method = request.method.toUpperCase();
   const target = upstreamPath(method, path);
   if (target === null) return notFound();
-  if (method === "POST" && !isSameOriginMutation(request.headers)) {
+  if (method !== "GET" && !isSameOriginMutation(request.headers)) {
     return NextResponse.json({ code: "SAME_ORIGIN_REQUIRED" }, { status: 403, headers: privateHeaders });
   }
   const upstream = new URL(target, process.env.API_ORIGIN ?? "http://127.0.0.1:3001");
@@ -40,3 +47,4 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path?: s
 
 export const GET = proxy;
 export const POST = proxy;
+export const DELETE = proxy;

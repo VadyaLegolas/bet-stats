@@ -2,13 +2,13 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import {
-  BadRequestException, ConflictException, HttpException, Inject, Injectable, Logger, Optional, ServiceUnavailableException, UnprocessableEntityException,
+  BadRequestException, ConflictException, HttpException, Inject, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException, UnprocessableEntityException,
   type OnModuleDestroy,
 } from "@nestjs/common";
 import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
 import {
-  buildReviewMessages, experimentalProbability, parseReviewAnswer, parseReviewRequest, selectReviewCandidates,
-  type ReviewAnswer, type ReviewCandidate, type ReviewExperimental, type ReviewFixture, type ReviewListResponse, type ReviewReceipt,
+  buildReviewMessages, checkPrediction, experimentalProbability, parseReviewAnswer, parseReviewRequest, selectReviewCandidates,
+  type ReviewAnswer, type ReviewCandidate, type ReviewCheckResponse, type ReviewExperimental, type ReviewFixture, type ReviewListResponse, type ReviewReceipt,
 } from "@bet-stats/domain";
 
 import { resolveExperimentalForecast } from "../experimental-forecast/experimental-forecast.service.js";
@@ -20,6 +20,7 @@ const MODELS_TTL_MS = 10 * 60_000;
 /** A request still PENDING after this long lost its process: the model call itself is capped well below. */
 const PENDING_LIMIT_MS = 5 * 60_000;
 const HISTORY_LIMIT = 20;
+const REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface AiReviewOptions {
   client?: PrismaClient;
@@ -132,6 +133,69 @@ export class AiReviewService implements OnModuleDestroy {
       this.starting = false;
     }
     return this.list();
+  }
+
+  /** Stored results only: a check never calls a provider and never calls the model. */
+  async check(id: string): Promise<ReviewCheckResponse> {
+    const row = await this.stored(id);
+    const candidates = row.candidates as unknown as ReviewCandidate[];
+    try {
+      const results = await this.prisma.resultVersion.findMany({
+        where: { fixtureId: { in: candidates.map((candidate) => candidate.fixtureId) } },
+        orderBy: [{ fixtureId: "asc" }, { revision: "desc" }],
+        distinct: ["fixtureId"],
+        select: { fixtureId: true, status: true, homeGoals: true, awayGoals: true },
+      });
+      const latest = new Map(results.map((result) => [result.fixtureId, result]));
+      return {
+        checks: Object.fromEntries(candidates.map((candidate) => [
+          candidate.key, checkPrediction(candidate.market, candidate.selection, latest.get(candidate.fixtureId) ?? null),
+        ])),
+      };
+    } catch (error) {
+      throw this.unavailable(error);
+    }
+  }
+
+  async remove(id: string): Promise<ReviewListResponse> {
+    await this.stored(id);
+    try {
+      await this.prisma.aiReview.deleteMany({ where: { id } });
+    } catch (error) {
+      throw this.unavailable(error);
+    }
+    return this.list();
+  }
+
+  /** Removes one prediction from a finished review; a review left without predictions is removed too. */
+  async removePick(id: string, key: string): Promise<ReviewListResponse> {
+    const row = await this.stored(id);
+    if (row.status === "PENDING" && this.now().getTime() - row.createdAt.getTime() <= PENDING_LIMIT_MS) throw new ConflictException({ code: "BUSY" });
+    const candidates = row.candidates as unknown as ReviewCandidate[];
+    const kept = candidates.filter((candidate) => candidate.key !== key);
+    if (kept.length === candidates.length) throw new NotFoundException({ code: "NOT_FOUND" });
+    if (kept.length === 0) return this.remove(id);
+    const answer = row.answer as unknown as ReviewAnswer | null;
+    try {
+      await this.prisma.aiReview.update({
+        where: { id },
+        data: {
+          candidates: kept as never,
+          ...(answer ? { answer: { ...answer, picks: answer.picks.filter((pick) => pick.key !== key) } as never } : {}),
+        },
+      });
+    } catch (error) {
+      throw this.unavailable(error);
+    }
+    return this.list();
+  }
+
+  private async stored(id: string) {
+    const missing = new NotFoundException({ code: "NOT_FOUND" });
+    if (!REVIEW_ID.test(id)) throw missing;
+    const row = await this.prisma.aiReview.findUnique({ where: { id } }).catch((error: unknown) => { throw this.unavailable(error); });
+    if (!row) throw missing;
+    return row;
   }
 
   private async answer(id: string, apiKey: string, model: string, candidates: readonly ReviewCandidate[]): Promise<void> {

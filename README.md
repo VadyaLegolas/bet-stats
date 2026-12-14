@@ -374,6 +374,7 @@ OPENROUTER_API_KEY=
 1. Чтобы матч попал в «Лучшие варианты», введите коэффициенты на его странице и нажмите «Сравнить точные снимки».
 2. Откройте «ИИ-разбор», выберите модель и даты, нажмите «Сделать разбор». Прогнозы выпускаются примерно за две недели до матча, поэтому на более дальние даты разбирать нечего.
 3. Ответ готовится до пары минут, страница обновится сама. Выбор модели запоминается в браузере, прошлые разборы открываются из списка без повторного запроса.
+4. После матчей загрузите результаты на странице «Матчи» и нажмите «Проверить результаты»: у каждого прогноза появятся счёт и отметка «сыграл» или «не сыграл». Проверка берёт только уже загруженные результаты и не обращается ни к поставщику, ни к модели. «Удалить прогноз» убирает один вариант, «Удалить разбор» весь разбор; вернуть их нельзя.
 
 Список моделей отсортирован по названию, и первая из них не обязательно лучшая: маленькие модели чаще отвечают не по формату.
 
@@ -570,7 +571,7 @@ Invoke-RestMethod "$api/value/scanner" -Headers $h
 | `GET /value/scanner` | 🔭 Сканер |
 | `GET /experimental-forecasts`, `GET /fixtures/:fixtureId/experimental-forecast` | 🧪 Экспериментальная модель сил (список и матч) |
 | `GET /internal/journal`, `POST /internal/journal/trades` | 📓 Журнал симуляции (защищено) |
-| `GET /internal/ai-review`, `GET /internal/ai-review/models`, `POST /internal/ai-review` | 🤖 ИИ-разбор (защищено) |
+| `GET /internal/ai-review`, `GET /internal/ai-review/models`, `POST /internal/ai-review`, `GET /internal/ai-review/:id/check`, `DELETE /internal/ai-review/:id`, `DELETE /internal/ai-review/:id/picks/:key` | 🤖 ИИ-разбор (защищено) |
 | `GET /internal/bets`, `POST /internal/bets` | 💰 История своих ставок (защищено) |
 | `GET /evaluation/scorecard`, `GET /evaluation/model-comparison` | 📊 Оценка качества |
 | `GET /internal/operations/overview` | 🛠️ Операции (защищено) |

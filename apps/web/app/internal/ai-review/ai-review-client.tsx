@@ -3,19 +3,26 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { AI_REVIEW_MAX_DAYS, type ReviewCandidate, type ReviewItem, type ReviewListResponse } from "@bet-stats/domain/ai-review";
+import { AI_REVIEW_MAX_DAYS, type ReviewCandidate, type ReviewCheck, type ReviewItem, type ReviewListResponse } from "@bet-stats/domain/ai-review";
 
 import { oddsMarketLabel, selectionLabelFor } from "../../../components/enum-labels";
 import {
-  edgeText, errorText, experimentalText, kickoffText, loadModels, loadReviews, percentText, ranked, startReview, todayWarsaw,
-  type FreeModelOption, type RankedCandidate,
+  checkReview, checkSummary, deleteReview, edgeText, errorText, experimentalText, kickoffText, loadModels, loadReviews, percentText, ranked,
+  startReview, todayWarsaw, verdictText, type FreeModelOption, type RankedCandidate,
 } from "./ai-review-model";
 
 const MODEL_KEY = "ai-review-model";
 const POLL_MS = 3_000;
 
-function Variant({ entry }: { entry: RankedCandidate }) {
+interface CardActions {
+  readonly checks: Readonly<Record<string, ReviewCheck>> | null;
+  readonly busy: boolean;
+  readonly onDelete: (candidate: ReviewCandidate) => void;
+}
+
+function Variant({ entry, checks, busy, onDelete }: { entry: RankedCandidate } & CardActions) {
   const { candidate, why, risks } = entry;
+  const check = checks?.[candidate.key];
   return (
     <li className="ai-card" data-kind={candidate.kind}>
       <div className="ai-card-head">
@@ -28,33 +35,36 @@ function Variant({ entry }: { entry: RankedCandidate }) {
         {candidate.decimalOdds !== null && <div><dt>Коэффициент</dt><dd>{String(candidate.decimalOdds).replace(".", ",")}</dd></div>}
         {candidate.edge !== null && <div><dt>Перевес</dt><dd className="ai-edge">{edgeText(candidate.edge)}</dd></div>}
       </dl>
+      {check && <p className="ai-verdict" data-verdict={check.verdict}>{verdictText(check)}</p>}
       <p className="ai-second">{experimentalText(candidate)}</p>
       {why && <p><strong>Почему:</strong> {why}</p>}
       {risks && <p><strong>Риски:</strong> {risks}</p>}
+      <button type="button" className="btn-secondary ai-remove" disabled={busy} onClick={() => onDelete(candidate)}>Удалить прогноз</button>
     </li>
   );
 }
 
-function Group({ review, kind, title, note }: { review: ReviewItem; kind: ReviewCandidate["kind"]; title: string; note: string }) {
+function Group({ review, kind, title, note, ...actions }: { review: ReviewItem; kind: ReviewCandidate["kind"]; title: string; note: string } & CardActions) {
   const entries = ranked(review, kind);
   return (
     <section>
       <h2>{title}</h2>
       {entries.length === 0
         ? <p className="ai-muted">{kind === "VALUE" ? "Вариантов с перевесом нет. Коэффициенты учитываются после кнопки «Сравнить» на странице матча." : "Таких матчей нет."}</p>
-        : <><p className="ai-muted">{note}</p><ol>{entries.map((entry) => <Variant key={entry.candidate.key} entry={entry} />)}</ol></>}
+        : <><p className="ai-muted">{note}</p><ol>{entries.map((entry) => <Variant key={entry.candidate.key} entry={entry} {...actions} />)}</ol></>}
     </section>
   );
 }
 
-function Result({ review }: { review: ReviewItem }) {
+function Result({ review, ...actions }: { review: ReviewItem } & CardActions) {
   if (review.status === "PENDING") return <p className="ai-panel" role="status">Модель готовит разбор. Обычно это занимает до пары минут, страница обновится сама.</p>;
   if (review.status === "FAILED") return <p className="state-notice tone-warning" role="alert">{errorText(review.errorCode)}</p>;
   return (
     <>
+      {actions.checks && <p className="ai-panel ai-tally" role="status">{checkSummary(review.candidates, actions.checks)}</p>}
       {review.answer?.summary && <p className="ai-summary">{review.answer.summary}</p>}
-      <Group review={review} kind="VALUE" title="Лучшие варианты" note="Есть ваш коэффициент, и расчёт приложения видит в нём перевес." />
-      <Group review={review} kind="LIKELY" title="Вероятные исходы без коэффициента" note="Выгодно ли это, неизвестно: введите коэффициент на странице матча." />
+      <Group {...actions} review={review} kind="VALUE" title="Лучшие варианты" note="Есть ваш коэффициент, и расчёт приложения видит в нём перевес." />
+      <Group {...actions} review={review} kind="LIKELY" title="Вероятные исходы без коэффициента" note="Выгодно ли это, неизвестно: введите коэффициент на странице матча." />
       <p className="ai-muted">Порядок и тексты составил ИИ, он может ошибаться. Числа взяты из расчётов проекта. Это не обещание выигрыша.</p>
     </>
   );
@@ -71,6 +81,8 @@ export function AiReviewClient() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState<{ id: string; checks: Readonly<Record<string, ReviewCheck>> } | null>(null);
 
   const refresh = useCallback(async () => {
     const outcome = await loadReviews();
@@ -109,6 +121,25 @@ export function AiReviewClient() {
 
   const selected = list?.reviews.find((review) => review.id === selectedId) ?? list?.reviews[0];
 
+  async function check(id: string) {
+    setBusy(true);
+    setFailure(null);
+    const outcome = await checkReview(id);
+    setBusy(false);
+    if (!outcome.ok) return setFailure(errorText(outcome.code));
+    setChecked({ id, checks: outcome.data.checks });
+  }
+
+  async function remove(id: string, question: string, key?: string) {
+    if (!window.confirm(question)) return;
+    setBusy(true);
+    setFailure(null);
+    const outcome = await deleteReview(id, key);
+    setBusy(false);
+    if (!outcome.ok) return setFailure(errorText(outcome.code));
+    setList(outcome.data);
+  }
+
   return (
     <div className="ai">
       <h1>ИИ-разбор</h1>
@@ -146,9 +177,23 @@ export function AiReviewClient() {
                 {list!.reviews.map((review) => <option key={review.id} value={review.id}>{reviewTitle(review)}</option>)}
               </select>
             </label>
-            <p className="ai-muted">Модель: {selected.model}</p>
+            <div className="ai-actions">
+              <button type="button" disabled={busy || selected.status !== "DONE"} onClick={() => void check(selected.id)}>Проверить результаты</button>
+              <button
+                type="button" className="btn-secondary" disabled={busy}
+                onClick={() => void remove(selected.id, `Удалить разбор «${reviewTitle(selected)}» со всеми прогнозами? Вернуть его будет нельзя.`)}
+              >
+                Удалить разбор
+              </button>
+            </div>
+            <p className="ai-muted ai-model">Модель: {selected.model}</p>
           </div>
-          <Result review={selected} />
+          <Result
+            review={selected}
+            busy={busy}
+            checks={checked?.id === selected.id ? checked.checks : null}
+            onDelete={(candidate) => void remove(selected.id, `Удалить прогноз «${candidate.home} – ${candidate.away}»? Вернуть его будет нельзя.`, candidate.key)}
+          />
         </>
       )}
     </div>

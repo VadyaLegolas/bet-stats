@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
+import { createPrismaClient, persistResults, type PrismaClient } from "@bet-stats/database";
 import { AiReviewService } from "../../apps/api/src/modules/ai-review/ai-review.service.js";
 import { seedJournalCandidate } from "../helpers/journal-seed.js";
 
@@ -101,5 +101,34 @@ describe("AI review on PostgreSQL", () => {
     const reviews = service();
     await reviews.start(request);
     expect(await finished(reviews)).toMatchObject({ status: "FAILED", errorCode });
+  });
+
+  it("compares a stored prediction with the latest result of the match", async () => {
+    const reviews = service();
+    const review = (await reviews.list()).reviews.find((entry) => entry.status === "DONE")!;
+    const { fixtureId, key } = review.candidates[0]!;
+    await expect(reviews.check(review.id)).resolves.toEqual({ checks: { [key]: { verdict: "PENDING", score: null } } });
+    await db.fixtureExternalRef.create({ data: { fixtureId, provider: "football-data.org", externalId: "900001" } });
+    await persistResults(db, [{
+      provider: "football-data.org", externalId: "900001", homeScore: 2, awayScore: 1,
+      kickoffUtc: new Date().toISOString(), capturedAt: new Date().toISOString(), sourceUpdatedAt: null,
+      requestedWindow: { dateFrom: day(0), dateTo: day(3) },
+      returnedCoverage: { earliestKickoffUtc: new Date().toISOString(), latestKickoffUtc: new Date().toISOString() },
+      raw: { id: 900001 },
+    } as never]);
+    await expect(reviews.check(review.id)).resolves.toEqual({ checks: { [key]: { verdict: "HIT", score: "2:1" } } });
+  });
+
+  it("removes one prediction and then the review", async () => {
+    const reviews = service();
+    const before = (await reviews.list()).reviews;
+    const review = before.find((entry) => entry.status === "DONE")!;
+    await expect(reviews.removePick(review.id, "c99").catch(code)).resolves.toBe("NOT_FOUND");
+    // The only prediction of the review: the empty review goes with it.
+    expect((await reviews.removePick(review.id, review.candidates[0]!.key)).reviews.map((entry) => entry.id)).not.toContain(review.id);
+    const next = (await reviews.list()).reviews[0]!;
+    expect((await reviews.remove(next.id)).reviews).toHaveLength(before.length - 2);
+    await expect(reviews.remove(next.id).catch(code)).resolves.toBe("NOT_FOUND");
+    await expect(reviews.check("not-a-uuid").catch(code)).resolves.toBe("NOT_FOUND");
   });
 });

@@ -144,8 +144,8 @@ for (const width of [320, 375, 768, 1440]) {
 
       const targets = await smallTargets(page);
       // Two links and one summary per row, one heading link per rendered match group (three), the how-to-read summary and
-      // the stale summary.
-      expect(targets.checked).toBe(20);
+      // the stale summary, plus the quick-odds summary below the list.
+      expect(targets.checked).toBe(21);
       expect(targets.small).toEqual([]);
 
       for (const held of HELD_OUT) {
@@ -353,8 +353,8 @@ test("keyboard: the tab order of the whole page content follows the document ord
     targets.forEach((element, index) => element.setAttribute("data-walk", String(index)));
     return targets.map((_, index) => String(index));
   });
-  // How-to-read, four visible rows with their match headings, and the stale summary.
-  expect(expected.length).toBe(1 + 2 + 4 * 3 + 1);
+  // How-to-read, four visible rows with their match headings, the stale summary and the quick-odds summary.
+  expect(expected.length).toBe(1 + 2 + 4 * 3 + 1 + 1);
   await page.locator("main").focus();
   const walked: Array<string | null> = [];
   for (let step = 0; step < expected.length; step += 1) {

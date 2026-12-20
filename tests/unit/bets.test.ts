@@ -40,6 +40,13 @@ describe("parseBetCommand", () => {
     expect(parseBetCommand({ action: "settle", id, status: "PENDING" })).toEqual({ action: "settle", id, status: "PENDING", payout: null });
   });
 
+  it("requires the returned amount for a cash out", () => {
+    expect(parseBetCommand({ action: "settle", id, status: "CASHOUT", payout: "62,5" })).toEqual({ action: "settle", id, status: "CASHOUT", payout: "62.50" });
+    expect(parseBetCommand({ action: "settle", id, status: "CASHOUT", payout: "0" })).toMatchObject({ payout: "0.00" });
+    expect(parseBetCommand({ action: "settle", id, status: "CASHOUT" })).toBeNull();
+    expect(parseBetCommand({ action: "settle", id, status: "CASHOUT", payout: "-1" })).toBeNull();
+  });
+
   it("accepts update and delete", () => {
     expect(parseBetCommand({ ...create, action: "update" })?.action).toBe("update");
     expect(parseBetCommand({ action: "delete", id })).toEqual({ action: "delete", id });
@@ -67,6 +74,19 @@ describe("buildBetStats", () => {
     });
     expect(stats.curve).toEqual([{ date: "2026-11-30", net: "150.00" }, { date: "2026-12-02", net: "50.00" }]);
     expect(stats.months).toEqual([{ month: "2026-11", net: "150.00" }, { month: "2026-12", net: "-100.00" }]);
+  });
+
+  it("counts a cash out as the returned amount minus the stake", () => {
+    const stats = buildBetStats([
+      bet({ id: "a", status: "CASHOUT", payout: "60.00", placedOn: "2026-11-30" }),
+      bet({ id: "b", status: "CASHOUT", payout: "130.00", placedOn: "2026-12-02" }),
+    ]);
+    expect(stats).toMatchObject({
+      profit: "30.00", loss: "40.00", net: "-10.00", roiPercent: "-5.0", winRatePercent: null,
+      pendingStake: "0.00", counts: { won: 0, lost: 0, void: 0, pending: 0, cashout: 2 },
+    });
+    expect(stats.curve).toEqual([{ date: "2026-11-30", net: "-40.00" }, { date: "2026-12-02", net: "-10.00" }]);
+    expect(stats.months).toEqual([{ month: "2026-11", net: "-40.00" }, { month: "2026-12", net: "30.00" }]);
   });
 
   it("counts a payout below the stake as a loss and keeps grosze exact", () => {

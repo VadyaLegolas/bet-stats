@@ -141,7 +141,8 @@ export const BetStatus = {
   PENDING: 'PENDING',
   WON: 'WON',
   LOST: 'LOST',
-  VOID: 'VOID'
+  VOID: 'VOID',
+  CASHOUT: 'CASHOUT'
 } as const
 
 export type BetStatus = (typeof BetStatus)[keyof typeof BetStatus]

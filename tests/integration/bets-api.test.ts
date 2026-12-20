@@ -75,6 +75,14 @@ describe("bets API on PostgreSQL", () => {
     expect((await write({ action: "delete", id })).status).toBe(200);
   });
 
+  it("records a cash out, changes it and takes it back", async () => {
+    await write(create);
+    expect(await bets(await write({ action: "settle", id, status: "CASHOUT", payout: "60" }))).toMatchObject([{ status: "CASHOUT", payout: "60.00" }]);
+    expect(await bets(await write({ action: "settle", id, status: "CASHOUT", payout: "135,5" }))).toMatchObject([{ status: "CASHOUT", payout: "135.50" }]);
+    expect(await bets(await write({ action: "settle", id, status: "PENDING" }))).toMatchObject([{ status: "PENDING", payout: null }]);
+    await write({ action: "delete", id });
+  });
+
   it("answers typed errors", async () => {
     expect((await write({ action: "settle", id, status: "LOST" })).status).toBe(404);
     expect((await write({ ...create, stake: "0" })).status).toBe(400);
@@ -82,5 +90,7 @@ describe("bets API on PostgreSQL", () => {
 
   it("is protected by database checks too", async () => {
     await expect(db.bet.create({ data: { id, placedOn: new Date("2026-12-13"), odds: "2", stake: "10", status: "WON" } })).rejects.toThrow();
+    await expect(db.bet.create({ data: { id, placedOn: new Date("2026-12-13"), odds: "2", stake: "10", status: "CASHOUT" } })).rejects.toThrow();
+    await expect(db.bet.create({ data: { id, placedOn: new Date("2026-12-13"), odds: "2", stake: "10", status: "LOST", payout: "5" } })).rejects.toThrow();
   });
 });

@@ -8,7 +8,21 @@ import { BetForm } from "./bets-form";
 import { STATUS_LABELS, expectedPayout, formatDay, formatMoney, formatOdds, moneyTone, netText } from "./bets-model";
 
 type Save = (params: Record<string, string>) => Promise<boolean>;
-type Panel = "payout" | "edit" | "delete" | null;
+type Paid = "WON" | "CASHOUT";
+type Panel = Paid | "edit" | "delete" | null;
+
+const PAYOUT_FORM: Readonly<Record<Paid, Readonly<{ label: string; hint: string; submit: string }>>> = {
+  WON: {
+    label: "Сколько выплатили всего, zł (вместе со ставкой)",
+    hint: "Букмекер мог удержать налог: впишите сумму, которая пришла на самом деле.",
+    submit: "Сохранить выигрыш",
+  },
+  CASHOUT: {
+    label: "Сколько вернул букмекер, zł",
+    hint: "Впишите всю сумму досрочного закрытия. Разница с суммой ставки пойдёт в прибыль или убыток.",
+    submit: "Сохранить cash out",
+  },
+};
 
 function BetSlip({ bet, pending, onSave }: { bet: BetRecord; pending: boolean; onSave: Save }) {
   const [panel, setPanel] = useState<Panel>(null);
@@ -20,16 +34,17 @@ function BetSlip({ bet, pending, onSave }: { bet: BetRecord; pending: boolean; o
   const settle = async (status: BetStatus, paid?: string) => {
     if (await onSave({ action: "settle", id: bet.id, status, ...(paid === undefined ? {} : { payout: paid }) })) setPanel(null);
   };
-  const openPayout = () => {
-    setPayout((bet.payout ?? expectedPayout(bet.stake, bet.odds)).replace(".", ","));
+  const openPayout = (status: Paid) => {
+    // Сумму cash out называет букмекер, поэтому подсказать её нечем.
+    setPayout((bet.payout ?? (status === "WON" ? expectedPayout(bet.stake, bet.odds) : "")).replace(".", ","));
     setError(false);
-    setPanel("payout");
+    setPanel(status);
   };
-  const confirmPayout = (event: FormEvent) => {
+  const confirmPayout = (status: Paid) => (event: FormEvent) => {
     event.preventDefault();
     const paid = parseMoney(payout);
     if (paid === null) return setError(true);
-    void settle("WON", paid);
+    void settle(status, paid);
   };
 
   return (
@@ -51,13 +66,15 @@ function BetSlip({ bet, pending, onSave }: { bet: BetRecord; pending: boolean; o
         <div className="bets-actions">
           {bet.status === "PENDING" ? (
             <>
-              <button type="button" disabled={pending} onClick={openPayout}>Выиграла</button>
+              <button type="button" disabled={pending} onClick={() => openPayout("WON")}>Выиграла</button>
               <button type="button" className="bets-lost" disabled={pending} onClick={() => void settle("LOST")}>Проиграла</button>
               <button type="button" className="bets-quiet" disabled={pending} onClick={() => void settle("VOID")}>Возврат</button>
+              <button type="button" className="bets-quiet" disabled={pending} onClick={() => openPayout("CASHOUT")}>Cash out</button>
             </>
           ) : (
             <>
-              {bet.status === "WON" && <button type="button" className="bets-quiet" disabled={pending} onClick={openPayout}>Изменить выплату</button>}
+              {bet.status === "WON" && <button type="button" className="bets-quiet" disabled={pending} onClick={() => openPayout("WON")}>Изменить выплату</button>}
+              {bet.status === "CASHOUT" && <button type="button" className="bets-quiet" disabled={pending} onClick={() => openPayout("CASHOUT")}>Изменить сумму</button>}
               <button type="button" className="bets-quiet" disabled={pending} onClick={() => void settle("PENDING")}>Отменить результат</button>
             </>
           )}
@@ -66,16 +83,16 @@ function BetSlip({ bet, pending, onSave }: { bet: BetRecord; pending: boolean; o
         </div>
       )}
 
-      {panel === "payout" && (
-        <form className="bets-inline" onSubmit={confirmPayout} noValidate>
+      {(panel === "WON" || panel === "CASHOUT") && (
+        <form className="bets-inline" onSubmit={confirmPayout(panel)} noValidate>
           <label className="field">
-            Сколько выплатили всего, zł (вместе со ставкой)
+            {PAYOUT_FORM[panel].label}
             <input autoFocus inputMode="decimal" autoComplete="off" value={payout} onChange={(event) => setPayout(event.target.value)} />
           </label>
-          <p className="bets-hint">Букмекер мог удержать налог: впишите сумму, которая пришла на самом деле.</p>
+          <p className="bets-hint">{PAYOUT_FORM[panel].hint}</p>
           {error && <p className="bets-error" role="alert">Введите сумму, например 250 или 187,50.</p>}
           <div className="bets-actions">
-            <button type="submit" disabled={pending}>Сохранить выигрыш</button>
+            <button type="submit" disabled={pending}>{PAYOUT_FORM[panel].submit}</button>
             <button type="button" className="bets-quiet" onClick={() => setPanel(null)}>Отмена</button>
           </div>
         </form>

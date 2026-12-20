@@ -40,8 +40,8 @@ export const MODEL_CARD_SECTION_IDS = [
 ] as const;
 
 export const MODEL_CARD = Object.freeze({
-  version: "model-card-v1.6.0",
-  effectiveDate: "2026-11-29",
+  version: "model-card-v1.7.0",
+  effectiveDate: "2026-12-20",
   currentModel: Object.freeze({
     modelVersion: DEFAULT_FORECAST_MODEL_VERSION,
     configVersion: FORECAST_CONFIG_VERSION_BY_MODEL[DEFAULT_FORECAST_MODEL_VERSION],
@@ -260,6 +260,13 @@ export const MODEL_CARD = Object.freeze({
     ]),
   }),
   changeHistory: Object.freeze([
+    Object.freeze({
+      version: "model-card-v1.7.0",
+      effectiveDate: "2026-12-20",
+      summary: "Политика value принимает прогнозы обеих конфигураций: Диксона-Колза (модель по умолчанию) и V1. До этого прогнозы модели по умолчанию не могли давать кандидатов. Пороги и проверки не изменены.",
+      affected: [VALUE_POLICY.version, ...VALUE_POLICY.forecastConfigVersions].join(", "),
+      interpretation: "Выданные квитанции не переписаны и не пересчитаны: прежний исход остаётся за той же парой прогноза и коэффициентов, новое сравнение требует нового снимка коэффициентов.",
+    }),
     Object.freeze({
       version: "model-card-v1.6.0",
       effectiveDate: "2026-11-29",

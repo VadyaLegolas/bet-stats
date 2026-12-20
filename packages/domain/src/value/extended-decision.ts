@@ -194,7 +194,7 @@ export function decideExtendedValue(input: ExtendedValueInput) {
   const canonicalReasons: string[] = input.forecast.limitations.filter((reason) => reason === "UNRESOLVED_CANONICAL_IDENTITY");
   const cutoffReasons: string[] = input.forecast.limitations.filter((reason) => reason.includes("CUTOFF_MISMATCH"));
   const qualityReasons: string[] = input.forecast.limitations.filter((reason) => !canonicalReasons.includes(reason) && !cutoffReasons.includes(reason));
-  if (input.forecast.configVersion !== VALUE_POLICY.forecastConfigVersion || input.odds.schemaVersion !== VALUE_POLICY.oddsSchemaVersion || input.odds.normalizationVersion !== VALUE_POLICY.oddsNormalizationVersion) policyReasons.push("POLICY_CONFIG_MISMATCH");
+  if (!VALUE_POLICY.forecastConfigVersions.includes(input.forecast.configVersion) || input.odds.schemaVersion !== VALUE_POLICY.oddsSchemaVersion || input.odds.normalizationVersion !== VALUE_POLICY.oddsNormalizationVersion) policyReasons.push("POLICY_CONFIG_MISMATCH");
   if (input.forecast.fixtureId !== input.odds.fixtureId) qualityReasons.push("FIXTURE_MISMATCH");
   const odd = input.odds.selections.find(({ selection }) => selection === input.selection);
   const known = (selectionsFor(input.market) ?? []).some((selection) => selection === input.selection);

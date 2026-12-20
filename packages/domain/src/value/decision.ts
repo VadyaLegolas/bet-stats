@@ -1,5 +1,6 @@
 import { Decimal } from "decimal.js";
 
+import type { ForecastConfigVersion } from "../forecast/config.js";
 import type { ForecastDraft } from "../forecast/model.js";
 import { isCoreMarket } from "../markets/registry.js";
 import type { NormalizedOddsBook } from "../odds/normalize.js";
@@ -12,9 +13,13 @@ type ValueForecast = Pick<ForecastDraft,
 
 export interface ValueInput extends Pick<ValueCommand, "selection"> { readonly forecast: ValueForecast; readonly odds: NormalizedOddsBook }
 
+/**
+ * `value-policy-v2` accepts both production forecast configs: V2 (Dixon-Coles) is the default model and V1 stays the rollback
+ * model. Thresholds, gates and formulas are those of `value-policy-v1`; issued v1 receipts are never re-evaluated.
+ */
 export const VALUE_POLICY = Object.freeze({
-  version: "value-policy-v1" as const,
-  forecastConfigVersion: "forecast-config-v1" as const,
+  version: "value-policy-v2" as const,
+  forecastConfigVersions: Object.freeze<ForecastConfigVersion[]>(["forecast-config-v1", "forecast-config-v2"]),
   oddsSchemaVersion: "manual-odds-v1" as const,
   oddsNormalizationVersion: "multiplicative-v1" as const,
   thresholds: Object.freeze({ minimumConfidence: "0.65", minimumEdge: "0.03", minimumExpectedValue: "0.05" }),
@@ -25,7 +30,7 @@ export function decideValue(input: ValueInput) {
   const canonicalReasons: string[] = input.forecast.limitations.filter((reason) => reason === "UNRESOLVED_CANONICAL_IDENTITY");
   const cutoffReasons: string[] = input.forecast.limitations.filter((reason) => reason.includes("CUTOFF_MISMATCH"));
   const qualityReasons: string[] = input.forecast.limitations.filter((reason) => !canonicalReasons.includes(reason) && !cutoffReasons.includes(reason));
-  if (input.forecast.configVersion !== VALUE_POLICY.forecastConfigVersion || input.odds.schemaVersion !== VALUE_POLICY.oddsSchemaVersion || input.odds.normalizationVersion !== VALUE_POLICY.oddsNormalizationVersion) policyReasons.push("POLICY_CONFIG_MISMATCH");
+  if (!VALUE_POLICY.forecastConfigVersions.includes(input.forecast.configVersion) || input.odds.schemaVersion !== VALUE_POLICY.oddsSchemaVersion || input.odds.normalizationVersion !== VALUE_POLICY.oddsNormalizationVersion) policyReasons.push("POLICY_CONFIG_MISMATCH");
   if (input.forecast.fixtureId !== input.odds.fixtureId) qualityReasons.push("FIXTURE_MISMATCH");
   const event = Object.values(input.forecast.markets).flat().find(({ selection }) => selection === input.selection);
   const odd = input.odds.selections.find(({ selection }) => selection === input.selection);

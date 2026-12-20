@@ -83,13 +83,11 @@ describe("decideExtendedValue: Asian handicap push-aware EV (D-13, MKT-03)", () 
     expect(extended.receipt.valuePolicyVersion).toBe(VALUE_POLICY.version);
   });
 
-  it("fails the POLICY gate for forecast-config-v2 forecasts (inherited behaviour, assumption A7)", () => {
+  it("passes the POLICY gate for forecast-config-v2 forecasts, like decideValue", () => {
     const v2 = { ...forecast, configVersion: "forecast-config-v2" } as unknown as ForecastDraft;
     const result = decideExtendedValue({ market: "ASIAN_HANDICAP:-0.5", selection: "HOME", forecast: v2, matrix, odds: book("ASIAN_HANDICAP:-0.5", [["HOME", "2"], ["AWAY", "2"]]) });
-    expect(result.outcome).toBe("INSUFFICIENT_EVIDENCE");
-    expect(result.reasons[0]).toBe("POLICY_CONFIG_MISMATCH");
-    expect(result.receipt.gates[0]).toEqual({ gate: "POLICY", passed: false });
-    expect(VALUE_POLICY.forecastConfigVersion).toBe("forecast-config-v1");
+    expect(result.reasons).not.toContain("POLICY_CONFIG_MISMATCH");
+    expect(result.receipt.gates[0]).toEqual({ gate: "POLICY", passed: true });
   });
 
   it("records five outcomes, the policy label, the edge definition and the matrix source in the receipt", () => {

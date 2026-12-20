@@ -105,7 +105,7 @@ describe("methodology design markup", () => {
     expect(section).toContain("Один источник");
     expect(section).toContain("Малые выборки");
     expect(section).toContain("no-vig-clv-v1");
-    expect(markup).toContain("model-card-v1.6.0");
+    expect(markup).toContain("model-card-v1.7.0");
   });
 
   it("publishes the extended-markets section between calibration and CLV with the corrected tail wording and honest limits", () => {

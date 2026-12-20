@@ -36,6 +36,13 @@ describe("value decision truth table", () => {
     expect(result.receipt.gates.every(({ passed }) => passed)).toBe(true);
   });
 
+  it.each(["forecast-config-v1", "forecast-config-v2"] as const)("lets a %s forecast reach VALUE_CANDIDATE", (configVersion) => {
+    const result = decideValue({ forecast: { ...withYesProbability(baseForecast(), 0.53, 0.65), configVersion }, odds: equalBtts(), selection: "YES" });
+    expect(result.reasons).toEqual([]);
+    expect(result.outcome).toBe("VALUE_CANDIDATE");
+    expect(result.receipt).toMatchObject({ configVersion, valuePolicyVersion: "value-policy-v2" });
+  });
+
   it.each([
     ["POLICY_CONFIG_MISMATCH", (f: ForecastDraft) => ({ ...f, configVersion: "bad" })],
     ["UNRESOLVED_CANONICAL_IDENTITY", (f: ForecastDraft) => ({ ...f, limitations: ["UNRESOLVED_CANONICAL_IDENTITY"] })],

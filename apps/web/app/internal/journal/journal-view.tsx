@@ -85,6 +85,10 @@ export function JournalView({ view, refreshing, onRefresh, entry, correction }: 
         </button>
       </header>
       <RiskDisclosure />
+      <p className="journal-links">
+        <a href="/internal-api/journal/export/trades" download>Скачать журнал (CSV)</a>
+        <a href="/internal-api/journal/export/forecasts" download>Скачать прогнозы с результатами (CSV)</a>
+      </p>
       {view.kind === "loading" ? <p role="status">{JOURNAL_COPY.loading}</p> : null}
       {view.kind === "unavailable" ? <Unavailable onRetry={onRefresh} /> : null}
       {view.kind === "ready" ? (

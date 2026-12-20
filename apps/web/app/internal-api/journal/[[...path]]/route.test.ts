@@ -86,6 +86,17 @@ afterEach(() => {
 });
 
 describe("journal proxy forwarding", () => {
+  it("passes a CSV export through byte for byte, with its file name", async () => {
+    const csv = new TextEncoder().encode("\uFEFFa;b\r\n");
+    const fetchMock = stubUpstream(async () => new Response(csv, { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=\"journal.csv\"" } }));
+
+    const response = await GET(signedRequest({ method: "GET", pathname: `${READ}/export/trades` }), context(["export", "trades"]));
+
+    expect(upstreamCall(fetchMock).url.pathname).toBe("/internal/journal/export/trades");
+    expect(response.headers.get("content-disposition")).toContain("journal.csv");
+    expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([...csv]);
+  });
+
   it("forwards a signed read with only the operator credential, without the operator subject", async () => {
     const fetchMock = stubUpstream();
 

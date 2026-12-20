@@ -1,5 +1,6 @@
 import { parseMarketId } from "@bet-stats/domain";
 
+import { SuspiciousEdgeNote } from "../../../components/suspicious-edge";
 import { AH_RESULT_LABELS, oddsMarketLabel, selectionLabelFor, valueReasonLabel } from "../../../components/enum-labels";
 import { formatSigned, formatSignedPercent, labelReason, percent, readAhBreakdownReceipt, type AhBreakdownReceipt, type ValueResult } from "./workbench-format";
 
@@ -38,6 +39,7 @@ export function ValueOutcomeSection({ result, canonicalReceipt, copyMessage, cop
     ? { model: "Эффективная вероятность выигрыша", noVig: "Вероятность без вига (приближённо)" }
     : { model: "Модельная вероятность", noVig: "Вероятность без перекрытия" };
   return <section className="panel workbench-card outcome-card" aria-labelledby="outcome-heading" role={result.outcome === "INSUFFICIENT_EVIDENCE" ? "alert" : "status"}><h3 id="outcome-heading">{OUTCOME_COPY[result.outcome].heading}</h3><p>{OUTCOME_COPY[result.outcome].detail}</p>{isExtended && <p>Рынок: {oddsMarketLabel(result.market)} · выбор: {selectionLabelFor(result.market, result.selection)}</p>}<p>Снимок прогноза <code>{result.forecastSnapshotId}</code> · Снимок коэффициентов <code>{result.oddsSnapshotId}</code></p><ul>{result.reasons.map((reason) => <li key={reason}>{valueReasonLabel(reason)}</li>)}</ul><dl className="ev-rows"><div><dt>{labels.model}</dt><dd>{percent(result.modelProbability)}</dd></div><div><dt>{labels.noVig}</dt><dd>{percent(result.noVigProbability)}</dd></div><div><dt>Преимущество</dt><dd>{percent(result.edge)}</dd></div><div><dt>Ожидаемое value</dt><dd className={result.outcome === "VALUE_CANDIDATE" ? "value-chip value-chip--positive" : "value-chip"}>{percent(result.expectedValue)}</dd></div></dl>
+    <SuspiciousEdgeNote edge={result.edge} market={result.market} />
     {isAsianHandicap && (breakdown ? <BreakdownTable breakdown={breakdown} expectedValue={result.expectedValue} /> : <p className="note-strip">{BREAKDOWN_MISSING}</p>)}
     {isAsianHandicap && <p>{PUSH_SENTENCE}</p>}
     {breakdown && <p className="market-legend">{ROUNDING_NOTE}</p>}

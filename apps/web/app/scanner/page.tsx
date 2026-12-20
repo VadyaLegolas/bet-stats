@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { loadMatches, QuickOddsSection } from "../quick-odds/quick-odds-section";
 import { readScanner } from "./scanner-data";
 import { ScannerView } from "./scanner-view";
 
@@ -9,5 +10,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Сканер value" };
 
 export default async function ScannerPage() {
-  return <ScannerView data={await readScanner()} />;
+  const [data, matches] = await Promise.all([readScanner(), loadMatches()]);
+  return <>
+    <ScannerView data={data} />
+    <QuickOddsSection matches={matches} />
+  </>;
 }

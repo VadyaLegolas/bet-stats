@@ -9,9 +9,11 @@ const privateHeaders = { "cache-control": "private, no-store, max-age=0" };
 
 const notFound = () => NextResponse.json({ message: "Not found" }, { status: 404, headers: privateHeaders });
 
-/** Closed list of routes: the read with no segments and the single write. */
+/** Closed list of routes: the read with no segments, the two CSV exports and the single write. */
 function upstreamPath(method: string, segments: readonly string[]): string | null {
   if (method === "GET" && segments.length === 0) return "/internal/journal";
+  if (method === "GET" && segments.join("/") === "export/trades") return "/internal/journal/export/trades";
+  if (method === "GET" && segments.join("/") === "export/forecasts") return "/internal/journal/export/forecasts";
   if (method === "POST" && segments.length === 1 && segments[0] === "trades") return "/internal/journal/trades";
   return null;
 }
@@ -33,8 +35,10 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path?: s
   // operator subject stays here because the journal stores no identity.
   try {
     const response = await fetch(upstream, { method, headers: { "x-operator-credential": credential }, cache: "no-store", signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
-    const body = await response.text();
-    return new NextResponse(body, { status: response.status, headers: { "content-type": "application/json; charset=utf-8", ...privateHeaders } });
+    const body = await response.arrayBuffer();
+    const disposition = response.headers.get("content-disposition");
+    const headers = { "content-type": response.headers.get("content-type") ?? "application/json; charset=utf-8", ...(disposition ? { "content-disposition": disposition } : {}), ...privateHeaders };
+    return new NextResponse(body, { status: response.status, headers });
   } catch {
     return NextResponse.json({ code: "JOURNAL_UNAVAILABLE" }, { status: 502, headers: privateHeaders });
   }

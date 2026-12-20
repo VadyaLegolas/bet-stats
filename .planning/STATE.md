@@ -522,6 +522,7 @@ None yet.
 | 261205-rdm | Update the README for the experimental strength model and phase 17 | 2026-12-05 | 24221f0 | [261205-rdm-readme-experimental-model](./quick/261205-rdm-readme-experimental-model/) |
 | 261205-p16 | Close the phase 16 review leftovers and records | 2026-12-05 | 985dbaf | [261205-p16-phase-16-leftovers](./quick/261205-p16-phase-16-leftovers/) |
 | 261205-in9 | Record the journal read without the eligibility gate as an accepted exception | 2026-12-05 | — | [261205-in9-journal-gate-exception](./quick/261205-in9-journal-gate-exception/) |
+| 261220-vt4 | CSV export, suspicious-edge warning, forecast explanation, quick odds entry | 2026-12-20 | branch feat/value-tools | [261220-vt4-value-tools](./quick/261220-vt4-value-tools/) |
 
 ### Roadmap Evolution
 

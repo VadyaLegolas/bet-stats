@@ -7,6 +7,7 @@ import {
   type JournalRefusalCode, type JournalResponse, type JournalStakeMode, type JournalTradeFact,
 } from "@bet-stats/domain";
 
+import { forecastsCsv, loadExportForecasts, tradesCsv } from "./journal-export.js";
 import { createPrismaJournalRepository, type JournalRepository } from "./journal.repository.js";
 
 function refusalCode(error: unknown): JournalRefusalCode | null {
@@ -22,7 +23,7 @@ function refused(code: JournalRefusalCode): HttpException {
 }
 
 /** Clients only ever see typed codes; the internal reason goes to the operator log. */
-function unavailable(operation: "read" | "record", error: unknown): ServiceUnavailableException {
+function unavailable(operation: "read" | "record" | "export", error: unknown): ServiceUnavailableException {
   new Logger("JournalService").warn(JSON.stringify({ code: "JOURNAL_UNAVAILABLE", operation, reason: error instanceof Error ? error.message : String(error) }));
   return new ServiceUnavailableException({ code: "JOURNAL_UNAVAILABLE" });
 }
@@ -149,6 +150,27 @@ export class JournalService implements OnModuleDestroy {
       return assembleJournal({ trades, chains, receipts, requested, now });
     } catch (error) {
       throw unavailable("read", error);
+    }
+  }
+
+  /** CSV of the whole journal; a failed read refuses like the page does. */
+  async exportTrades(): Promise<string> {
+    const repository = this.repository;
+    if (!repository) throw new ServiceUnavailableException({ code: "JOURNAL_UNAVAILABLE" });
+    try {
+      return tradesCsv(buildJournalChains(await repository.loadTrades(), repository.now()));
+    } catch (error) {
+      throw unavailable("export", error);
+    }
+  }
+
+  /** CSV of every issued production forecast with its result. */
+  async exportForecasts(): Promise<string> {
+    if (!this.client) throw new ServiceUnavailableException({ code: "JOURNAL_UNAVAILABLE" });
+    try {
+      return forecastsCsv(await loadExportForecasts(this.client));
+    } catch (error) {
+      throw unavailable("export", error);
     }
   }
 

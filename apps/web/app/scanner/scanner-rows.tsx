@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { oddsMarketLabel, selectionLabelFor } from "../../components/enum-labels";
+import { SuspiciousEdgeNote } from "../../components/suspicious-edge";
 import { formatAge, formatCapturedWarsaw, formatKickoffWarsaw } from "../../components/time-format";
 import {
   ALL_STALE_LINE, ASIAN_HANDICAP_EDGE_DEFINITION_ID, ASIAN_HANDICAP_EDGE_NOTE, DETAIL_SUMMARY, FACT_LABELS, FACT_UNITS, FAIR_ODDS_UNAVAILABLE,
@@ -86,6 +87,7 @@ export function ScannerRow({ item }: { item: ScannerItem }) {
         </Fact>
       </dl>
       {item.forecastNewerAvailable ? <p className="scanner-note">{FORECAST_UPDATED_NOTE}</p> : null}
+      <SuspiciousEdgeNote edge={item.edge} market={item.market} />
       <details className="scanner-detail">
         <summary>{DETAIL_SUMMARY}</summary>
         <dl className="scanner-facts">

@@ -35,7 +35,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path?: s
   // operator subject stays here because the journal stores no identity.
   try {
     const response = await fetch(upstream, { method, headers: { "x-operator-credential": credential }, cache: "no-store", signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
-    const body = await response.text();
+    const body = await response.arrayBuffer();
     const disposition = response.headers.get("content-disposition");
     const headers = { "content-type": response.headers.get("content-type") ?? "application/json; charset=utf-8", ...(disposition ? { "content-disposition": disposition } : {}), ...privateHeaders };
     return new NextResponse(body, { status: response.status, headers });

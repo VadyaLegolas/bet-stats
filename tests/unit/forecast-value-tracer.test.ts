@@ -53,7 +53,7 @@ describe("forecast to manual value tracer", () => {
 
     const result = decideValue({ forecast, odds, selection: "HOME" });
     expect(result.outcome).toBe("VALUE_CANDIDATE");
-    expect(result.receipt).toMatchObject({ fixtureId: "fixture-1", forecastSnapshotId: "forecast-1", oddsSnapshotId: "odds-1", cutoff, modelVersion: "poisson-ensemble-v1", configVersion: "forecast-config-v1", valuePolicyVersion: "value-policy-v1", evidenceBuildIds: ["build-away", "build-home"] });
+    expect(result.receipt).toMatchObject({ fixtureId: "fixture-1", forecastSnapshotId: "forecast-1", oddsSnapshotId: "odds-1", cutoff, modelVersion: "poisson-ensemble-v1", configVersion: "forecast-config-v1", valuePolicyVersion: "value-policy-v2", evidenceBuildIds: ["build-away", "build-home"] });
     expect(result.receipt.sources.length).toBeGreaterThan(0);
     expect(result.receipt.gates.every((gate) => gate.passed)).toBe(true);
     expect(result.receipt.formulas).toContain("expectedValue=modelProbability*decimalOdds-1");

@@ -274,7 +274,7 @@ describe("extended markets on the odds and value API (real PostgreSQL)", () => {
     expect(inserts).toBe(0);
   }, 60_000);
 
-  it("5. the inherited POLICY gate: poisson (forecast-config-v1) can reach VALUE_CANDIDATE, dixon-coles (forecast-config-v2) is INSUFFICIENT_EVIDENCE", async () => {
+  it("5. the POLICY gate admits both configs: poisson (forecast-config-v1) and dixon-coles (forecast-config-v2) reach VALUE_CANDIDATE", async () => {
     expect(issued.main!.configVersion).toBe("forecast-config-v1");
     expect(issued.dc!.configVersion).toBe("forecast-config-v2");
     // Price the most likely scoreline at 100 and the rest at 30: a large edge and EV on a stored cell.
@@ -290,8 +290,8 @@ describe("extended markets on the odds and value API (real PostgreSQL)", () => {
     expect((await submitOdds("xa-fx-dc", book("xa-fx-dc", "xa-odds-dc-exact", "EXACT_SCORE", exactScoreSelections("30", { [topSelection]: "100" })))).status).toBe(201);
     const dixon = await compare("xa-fx-dc", issued.dc!.id, "xa-odds-dc-exact", "EXACT_SCORE", topSelection);
     expect(dixon.status).toBe(201);
-    expect(dixon.body.outcome).toBe("INSUFFICIENT_EVIDENCE");
-    expect(dixon.body.reasons).toContain("POLICY_CONFIG_MISMATCH");
+    expect(dixon.body).toMatchObject({ outcome: "VALUE_CANDIDATE", reasons: [] });
+    expect(dixon.body.receipt).toMatchObject({ configVersion: "forecast-config-v2", valuePolicyVersion: "value-policy-v2" });
   }, 60_000);
 
   it("6. a market outside the registry is UNSUPPORTED_VALUE_MARKET, a command market that differs from the book is SNAPSHOT_PAIR_MISMATCH", async () => {

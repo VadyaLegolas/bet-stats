@@ -1,8 +1,8 @@
 // Captures the real screenshots used by /faq against the already-running dev stack.
 // Usage: node scripts/capture-faq-screenshots.mjs   (run from repo root; stack must be live on :3000)
 //        node scripts/capture-faq-screenshots.mjs scorecards   (recapture one shot by file name)
+//        The operator gateway must be live too (FAQ_CAPTURE_GATEWAY, default :8080).
 // Console output is ASCII-only on purpose - the Windows PowerShell console mangles Cyrillic.
-import { createHash, createHmac } from "node:crypto";
 import { mkdir, stat, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,9 +17,12 @@ const BASE = process.env.FAQ_CAPTURE_BASE ?? "http://127.0.0.1:3000";
 const FIXTURE_ID = process.env.FAQ_CAPTURE_FIXTURE ?? "cdf543cb-13f6-4d8e-a087-1b5455acf7aa";
 const TEAM_ID = process.env.FAQ_CAPTURE_TEAM ?? "cmv9oe2yk0021sogjbith744v";
 const EVIDENCE_AS_OF = process.env.FAQ_CAPTURE_AS_OF ?? "2026-12-14T19:45:00.000Z";
-// The operations overview proxy is HMAC-signed like the operator gateway does it:
-// the browser never holds the signing secret, so this capture signs in-process.
+// Operator pages (operations, journal, AI review, bets) are opened through the operator gateway with Basic auth.
+const GATEWAY = process.env.FAQ_CAPTURE_GATEWAY ?? "http://127.0.0.1:8080";
 const OPERATIONS_QUERY = "?page=1&pageSize=25&windowHours=24";
+// Pages that list the operator's own records. They are captured only when FAQ_CAPTURE_DEMO=1 says the stack runs on
+// a disposable database with demo records, so no real bet, trade or saved review is ever published.
+const PRIVATE = new Set(["journal.png", "ai-review.png", "bets.png"]);
 const MIN_BYTES = 10 * 1024;
 
 const SHOTS = [
@@ -29,11 +32,15 @@ const SHOTS = [
   { name: "odds.png", url: `/fixtures/${FIXTURE_ID}`, wait: "#odds-heading", oddsFill: true },
   { name: "scorecards.png", url: "/scorecards", wait: "h1" },
   { name: "evidence.png", url: `/teams/${encodeURIComponent(TEAM_ID)}/evidence?asOf=${encodeURIComponent(EVIDENCE_AS_OF)}&fixtureId=${encodeURIComponent(FIXTURE_ID)}`, wait: "Трассировка подходящих матчей", fullPage: true },
-  { name: "operations.png", url: `/internal/operations${OPERATIONS_QUERY}`, wait: "Последняя проверка", fullPage: true, operatorSigned: true },
+  { name: "operations.png", url: `/internal/operations${OPERATIONS_QUERY}`, wait: "Последняя проверка", fullPage: true, operator: true },
+  { name: "why.png", url: `/fixtures/${FIXTURE_ID}`, wait: "Почему такой прогноз", section: "Почему такой прогноз" },
+  { name: "quick-odds.png", url: "/scanner", wait: "Быстрый ввод коэффициентов", quickFill: true },
+  { name: "journal.png", url: "/internal/journal", wait: "Скачать журнал", fullPage: true, operator: true },
+  { name: "ai-review.png", url: "/internal/ai-review", wait: "Проверить результаты", fullPage: true, operator: true, width: 1280, check: "Проверить результаты" },
+  { name: "bets.png", url: "/internal/bets", wait: "h1", fullPage: true, operator: true, width: 1280 },
 ];
 
-// .env is loaded here (never printed) because the signing secret and the
-// authorized subject live only in the operator contour's environment.
+// .env is loaded here (never printed) for the operator name and password of the gateway.
 async function loadDotEnv() {
   try {
     const text = await readFile(path.join(ROOT, ".env"), "utf8");
@@ -41,19 +48,7 @@ async function loadDotEnv() {
       const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
       if (match && process.env[match[1]] === undefined) process.env[match[1]] = match[2].trim();
     }
-  } catch { /* no .env: the signed shot degrades to the honest unavailable state */ }
-}
-
-// Canonical string and digest mirror apps/web/app/internal-api/operations/[[...path]]/route.ts.
-function operatorSignedHeaders(pathname, search) {
-  const secret = process.env.OPERATOR_PROXY_SIGNING_SECRET;
-  const subject = (process.env.OPERATOR_AUTHORIZED_SUBJECTS ?? "").split(",")[0]?.trim();
-  if (!secret || secret.length < 32 || !subject) return null;
-  const timestamp = new Date().toISOString();
-  const pairs = [...new URLSearchParams(search).entries()].sort(([leftKey, leftValue], [rightKey, rightValue]) => leftKey.localeCompare(rightKey) || leftValue.localeCompare(rightValue));
-  const digest = createHash("sha256").update(new URLSearchParams(pairs).toString(), "utf8").digest("base64url");
-  const signature = createHmac("sha256", secret).update(`${subject}\n${timestamp}\nGET\n${pathname}\n${digest}`, "utf8").digest("base64url");
-  return { "x-operator-subject": subject, "x-operator-timestamp": timestamp, "x-operator-signature": signature };
+  } catch { /* no .env: operator shots are refused by the gateway */ }
 }
 
 async function removeDevOverlay(page) {
@@ -98,13 +93,18 @@ async function main() {
   await loadDotEnv();
   await mkdir(OUT_DIR, { recursive: true });
   const only = process.argv[2];
-  const shots = only ? SHOTS.filter((shot) => shot.name === only || shot.name === `${only}.png`) : SHOTS;
+  const demo = process.env.FAQ_CAPTURE_DEMO === "1";
+  const shots = (only ? SHOTS.filter((shot) => shot.name === only || shot.name === `${only}.png`) : SHOTS)
+    .filter((shot) => demo || !PRIVATE.has(shot.name));
   if (only && shots.length === 0) {
     console.log(`unknown shot "${only}"; known: ${SHOTS.map((shot) => shot.name).join(", ")}`);
     process.exit(1);
   }
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  const context = await browser.newContext({
+    viewport: { width: 1600, height: 1000 },
+    httpCredentials: { username: process.env.OPERATOR_BASIC_USERNAME ?? "", password: process.env.OPERATOR_BASIC_PASSWORD ?? "" },
+  });
   const page = await context.newPage();
   let oddsOutcome = "not-attempted";
 
@@ -117,15 +117,15 @@ async function main() {
         // odds form screenshots as a first-time visitor sees it (no restore banner).
         await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
       }
-      const operatorSigned = shot.operatorSigned ? operatorSignedHeaders("/internal-api/operations/overview", OPERATIONS_QUERY) : null;
-      if (shot.operatorSigned) {
-        if (operatorSigned) await context.setExtraHTTPHeaders(operatorSigned);
-        else console.log("  note: operator signing env missing; overview blocks will show their unavailable state");
-      }
-      await page.goto(`${BASE}${shot.url}`, { waitUntil: "load", timeout: 60000 });
+      await page.setViewportSize({ width: shot.width ?? 1600, height: 1000 });
+      await page.goto(`${shot.operator ? GATEWAY : BASE}${shot.url}`, { waitUntil: "load", timeout: 60000 });
       await page.waitForTimeout(4000);
       await waitForContent(page, shot.wait);
       if (shot.oddsFill) oddsOutcome = await fillOddsForm(page);
+      if (shot.check) {
+        await page.getByRole("button", { name: shot.check }).first().click();
+        await page.waitForTimeout(3000);
+      }
       await removeDevOverlay(page);
       const options = shot.fullPage ? { fullPage: true } : {};
       if (shot.oddsFill) {
@@ -141,11 +141,23 @@ async function main() {
         } catch {
           await page.screenshot({ path: file, ...options });
         }
+      } else if (shot.section) {
+        await page.addStyleTag({ content: "header, nav { position: static !important; }" });
+        await page.locator("details", { has: page.locator("summary", { hasText: shot.section }) }).last().screenshot({ path: file });
+      } else if (shot.quickFill) {
+        // FILL ONLY, as with the match page form. The list is long, so only its first matches are in the picture.
+        const panel = page.locator("details", { has: page.getByText("Быстрый ввод коэффициентов") });
+        await panel.locator("summary").first().click();
+        await panel.locator("#quick-source").fill("Букмекер (пример)");
+        const inputs = panel.locator("fieldset").first().locator("input");
+        for (const [index, value] of ["2.1", "3.4", "3.2"].entries()) await inputs.nth(index).fill(value);
+        await page.addStyleTag({ content: "header, nav { position: static !important; }" });
+        const box = await panel.boundingBox();
+        const top = box.y + (await page.evaluate(() => window.scrollY));
+        await page.screenshot({ path: file, fullPage: true, clip: { x: box.x, y: top, width: box.width, height: Math.min(box.height, 900) } });
       } else {
         await page.screenshot({ path: file, ...options });
       }
-      // Never leak the operator signature into the following shots.
-      if (operatorSigned) await context.setExtraHTTPHeaders({});
     }
   } finally {
     await browser.close();

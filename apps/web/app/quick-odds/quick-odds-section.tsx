@@ -4,7 +4,7 @@ const DAY_MS = 86_400_000;
 type Fixture = { id: string; status: string; kickoff: string; competition: { name: string }; teams: { home: { name: string }; away: { name: string } }; forecast?: unknown };
 
 /** Matches of the next seven days that already have a forecast; null when the list cannot be read. */
-async function loadMatches(): Promise<readonly QuickMatch[] | null> {
+export async function loadMatches(): Promise<readonly QuickMatch[] | null> {
   try {
     const now = Date.now();
     const query = new URLSearchParams({ from: new Date(now).toISOString(), to: new Date(now + 7 * DAY_MS).toISOString(), timezone: "UTC" });
@@ -19,8 +19,8 @@ async function loadMatches(): Promise<readonly QuickMatch[] | null> {
   }
 }
 
-export async function QuickOddsSection() {
-  const matches = await loadMatches();
+// Synchronous on purpose: the page awaits the data, so it renders with renderToStaticMarkup too.
+export function QuickOddsSection({ matches }: { matches: readonly QuickMatch[] | null }) {
   return (
     <details className="panel panel--stack">
       <summary>Быстрый ввод коэффициентов</summary>

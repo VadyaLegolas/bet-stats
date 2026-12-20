@@ -34,6 +34,11 @@ describe("bets model", () => {
     expect(ids("all")).toHaveLength(4);
   });
 
+  it("writes a cash out with the returned amount and the difference", () => {
+    const csv = toCsv([bet({ status: "CASHOUT", payout: "60.00" })]);
+    expect(csv).toContain("2026-12-13;;2,500;100,00;Cash out;60,00;-40,00;PLN");
+  });
+
   it("writes a CSV that Excel cannot run as a formula", () => {
     const csv = toCsv([bet({ selection: '=HYPERLINK("x");y', status: "LOST" })]);
     expect(csv.startsWith("﻿Дата;На что;")).toBe(true);

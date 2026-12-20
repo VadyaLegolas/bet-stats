@@ -1279,6 +1279,7 @@ enum BetStatus {
   WON
   LOST
   VOID
+  CASHOUT
 }
 
 /// Personal history of real bets entered by hand. Mutable bookkeeping, unrelated to forecasts and to PaperTrade;

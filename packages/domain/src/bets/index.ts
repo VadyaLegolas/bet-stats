@@ -6,7 +6,7 @@
 export const BET_CURRENCIES = ["PLN"] as const;
 export type BetCurrency = (typeof BET_CURRENCIES)[number];
 
-export const BET_STATUSES = ["PENDING", "WON", "LOST", "VOID"] as const;
+export const BET_STATUSES = ["PENDING", "WON", "LOST", "VOID", "CASHOUT"] as const;
 export type BetStatus = (typeof BET_STATUSES)[number];
 
 export const BET_SELECTION_MAX = 200;
@@ -23,7 +23,7 @@ export interface BetDraft {
 
 export interface BetRecord extends BetDraft {
   readonly status: BetStatus;
-  /** Вся выплата букмекера вместе со ставкой; есть только у выигранной. */
+  /** Всё, что вернул букмекер, вместе со ставкой; есть только у выигранной и у закрытой досрочно (cash out). */
   readonly payout: string | null;
 }
 
@@ -37,11 +37,11 @@ export interface BetStats {
   readonly profit: string;
   readonly loss: string;
   readonly net: string;
-  /** Итог к сумме ставок выигранных и проигранных; null, пока таких нет. */
+  /** Итог к сумме ставок выигранных, проигранных и закрытых досрочно; null, пока таких нет. */
   readonly roiPercent: string | null;
   readonly winRatePercent: string | null;
   readonly pendingStake: string;
-  readonly counts: Readonly<{ won: number; lost: number; void: number; pending: number }>;
+  readonly counts: Readonly<{ won: number; lost: number; void: number; pending: number; cashout: number }>;
   /** Накопленный итог по дням, в которых есть рассчитанные ставки. */
   readonly curve: readonly Readonly<{ date: string; net: string }>[];
   readonly months: readonly Readonly<{ month: string; net: string }>[];
@@ -91,7 +91,7 @@ export function parseBetCommand(query: unknown): BetCommand | null {
   if (action === "settle") {
     const known = BET_STATUSES.find((value) => value === status);
     if (!known || !only(["action", "id", "status", "payout"])) return null;
-    if (known !== "WON") return payout === undefined ? { action, id, status: known, payout: null } : null;
+    if (known !== "WON" && known !== "CASHOUT") return payout === undefined ? { action, id, status: known, payout: null } : null;
     const paid = payout === undefined ? null : parseMoney(payout);
     return paid === null ? null : { action, id, status: known, payout: paid };
   }
@@ -118,11 +118,12 @@ export function fromGrosze(value: bigint): string {
   return `${value < 0n ? "-" : ""}${absolute / 100n}.${String(absolute % 100n).padStart(2, "0")}`;
 }
 
-/** Чистый результат ставки в грошах; null, пока ставка не сыграла. */
+/** Чистый результат ставки в грошах; null, пока по ней нет результата. */
 export function betNet(bet: Pick<BetRecord, "status" | "stake" | "payout">): bigint | null {
   if (bet.status === "PENDING") return null;
   if (bet.status === "VOID") return 0n;
-  return (bet.status === "WON" ? toGrosze(bet.payout ?? "0") : 0n) - toGrosze(bet.stake);
+  // У проигранной payout всегда null, поэтому возвращено ноль.
+  return toGrosze(bet.payout ?? "0") - toGrosze(bet.stake);
 }
 
 const percent = (part: bigint, whole: bigint): string | null =>
@@ -133,7 +134,7 @@ export function buildBetStats(bets: readonly BetRecord[]): BetStats {
   let loss = 0n;
   let staked = 0n;
   let pendingStake = 0n;
-  const counts = { won: 0, lost: 0, void: 0, pending: 0 };
+  const counts = { won: 0, lost: 0, void: 0, pending: 0, cashout: 0 };
   const days = new Map<string, bigint>();
   const months = new Map<string, bigint>();
 

@@ -13,6 +13,7 @@ export const STATUS_LABELS: Readonly<Record<BetStatus, string>> = {
   WON: "Выиграла",
   LOST: "Проиграла",
   VOID: "Возврат",
+  CASHOUT: "Cash out",
 };
 
 /** «Сегодня» в часовом поясе сайта, YYYY-MM-DD. */

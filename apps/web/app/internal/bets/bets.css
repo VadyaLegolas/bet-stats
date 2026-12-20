@@ -114,7 +114,7 @@
 }
 .bets-slip[data-status="WON"] { border-inline-start-color: var(--bets-bar-up); }
 .bets-slip[data-status="LOST"] { border-inline-start-color: var(--bets-bar-down); }
-.bets-slip[data-status="VOID"] { border-inline-start-color: var(--color-neutral-bar); }
+.bets-slip[data-status="VOID"], .bets-slip[data-status="CASHOUT"] { border-inline-start-color: var(--color-neutral-bar); }
 .bets-slip-main { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); }
 .bets-slip-what { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .bets-slip h3 { font-size: 1.0625rem; font-weight: 600; }

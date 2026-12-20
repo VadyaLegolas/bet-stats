@@ -20,7 +20,7 @@ const LONG_SOURCE = "UnbrokenBookmakerSourceLabel".padEnd(80, "x");
 const SCRIPT_SOURCE = "<script>window.__scannerStubInjected=true</script>";
 const LONG_TEAM = "Borussiamoenchengladbachunterhachingeintrachtfrankfurtleverkusen";
 
-const NAV_LABELS = ["Матчи", "Сканер", "Результаты", "Журнал", "Методология", "FAQ", "Операции"];
+const NAV_LABELS = ["Матчи", "Сканер", "Результаты", "Журнал", "ИИ-разбор", "Мои ставки", "Методология", "FAQ", "Операции"];
 const AVAILABLE_HEADING = "Кандидаты value на ближайшие 7 суток";
 const EMPTY_HEADING = "Кандидатов value на ближайшие 7 суток нет";
 const UNAVAILABLE_HEADING = "Сканер value сейчас недоступен";
@@ -191,7 +191,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 }
 
 for (const width of [768, 900, 1023]) {
-  test(`the seven navigation links share one row inside the ${width} px viewport`, async ({ page }) => {
+  test(`the nine navigation links share one row inside the ${width} px viewport`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openScanner(page);
     const links = page.getByRole("navigation", { name: "Основная навигация" }).getByRole("link");

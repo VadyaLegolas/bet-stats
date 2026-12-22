@@ -56,7 +56,8 @@ function probability(stored: unknown, market: string, selection: string): number
 export function forecastsCsv(forecasts: readonly ExportForecast[]): string {
   return toCsv(
     ["kickoff_utc", "competition", "home", "away", "kind", "model_version", "cutoff_utc", ...PROBABILITY_COLUMNS.map(([name]) => name), "home_goals", "away_goals"],
-    forecasts.map((row) => [
+    // Early snapshots stored no probabilities at all; a line of empty cells would only skew a spreadsheet count.
+    forecasts.filter((row) => probability(row.probabilities, "ONE_X_TWO", "HOME") !== null).map((row) => [
       row.kickoffAt.toISOString(), row.competition, row.homeTeam, row.awayTeam, row.kind, row.modelVersion, row.cutoff.toISOString(),
       ...PROBABILITY_COLUMNS.map(([, market, selection]) => probability(row.probabilities, market, selection)),
       row.homeGoals, row.awayGoals,

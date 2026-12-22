@@ -22,7 +22,7 @@ const GATEWAY = process.env.FAQ_CAPTURE_GATEWAY ?? "http://127.0.0.1:8080";
 const OPERATIONS_QUERY = "?page=1&pageSize=25&windowHours=24";
 // Pages that list the operator's own records. They are captured only when FAQ_CAPTURE_DEMO=1 says the stack runs on
 // a disposable database with demo records, so no real bet, trade or saved review is ever published.
-const PRIVATE = new Set(["journal.png", "ai-review.png", "bets.png"]);
+const PRIVATE = new Set(["journal.png", "ai-review.png", "bets.png", "scanner.png"]);
 const MIN_BYTES = 10 * 1024;
 
 const SHOTS = [
@@ -34,7 +34,10 @@ const SHOTS = [
   { name: "evidence.png", url: `/teams/${encodeURIComponent(TEAM_ID)}/evidence?asOf=${encodeURIComponent(EVIDENCE_AS_OF)}&fixtureId=${encodeURIComponent(FIXTURE_ID)}`, wait: "Трассировка подходящих матчей", fullPage: true },
   { name: "operations.png", url: `/internal/operations${OPERATIONS_QUERY}`, wait: "Последняя проверка", fullPage: true, operator: true },
   { name: "why.png", url: `/fixtures/${FIXTURE_ID}`, wait: "Почему такой прогноз", section: "Почему такой прогноз" },
+  // Needs STRENGTH_FORECASTS_ENABLED=true and an upcoming match of a top-5 league in FAQ_CAPTURE_FIXTURE.
+  { name: "experimental.png", url: `/fixtures/${FIXTURE_ID}`, wait: "Экспериментальная модель сил", region: "experimental-forecast-heading", width: 1280 },
   { name: "quick-odds.png", url: "/scanner", wait: "Быстрый ввод коэффициентов", quickFill: true },
+  { name: "scanner.png", url: "/scanner", wait: "Данные на", fullPage: true, width: 1280 },
   { name: "journal.png", url: "/internal/journal", wait: "Скачать журнал", fullPage: true, operator: true },
   { name: "ai-review.png", url: "/internal/ai-review", wait: "Проверить результаты", fullPage: true, operator: true, width: 1280, check: "Проверить результаты" },
   { name: "bets.png", url: "/internal/bets", wait: "h1", fullPage: true, operator: true, width: 1280 },
@@ -144,6 +147,9 @@ async function main() {
       } else if (shot.section) {
         await page.addStyleTag({ content: "header, nav { position: static !important; }" });
         await page.locator("details", { has: page.locator("summary", { hasText: shot.section }) }).last().screenshot({ path: file });
+      } else if (shot.region) {
+        await page.addStyleTag({ content: "header, nav { position: static !important; }" });
+        await page.locator(`section[aria-labelledby="${shot.region}"]`).screenshot({ path: file });
       } else if (shot.quickFill) {
         // FILL ONLY, as with the match page form. The list is long, so only its first matches are in the picture.
         const panel = page.locator("details", { has: page.getByText("Быстрый ввод коэффициентов") });

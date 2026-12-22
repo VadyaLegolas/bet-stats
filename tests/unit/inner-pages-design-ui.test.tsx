@@ -190,10 +190,10 @@ describe("faq design markup", () => {
   it("keeps list and definition-list semantics with step cards and ruled questions", () => {
     expect(markup).toContain('<ol class="steps-list" role="list">');
     const list = innerOf(markup, '<ol class="steps-list" role="list">', "ol");
-    expect(list.match(/<li>/g)?.length).toBe(16);
+    expect(list.match(/<li>/g)?.length).toBe(18);
     expect(markup).toContain('<dl class="faq-list">');
     const questions = innerOf(markup, '<dl class="faq-list">', "dl");
-    expect(questions.match(/<dt>/g)?.length).toBe(15);
+    expect(questions.match(/<dt>/g)?.length).toBe(17);
     expect(markup).not.toContain("<details");
     expect(markup).not.toContain("<summary");
   });

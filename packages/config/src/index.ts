@@ -184,6 +184,15 @@ function readHttpUrl(value: string | undefined): string | undefined {
   }
 }
 
+export type TelegramConfig = { botToken: string; chatId: string };
+
+/** Value candidates go to Telegram only when both values are set; the token is never logged. */
+export function readTelegramConfig(input: Record<string, string | undefined>): TelegramConfig | undefined {
+  const botToken = readNonEmpty(input.TELEGRAM_BOT_TOKEN);
+  const chatId = readNonEmpty(input.TELEGRAM_CHAT_ID);
+  return botToken && /^\d+:[\w-]+$/.test(botToken) && chatId ? { botToken, chatId } : undefined;
+}
+
 export function readAlertsConfig(input: Record<string, string | undefined>): AlertConfig {
   return {
     enabled: input.ALERTS_ENABLED === "true" || input.ALERTS_ENABLED === "1",

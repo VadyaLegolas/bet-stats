@@ -77,7 +77,11 @@ test("D-15 crosses fixture, forecast, manual odds, value, result, settlement and
     await database.$disconnect();
   }
 
-  const query = new URLSearchParams({ modelVersion: "poisson-ensemble-v1", competitionId: "live-pl", market: "ONE_X_TWO", from: "2026-01-01T00:00:00.000Z", to: "2027-01-01T00:00:00.000Z" }).toString();
+  // The release fixture kicks off relative to now, so the cohort window has to follow it.
+  const day = 24 * 60 * 60 * 1000;
+  const from = new Date(kickoffUtc.getTime() - 30 * day).toISOString();
+  const to = new Date(kickoffUtc.getTime() + day).toISOString();
+  const query = new URLSearchParams({ modelVersion: "poisson-ensemble-v1", competitionId: "live-pl", market: "ONE_X_TWO", from, to }).toString();
   const scorecardResponse = await request.get(`${state.apiOrigin}/evaluation/scorecard?${query}`, { headers });
   expect(scorecardResponse.ok()).toBeTruthy();
   const scorecard = await scorecardResponse.json() as { denominators: { fixtureCount: number; forecastCount: number; eventCount: number; valueCount: number } };

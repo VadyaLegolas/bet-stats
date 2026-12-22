@@ -23,6 +23,8 @@ const databaseRoot = resolve(import.meta.dirname, "../../packages/database");
 const postgresName = `bet-stats-boundary-pg-${process.pid}`;
 const redisName = `bet-stats-boundary-redis-${process.pid}`;
 const queuePrefix = `boundary-${process.pid}`;
+// Capability expiry is checked against the real clock, so it must stay ahead of it.
+const capabilityExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 let databaseUrl = "";
 let redisUrl = "";
 let prisma: PrismaClient;
@@ -149,7 +151,7 @@ async function seedReplayReferences() {
   await prisma.providerCapability.createMany({ data: ["football-data.org", "api-football"].flatMap((provider) =>
     ["FIXTURES", "RESULTS", "STANDINGS"].map((endpoint) => ({
       provider, leagueId: league.id, seasonId: season.id, endpoint, supported: true,
-      verifiedAt: new Date(), expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+      verifiedAt: new Date(), expiresAt: capabilityExpiresAt,
     })),
   ) });
   await prisma.providerCircuitState.createMany({ data: ["football-data.org", "api-football"].flatMap((provider) =>
@@ -178,7 +180,7 @@ async function seedReplayReferences() {
   await prisma.seasonExternalRef.create({ data: { seasonId: pdSeason.id, leagueId: pdLeague.id, provider: "api-football", externalId: "2026" } });
   await prisma.providerCapability.createMany({ data: ["football-data.org", "api-football"].map((provider) => ({
     provider, leagueId: pdLeague.id, seasonId: pdSeason.id, endpoint: "FIXTURES", supported: true,
-    verifiedAt: new Date(), expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+    verifiedAt: new Date(), expiresAt: capabilityExpiresAt,
   })) });
 
   const observation = await prisma.sourceObservation.create({ data: {

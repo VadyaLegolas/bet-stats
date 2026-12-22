@@ -15,6 +15,8 @@ export const PROVIDER_API_ORIGIN = "http://127.0.0.1:3241";
 export const PROVIDER_WEB_ORIGIN = "http://127.0.0.1:3240";
 const OPERATOR_TEST_ENV = { OPERATOR_CREDENTIAL: "phase-06-operator-credential", OPERATOR_PROXY_SIGNING_SECRET: "phase-06-operations-signing-secret-32-bytes", OPERATOR_AUTHORIZED_SUBJECTS: "release-operator" } as const;
 const PRIVACY_TEST_ENV = { PRIVACY_SUBJECT_PROVIDER_MODE: "signed", PRIVACY_SUBJECT_SIGNING_SECRET: "phase-06-privacy-signing-secret-32-bytes", AUTH_SESSION_SIGNING_SECRET: "phase-06-auth-session-secret-32-bytes", PRIVACY_SESSION_SIGNING_SECRET: "phase-06-privacy-session-secret-32-bytes", PRIVACY_RETENTION_DURATION_DAYS: "30", PRIVACY_RETENTION_POLICY_VERSION: "privacy-test-v1", PRIVACY_RETENTION_EFFECTIVE_AT: "2026-09-01T00:00:00.000Z" } as const;
+// Capability expiry is checked against the real clock, so it must stay ahead of it.
+const capabilityExpiresAt = () => new Date(Date.now() + 24 * 60 * 60 * 1000);
 type Runtime = { pg: string; redis: string; api?: ChildProcess; web?: ChildProcess; supervision?: ReturnType<typeof superviseLiveChildren>; worker?: ReturnType<typeof startReplayWorker>; databaseUrl?: string; redisUrl?: string; backupDir?: string };
 let owned: Runtime | null = null;
 const diagnosticTails = new WeakMap<object, string>();
@@ -112,7 +114,7 @@ async function seedAcceptanceData(db: ReturnType<typeof createPrismaClient>) {
   ] });
   await db.fixtureExternalRef.create({ data: { fixtureId: LIVE_FIXTURES.comparison, provider: "api-football", externalId: "1379123" } });
   await exerciseProductionRouting(db);
-  await db.providerCapability.create({ data: { provider: "api-football", leagueId: "live-pl", seasonId: "live-pl-2026", endpoint: "LINEUPS", supported: true, verifiedAt: new Date("2026-09-20T00:00:00.000Z"), expiresAt: new Date("2027-01-01T00:00:00.000Z") } });
+  await db.providerCapability.create({ data: { provider: "api-football", leagueId: "live-pl", seasonId: "live-pl-2026", endpoint: "LINEUPS", supported: true, verifiedAt: new Date("2026-09-20T00:00:00.000Z"), expiresAt: capabilityExpiresAt() } });
   await db.providerCircuitState.create({ data: { provider: "api-football", endpointFamily: "LINEUPS", state: "CLOSED" } });
   const lineupEnvelope = { get: "lineups", parameters: { fixture: "1379123" }, errors: [], results: 2, paging: { current: 1, total: 1 }, response: [42,49].map((teamId) => ({ team: { id: teamId, name: `Team ${teamId}`, logo: null, colors: null }, formation: "4-3-3", coach: { id: teamId + 100, name: `Coach ${teamId}`, photo: null }, startXI: Array.from({length:11},(_,index)=>({player:{id:teamId*100+index,name:`Player ${teamId}-${index}`,number:index+1,pos:"M",grid:"1:1"}})), substitutes: [] })) };
   const enrichment = createProductionEnrichmentExecutor({ database: db, apiFootballFactory: () => new ApiFootballClient({ apiKey: "stub", now: () => new Date("2026-09-21T14:00:00.000Z"), fetcher: async () => new Response(JSON.stringify(lineupEnvelope)) }) });
@@ -131,7 +133,7 @@ async function seedAcceptanceData(db: ReturnType<typeof createPrismaClient>) {
 }
 
 async function exerciseProductionRouting(db: ReturnType<typeof createPrismaClient>) {
-  const expiresAt = new Date("2027-01-01T00:00:00.000Z");
+  const expiresAt = capabilityExpiresAt();
   await db.providerCapability.createMany({ data: [
     { provider: "football-data.org", leagueId: "live-pl", seasonId: "live-pl-2026", endpoint: "FIXTURES", supported: true, verifiedAt: new Date(), expiresAt },
     { provider: "api-football", leagueId: "live-pl", seasonId: "live-pl-2026", endpoint: "FIXTURES", supported: true, verifiedAt: new Date(), expiresAt },

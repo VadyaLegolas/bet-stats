@@ -3,11 +3,11 @@ import Link from "next/link";
 import { RiskDisclosure } from "../../components/risk-disclosure";
 
 
-type ShotId = "home" | "fixtures" | "workbench" | "odds" | "scorecards" | "evidence" | "operations" | "aiReview" | "bets" | "why" | "quickOdds" | "journal";
+type ShotId = "home" | "fixtures" | "workbench" | "odds" | "scorecards" | "evidence" | "operations" | "aiReview" | "bets" | "why" | "quickOdds" | "journal" | "scanner" | "experimental";
 
 // Intrinsic pixel sizes come from the capture run of scripts/capture-faq-screenshots.mjs
 // (PNG IHDR), so the browser reserves the right box before the bytes arrive.
-// journal.png, ai-review.png and bets.png are captured only with FAQ_CAPTURE_DEMO=1, against a disposable
+// journal.png, ai-review.png, bets.png and scanner.png are captured only with FAQ_CAPTURE_DEMO=1, against a disposable
 // database with demo records, so no real trade, bet or saved review is ever published.
 const SCREENSHOTS: Record<ShotId, { src: string; width: number; height: number; alt: string }> = {
   home: {
@@ -64,6 +64,18 @@ const SCREENSHOTS: Record<ShotId, { src: string; width: number; height: number; 
     height: 591,
     alt: "Блок «Почему такой прогноз»: таблица поправок модели для хозяев и гостей по голам, силе команд, форме, игре дома и в гостях, отдыху и личным встречам, итоговая поправка и ожидаемые голы.",
   },
+  scanner: {
+    src: "/images/faq/scanner.png",
+    width: 1280,
+    height: 1573,
+    alt: "Сканер value с одним кандидатом на демонстрационных коэффициентах: матч, рынок 1X2, преимущество, ожидаемое value, коэффициент букмекера, вероятность модели и ссылки на матч и квитанцию.",
+  },
+  experimental: {
+    src: "/images/faq/experimental.png",
+    width: 1136,
+    height: 630,
+    alt: "Блок «Экспериментальная модель сил» на странице матча: предупреждение, что модель не прошла отложенную проверку, время расчёта, число матчей лиги без результата и проценты на П1, ничью, П2, тотал больше 2.5 и «обе забьют».",
+  },
   quickOdds: {
     src: "/images/faq/quick-odds.png",
     width: 1136,
@@ -100,8 +112,8 @@ export default function FaqPage() {
       <h1>FAQ: как пользоваться сайтом</h1>
       <p className="page-deck">
         Пошаговая инструкция: как запустить сайт, прочитать прогноз, ввести коэффициенты букмекера, посмотреть
-        кандидатов в сканере, получить разбор матчей от ИИ, вести журнал симуляции и историю своих ставок и проверить результаты. Снимки экрана сделаны на настоящем
-        работающем приложении.
+        кандидатов в сканере, получить разбор матчей от ИИ, вести журнал симуляции и историю своих ставок, проверить результаты и
+        пользоваться всем этим из Telegram. Снимки экрана сделаны на настоящем работающем приложении.
       </p>
       <RiskDisclosure />
 
@@ -204,6 +216,23 @@ export default function FaqPage() {
         </li>
 
         <li>
+          <h3>Экспериментальная модель сил: второе мнение</h3>
+          <p>
+            Под основным прогнозом матча может быть отдельный блок «Экспериментальная модель сил». Это другая модель:
+            она оценивает силу команд по истории и показывает свои проценты на П1, ничью, П2, тотал 2.5 и «обе забьют».
+            Она <strong>не прошла отложенную проверку</strong> (выполнено 11 условий из 12), не участвует в расчёте value,
+            в ведомостях и журнале и не является рекомендацией к ставке.
+          </p>
+          <p>
+            По умолчанию блок выключен. Чтобы включить, один раз выполните <code>pnpm model:strength fetch</code>,
+            добавьте в <code>.env</code> строку <code>STRENGTH_FORECASTS_ENABLED=true</code> и перезапустите приложение.
+            Расчёт есть только для топ-5 лиг; старше суток он помечается как возможно устаревший, старше трёх суток цифры
+            скрываются.
+          </p>
+          <Screenshot id="experimental" />
+        </li>
+
+        <li>
           <h3>Ручные коэффициенты букмекера и правило value</h3>
           <p>
             В разделе «Ручная полная книга коэффициентов» выберите рынок (1X2, Тотал 2.5 или «обе забьют»),
@@ -263,6 +292,12 @@ export default function FaqPage() {
             сканера».
           </p>
           <Screenshot id="quickOdds" />
+          <Screenshot id="scanner" />
+          <p>
+            Правило отбора проверено на сезонах 2024-25 и 2025-26 против коэффициентов букмекеров: по средней цене рынка
+            оно было убыточным, а букмекеры оценивали исходы точнее модели. «Кандидат» значит только то, что модель
+            расходится с ценой, а не что ставка выгодна.
+          </p>
         </li>
 
         <li>
@@ -379,6 +414,37 @@ export default function FaqPage() {
           </p>
           <p>На снимке — демонстрационные данные.</p>
           <Screenshot id="bets" />
+        </li>
+
+        <li>
+          <h3>Бот в Telegram: то же самое с телефона</h3>
+          <p>
+            <strong>Подключение:</strong> создайте бота у <code>@BotFather</code> и возьмите токен, напишите своему боту
+            любое сообщение и узнайте номер своего чата. Впишите их в файл <code>.env</code> строками{" "}
+            <code>TELEGRAM_BOT_TOKEN</code> и <code>TELEGRAM_CHAT_ID</code>, перезапустите приложение и отправьте боту{" "}
+            <code>/start</code>. Бот отвечает только этому чату и только пока приложение запущено на компьютере.
+          </p>
+          <p>
+            <strong>Что посмотреть:</strong> «Матчи» и прогноз на несколько дней по всем командам или прогноз ближайшего
+            матча выбранной команды, сканер value, результаты, методологию и этот FAQ. Рядом с основным прогнозом стоит
+            строка экспериментальной модели 🧪, если она включена. О новых кандидатах value бот пишет сам.
+          </p>
+          <p>
+            <strong>Что сделать</strong> (только в личном чате): ввести коэффициенты одной строкой, например{" "}
+            <code>bet365 2.45 3.50 3.10</code>, и сразу увидеть расчёт value; добавить свою ставку
+            (<code>2.45 50 описание</code>), отметить результат или cash out; записать или отменить сделку журнала;
+            скачать CSV; обновить матчи и результаты (это тратит лимит провайдера); запустить и проверить «ИИ-разбор»
+            (тратит бесплатный лимит OpenRouter); посмотреть «Операции». Любое изменение выполняется только после кнопки
+            «Подтвердить».
+          </p>
+          <p>
+            <strong>Чего в боте нет:</strong> таблиц калибровки, страницы доказательств и блока «Почему такой прогноз» —
+            они остаются на сайте.
+          </p>
+          <p className="notice notice--danger">
+            В боте нет пароля: ваши записи защищают только аккаунт Telegram и токен бота. Никому не передавайте токен; при
+            подозрении отзовите его у <code>@BotFather</code>. Переписка проходит через серверы Telegram.
+          </p>
         </li>
 
         <li>
@@ -650,6 +716,16 @@ export default function FaqPage() {
             добавьте в <code>.env</code> строку <code>STRENGTH_FORECASTS_ENABLED=true</code> и перезапустите
             приложение. Расчёт есть только для топ-5 лиг и рынков 1X2, тотал 2.5 и «обе забьют».
           </dd>
+
+          <dt><strong>Почему бот в Telegram молчит?</strong></dt>
+          <dd>
+            Проверьте, что приложение запущено, в <code>.env</code> указаны оба значения
+            (<code>TELEGRAM_BOT_TOKEN</code> и <code>TELEGRAM_CHAT_ID</code>) и после этого был перезапуск. Чужим чатам бот
+            не отвечает.
+          </dd>
+
+          <dt><strong>Почему в боте нет «Моих ставок» и журнала?</strong></dt>
+          <dd>Личные разделы и все действия доступны только в личном чате с ботом, не в группе.</dd>
 
           <dt><strong>Есть ли гарантии выигрыша?</strong></dt>
           <dd>

@@ -88,6 +88,7 @@ describe("AI review on PostgreSQL", () => {
     expect(done).toMatchObject({ status: "DONE", model: MODEL, answer: { picks: [{ key: "c1", why: "Хозяева сильнее." }] } });
     expect(done.candidates).toHaveLength(1);
     expect(done.candidates[0]).toMatchObject({ kind: "VALUE", market: "ONE_X_TWO", selection: "HOME", decimalOdds: 2.4, experimentalProbability: null });
+    expect(done.candidates[0]!.marketProbability).toBeGreaterThan(0);
     expect(sent.at(-1)).toContain('"max_price"');
     expect(sent.at(-1)).not.toContain("test-key");
   });
@@ -117,6 +118,7 @@ describe("AI review on PostgreSQL", () => {
       raw: { id: 900001 },
     } as never]);
     await expect(reviews.check(review.id)).resolves.toEqual({ checks: { [key]: { verdict: "HIT", score: "2:1" } } });
+    await expect(reviews.score()).resolves.toMatchObject({ decided: 1, hit: 1, pending: 0 });
   });
 
   it("removes one prediction and then the review", async () => {

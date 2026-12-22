@@ -11,6 +11,7 @@ const review = {
 };
 const answers: Record<string, unknown> = {
   "/internal/ai-review": { configured: true, reviews: [review] },
+  "/internal/ai-review/score": { decided: 23, hit: 15, expected: 13.7, pending: 0 },
   "/internal/ai-review/models": { models: [{ id: "x/y:free", name: "Модель Y" }] },
   [`/internal/ai-review/${ID}/check`]: { checks: { c1: { verdict: "HIT", score: "2:0" } } },
   "/internal/operations/overview?page=1&pageSize=10&windowHours=24": {
@@ -31,6 +32,7 @@ describe("AI review", () => {
   it("shows a review with its explanations and the results", async () => {
     const bot = setup();
     const list = await bot.press("ai");
+    expect(list.text).toContain("Сыграло 15 из 23, по расчёту ожидалось около 14.");
     const text = (await bot.press(data(list, "2027-01-01"))).text;
     expect(text).toContain("Почему: форма");
     expect(text).toContain("эксперимент 45%");

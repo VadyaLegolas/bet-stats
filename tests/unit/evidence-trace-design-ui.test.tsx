@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 
 import type { EvidenceProjectionDto, EvidenceSourceRef } from "../../packages/domain/src/index.js";
 
-import { EvidenceTraceSection, EvidenceTraceTable, traceOutcomeCounts } from "../../apps/web/app/teams/[teamId]/evidence/page.js";
+import { componentLimitationText, EvidenceTraceSection, EvidenceTraceTable, traceOutcomeCounts } from "../../apps/web/app/teams/[teamId]/evidence/page.js";
 
 const stripTags = (value: string) => value.replace(/<[^>]*>/g, "");
 
@@ -207,5 +207,15 @@ describe("evidence-trace stylesheet contract", () => {
     for (const token of ["evidence-trace-scroll", "evidence-trace-empty"]) {
       expect(rules.some((rule) => new RegExp(`\\.${token}(?![\\w-])`).test(rule.selector) && /CanvasText/.test(rule.body)), token).toBe(true);
     }
+  });
+});
+
+describe("componentLimitationText", () => {
+  it("explains an empty head-to-head and keeps the common label elsewhere", () => {
+    const empty = { kind: "h2h", limitation: "NO_ELIGIBLE_HISTORY" } as const;
+    expect(componentLimitationText(empty, true)).toContain("нет матчей между этими командами");
+    expect(componentLimitationText(empty, false)).toContain("Соперник не выбран");
+    expect(componentLimitationText({ kind: "awayStrength", limitation: "NO_ELIGIBLE_HISTORY" }, true)).toBe("нет пригодной истории");
+    expect(componentLimitationText({ kind: "h2h", limitation: null }, true)).toBeNull();
   });
 });

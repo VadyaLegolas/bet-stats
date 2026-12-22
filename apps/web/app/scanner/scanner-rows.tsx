@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { oddsMarketLabel, selectionLabelFor } from "../../components/enum-labels";
+import { roundedShare } from "../../components/receipt-number";
 import { SuspiciousEdgeNote } from "../../components/suspicious-edge";
 import { formatAge, formatCapturedWarsaw, formatKickoffWarsaw } from "../../components/time-format";
 import {
@@ -11,7 +12,7 @@ import {
 import type { ScannerItem, ScannerPayload } from "./scanner-types";
 
 /* Server components only: no client directive, no router link, no sorting call, no raw markup injection.
-   Stored receipt strings are rendered as they are stored, each as the only child of its dd. */
+   The row shows rounded shares; the details keep the stored receipt strings as they are, each as the only child of its dd. */
 
 type Tone = "neutral" | "warning" | "info";
 
@@ -29,6 +30,9 @@ const CHIP_ROW_STYLE = { display: "flex", flexWrap: "wrap", gap: "var(--space-2)
 
 /** Stored value in a dd; a null column is shown as a missing value, never as 0, NaN or a blank. */
 const stored = (value: string | null, missing: string = MISSING_VALUE) => value ?? missing;
+
+/** Rounded for reading; the exact string stays in the details of the row. */
+const rounded = (value: string | null, digits: number, signed = false) => value === null ? MISSING_VALUE : roundedShare(value, digits, signed);
 
 function Fact({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
   return (
@@ -60,10 +64,10 @@ export function ScannerRow({ item }: { item: ScannerItem }) {
       </div>
       <dl className="scanner-facts">
         <Fact label={FACT_LABELS.edge} sub={<span className="market-sub">{FACT_UNITS.edge}</span>}>
-          <dd className="scanner-key">{stored(item.edge)}</dd>
+          <dd className="scanner-key">{rounded(item.edge, 2, true)}</dd>
         </Fact>
         <Fact label={FACT_LABELS.expectedValue} sub={<span className="market-sub">{FACT_UNITS.expectedValue}</span>}>
-          <dd className="scanner-key">{stored(item.expectedValue)}</dd>
+          <dd className="scanner-key">{rounded(item.expectedValue, 2, true)}</dd>
         </Fact>
         <Fact
           label={FACT_LABELS.decimalOdds}
@@ -83,7 +87,7 @@ export function ScannerRow({ item }: { item: ScannerItem }) {
           label={isAsianHandicapMarket(item.market) ? FACT_LABELS.modelProbabilityAsianHandicap : FACT_LABELS.modelProbability}
           sub={<span className="market-sub">{FACT_UNITS.modelProbability}</span>}
         >
-          <dd>{stored(item.modelProbability)}</dd>
+          <dd>{rounded(item.modelProbability, 1)}</dd>
         </Fact>
       </dl>
       {item.forecastNewerAvailable ? <p className="scanner-note">{FORECAST_UPDATED_NOTE}</p> : null}
@@ -91,6 +95,15 @@ export function ScannerRow({ item }: { item: ScannerItem }) {
       <details className="scanner-detail">
         <summary>{DETAIL_SUMMARY}</summary>
         <dl className="scanner-facts">
+          <Fact label={FACT_LABELS.exactEdge}>
+            <dd className="scanner-exact">{stored(item.edge)}</dd>
+          </Fact>
+          <Fact label={FACT_LABELS.exactExpectedValue}>
+            <dd className="scanner-exact">{stored(item.expectedValue)}</dd>
+          </Fact>
+          <Fact label={FACT_LABELS.exactModelProbability}>
+            <dd>{stored(item.modelProbability)}</dd>
+          </Fact>
           <Fact label={FACT_LABELS.noVigProbability}>
             <dd>{stored(item.noVigProbability)}</dd>
           </Fact>

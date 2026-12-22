@@ -208,7 +208,7 @@ describe("faq design markup", () => {
     expect(markup).toContain("<h3>«Сканер value»: кандидаты на 7 суток вперёд</h3>");
     expect(markup).toContain("<h3>«Журнал»: симуляция сделок без денег</h3>");
     expect(markup).toContain("<h3>«Мои ставки»: прибыль и убыток по настоящим ставкам</h3>");
-    expect(markup).toContain("<h3>«ИИ-разбор»: лучшие варианты за выбранные дни</h3>");
+    expect(markup).toContain("<h3>«ИИ-разбор»: варианты за выбранные дни с объяснением</h3>");
     expect(markup).toContain('href="/scanner"');
     expect(markup).toContain("Симуляция: реальные ставки не делаются и деньги не участвуют.");
     expect(markup).toContain("свежие — меньше 6 часов, стареющие — от 6 до 24 часов включительно, устаревшие — больше 24 часов");

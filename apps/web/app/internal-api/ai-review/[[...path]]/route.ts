@@ -15,6 +15,7 @@ const notFound = () => NextResponse.json({ message: "Not found" }, { status: 404
 function upstreamPath(method: string, segments: readonly string[]): string | null {
   if (segments.length === 0 && (method === "GET" || method === "POST")) return "/internal/ai-review";
   if (method === "GET" && segments.length === 1 && segments[0] === "models") return "/internal/ai-review/models";
+  if (method === "GET" && segments.length === 1 && segments[0] === "score") return "/internal/ai-review/score";
   const [id, action, key] = segments;
   if (!id || !REVIEW_ID.test(id)) return null;
   if (method === "GET" && segments.length === 2 && action === "check") return `/internal/ai-review/${id}/check`;

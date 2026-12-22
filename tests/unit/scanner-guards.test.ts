@@ -76,7 +76,8 @@ describe("scanner static guards", () => {
     expect(read(`${SCANNER_DIR}/scanner-data.ts`), `${SCANNER_DIR}/scanner-data.ts: the fetch must use cache: "no-store"`).toContain('cache: "no-store"');
   });
 
-  it("(5) scanner web files never format, recompute or reorder receipt values", () => {
+  // Rounding for display lives in components/receipt-number.ts; the exact strings stay in the details of each row.
+  it("(5) scanner web files never format on their own, recompute or reorder receipt values", () => {
     const banned: ReadonlyArray<readonly [string, RegExp]> = [
       ["Number(...) conversion", /\bNumber\s*\(/],
       ["parseFloat", /\bparseFloat\b/],
@@ -99,7 +100,7 @@ describe("scanner static guards", () => {
         source = source.replace(helper, "");
       }
       for (const [name, pattern] of banned) {
-        expect(source, `${file}: ${name} is forbidden (stored strings are shown verbatim, the list is never reordered)`).not.toMatch(pattern);
+        expect(source, `${file}: ${name} is forbidden (round only through components/receipt-number.ts, the list is never reordered)`).not.toMatch(pattern);
       }
     }
   });

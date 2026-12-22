@@ -130,6 +130,17 @@ export function createPrismaManualOddsRepository(client: PrismaClient): ManualOd
   };
 }
 
+export interface EnteredBookDto { readonly fixtureId: string; readonly market: string; readonly sourceLabel: string; readonly submittedAt: string; readonly selections: readonly { readonly selection: string; readonly decimalOdds: string }[] }
+
+const MAX_WINDOW_MS = 32 * 86_400_000;
+
+export function parseKickoffWindow(from: unknown, to: unknown): { gte: Date; lt: Date } {
+  const start = typeof from === "string" ? Date.parse(from) : Number.NaN;
+  const end = typeof to === "string" ? Date.parse(to) : Number.NaN;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > MAX_WINDOW_MS) throw new BadRequestException({ code: "INVALID_KICKOFF_WINDOW" });
+  return { gte: new Date(start), lt: new Date(end) };
+}
+
 @Injectable()
 export class OddsService implements OnModuleDestroy {
   private readonly client: PrismaClient | null = process.env.DATABASE_URL ? createPrismaClient(process.env.DATABASE_URL) : null;
@@ -138,5 +149,11 @@ export class OddsService implements OnModuleDestroy {
   submit(input: unknown): Promise<ManualOddsSnapshotDto> { return submitManualOdds(input, this.db()); }
   async get(fixtureId: string, id: string): Promise<ManualOddsSnapshotDto> { return getManualOddsSnapshot(fixtureId, id, this.db()); }
   list(fixtureId: string): Promise<ManualOddsSnapshotDto[]> { return listManualOddsSnapshots(fixtureId, this.db()); }
+  async entered(from: unknown, to: unknown): Promise<EnteredBookDto[]> {
+    const kickoffUtc = parseKickoffWindow(from, to);
+    this.db();
+    const rows = await this.client!.manualOddsSnapshot.findMany({ where: { market: "ONE_X_TWO", fixture: { kickoffUtc } } });
+    return rows.map(toDto).map(({ fixtureId, market, sourceLabel, submittedAt, selections }) => ({ fixtureId, market, sourceLabel, submittedAt, selections: selections.map(({ selection, decimalOdds }) => ({ selection, decimalOdds })) }));
+  }
   async onModuleDestroy(): Promise<void> { await this.client?.$disconnect(); }
 }

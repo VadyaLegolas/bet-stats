@@ -1,4 +1,4 @@
-import type { ReviewCandidate, ReviewCheck, ReviewCheckResponse, ReviewItem, ReviewListResponse, ReviewVerdict } from "@bet-stats/domain/ai-review";
+import type { ReviewCandidate, ReviewCheck, ReviewCheckResponse, ReviewItem, ReviewListResponse, ReviewScore, ReviewVerdict } from "@bet-stats/domain/ai-review";
 
 /** Заметное расхождение второго мнения с расчётом приложения, в долях вероятности. */
 const DIVERGENCE = 0.05;
@@ -21,20 +21,33 @@ export function experimentalText(candidate: ReviewCandidate): string {
   return `эксперимент ${percentText(value)}: ${agreement}${noEdge}`;
 }
 
+export const goalsText = ({ home, away }: { home: number; away: number }): string => `${home.toFixed(1)} : ${away.toFixed(1)}`.replaceAll(".", ",");
+
+const LARGE_EDGE = 0.1;
+/** Большой перевес — повод для сомнения, а не лучшая ставка. */
+export const isDoubtful = ({ edge, market }: ReviewCandidate): boolean => edge !== null && edge >= LARGE_EDGE && !market.startsWith("ASIAN_HANDICAP");
+
+/** Меньше этого числа прогнозов совпадение легко объяснить случайностью. */
+const ENOUGH = 100;
+
+export function scoreText({ decided, hit, expected, pending }: ReviewScore): string {
+  if (decided === 0) return "Счёт по всем разборам появится, когда загрузятся результаты матчей.";
+  return `По всем разборам без повторов сыграло ${hit} из ${decided}, по расчёту ожидалось около ${Math.round(expected)}.${pending > 0 ? ` Ждут результата: ${pending}.` : ""}${decided < ENOUGH ? " Данных пока мало для выводов." : ""}`;
+}
+
 export interface RankedCandidate {
   readonly candidate: ReviewCandidate;
   readonly why: string;
   readonly risks: string;
 }
 
-/** Порядок задаёт модель; всё, что она пропустила, остаётся в конце без комментария. */
+/** Порядок задаёт сервер: в нём варианты и сохранены. */
 export function ranked(review: ReviewItem, kind: ReviewCandidate["kind"]): readonly RankedCandidate[] {
   const picks = review.answer?.picks ?? [];
-  const position = new Map(picks.map((pick, index) => [pick.key, index]));
+  const texts = new Map(picks.map((pick) => [pick.key, pick]));
   return review.candidates
     .filter((candidate) => candidate.kind === kind)
-    .map((candidate) => ({ candidate, why: picks[position.get(candidate.key) ?? -1]?.why ?? "", risks: picks[position.get(candidate.key) ?? -1]?.risks ?? "" }))
-    .sort((left, right) => (position.get(left.candidate.key) ?? picks.length) - (position.get(right.candidate.key) ?? picks.length));
+    .map((candidate) => ({ candidate, why: texts.get(candidate.key)?.why ?? "", risks: texts.get(candidate.key)?.risks ?? "" }));
 }
 
 const VERDICTS: Readonly<Record<ReviewVerdict, string>> = {
@@ -106,6 +119,8 @@ export const loadReviews = (fetchImpl: typeof fetch = fetch) =>
   call<ReviewListResponse>("/internal-api/ai-review", {}, (data) => Array.isArray(data.reviews), fetchImpl);
 export const loadModels = (fetchImpl: typeof fetch = fetch) =>
   call<{ models: readonly FreeModelOption[] }>("/internal-api/ai-review/models", {}, (data) => Array.isArray(data.models), fetchImpl);
+export const loadScore = (fetchImpl: typeof fetch = fetch) =>
+  call<ReviewScore>("/internal-api/ai-review/score", {}, (data) => typeof data.decided === "number", fetchImpl);
 export const startReview = (request: { from: string; to: string; model: string }, fetchImpl: typeof fetch = fetch) =>
   call<ReviewListResponse>(`/internal-api/ai-review?${new URLSearchParams(request)}`, { method: "POST" }, (data) => Array.isArray(data.reviews), fetchImpl);
 export const checkReview = (id: string, fetchImpl: typeof fetch = fetch) =>

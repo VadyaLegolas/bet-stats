@@ -8,7 +8,7 @@ import type { AhResult } from "../markets/asian-handicap.js";
 import type { MarketId } from "../markets/registry.js";
 import { settleExtendedMarket } from "../markets/settlement.js";
 
-import type { ReviewCheck, ReviewVerdict } from "./index.js";
+import type { ReviewCandidate, ReviewCheck, ReviewScore, ReviewVerdict } from "./index.js";
 
 export interface ReviewFinalResult {
   readonly status: string;
@@ -36,4 +36,22 @@ export function checkPrediction(market: string, selection: string, result: Revie
   if (result && VOID_STATUSES.includes(result.status)) return { verdict: "VOID", score: null };
   if (!result || result.status !== "FINISHED" || result.homeGoals === null || result.awayGoals === null) return { verdict: "PENDING", score: null };
   return { verdict: verdictFor(market, selection, result.homeGoals, result.awayGoals), score: `${result.homeGoals}:${result.awayGoals}` };
+}
+
+/** Разборы идут от старых к новым: у повторённого прогноза берётся первая оценка. Половинные исходы и возвраты не считаются. */
+export function scoreReviews(reviews: readonly (readonly ReviewCandidate[])[], results: ReadonlyMap<string, ReviewFinalResult>): ReviewScore {
+  const seen = new Set<string>();
+  let decided = 0, hit = 0, expected = 0, pending = 0;
+  for (const candidate of reviews.flat()) {
+    const id = JSON.stringify([candidate.fixtureId, candidate.market, candidate.selection]);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const { verdict } = checkPrediction(candidate.market, candidate.selection, results.get(candidate.fixtureId) ?? null);
+    if (verdict === "PENDING") pending += 1;
+    if (verdict !== "HIT" && verdict !== "MISS") continue;
+    decided += 1;
+    expected += candidate.probability;
+    if (verdict === "HIT") hit += 1;
+  }
+  return { decided, hit, expected, pending };
 }

@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { AI_REVIEW_MAX_DAYS, type ReviewCandidate, type ReviewCheck, type ReviewItem, type ReviewListResponse } from "@bet-stats/domain/ai-review";
+import { AI_REVIEW_MAX_DAYS, type ReviewCandidate, type ReviewCheck, type ReviewItem, type ReviewListResponse, type ReviewScore } from "@bet-stats/domain/ai-review";
 
 import { oddsMarketLabel, selectionLabelFor } from "../../../components/enum-labels";
 import {
-  checkReview, checkSummary, deleteReview, edgeText, errorText, experimentalText, kickoffText, loadModels, loadReviews, percentText, ranked,
-  startReview, todayWarsaw, verdictText, type FreeModelOption, type RankedCandidate,
+  checkReview, checkSummary, deleteReview, edgeText, errorText, experimentalText, goalsText, isDoubtful, kickoffText, loadModels, loadReviews, loadScore,
+  percentText, ranked, scoreText, startReview, todayWarsaw, verdictText, type FreeModelOption, type RankedCandidate,
 } from "./ai-review-model";
 
 const MODEL_KEY = "ai-review-model";
@@ -32,9 +32,12 @@ function Variant({ entry, checks, busy, onDelete }: { entry: RankedCandidate } &
       </div>
       <dl>
         <div><dt>Расчёт</dt><dd>{percentText(candidate.probability)}</dd></div>
+        {candidate.marketProbability !== null && <div><dt>Букмекер без маржи</dt><dd>{percentText(candidate.marketProbability)}</dd></div>}
         {candidate.decimalOdds !== null && <div><dt>Коэффициент</dt><dd>{String(candidate.decimalOdds).replace(".", ",")}</dd></div>}
-        {candidate.edge !== null && <div><dt>Перевес</dt><dd className="ai-edge">{edgeText(candidate.edge)}</dd></div>}
+        {candidate.edge !== null && <div><dt>Перевес</dt><dd className={isDoubtful(candidate) ? undefined : "ai-edge"}>{edgeText(candidate.edge)}</dd></div>}
+        {candidate.expectedGoals !== null && <div><dt>Ожидаемые голы</dt><dd>{goalsText(candidate.expectedGoals)}</dd></div>}
       </dl>
+      {isDoubtful(candidate) && <p className="state-notice tone-warning">Расчёт расходится с букмекером на 10 процентных пунктов или больше. Вероятнее ошибка расчёта, чем выгодная ставка.</p>}
       {check && <p className="ai-verdict" data-verdict={check.verdict}>{verdictText(check)}</p>}
       <p className="ai-second">{experimentalText(candidate)}</p>
       {why && <p><strong>Почему:</strong> {why}</p>}
@@ -63,9 +66,9 @@ function Result({ review, ...actions }: { review: ReviewItem } & CardActions) {
     <>
       {actions.checks && <p className="ai-panel ai-tally" role="status">{checkSummary(review.candidates, actions.checks)}</p>}
       {review.answer?.summary && <p className="ai-summary">{review.answer.summary}</p>}
-      <Group {...actions} review={review} kind="VALUE" title="Лучшие варианты" note="Есть ваш коэффициент, и расчёт приложения видит в нём перевес." />
-      <Group {...actions} review={review} kind="LIKELY" title="Вероятные исходы без коэффициента" note="Выгодно ли это, неизвестно: введите коэффициент на странице матча." />
-      <p className="ai-muted">Порядок и тексты составил ИИ, он может ошибаться. Числа взяты из расчётов проекта. Это не обещание выигрыша.</p>
+      <Group {...actions} review={review} kind="VALUE" title="Варианты с перевесом" note="Есть ваш коэффициент, и расчёт приложения видит в нём перевес." />
+      <Group {...actions} review={review} kind="LIKELY" title="Вероятные исходы без коэффициента" note="Выгодно ли это, неизвестно: введите коэффициент на странице матча и нажмите «Сравнить»." />
+      <p className="ai-muted">Порядок и числа взяты из расчётов проекта: выше стоят варианты, где вероятность больше по более осторожной из оценок приложения и букмекера. Тексты составил ИИ, он может ошибаться; пропущенное им приложение дописывает само. Это не обещание выигрыша.</p>
     </>
   );
 }
@@ -84,6 +87,13 @@ export function AiReviewClient() {
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<{ id: string; checks: Readonly<Record<string, ReviewCheck>> } | null>(null);
 
+  const [score, setScore] = useState<ReviewScore | null>(null);
+
+  const refreshScore = useCallback(async () => {
+    const outcome = await loadScore();
+    if (outcome.ok) setScore(outcome.data);
+  }, []);
+
   const refresh = useCallback(async () => {
     const outcome = await loadReviews();
     if (outcome.ok) setList(outcome.data);
@@ -93,13 +103,14 @@ export function AiReviewClient() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the state is set after the request resolves
     void refresh();
+    void refreshScore();
     void loadModels().then((outcome) => {
       if (!outcome.ok) return setFailure(errorText(outcome.code));
       setModels(outcome.data.models);
       const saved = localStorage.getItem(MODEL_KEY);
       setModel(outcome.data.models.some((entry) => entry.id === saved) ? saved! : (outcome.data.models[0]?.id ?? ""));
     });
-  }, [refresh]);
+  }, [refresh, refreshScore]);
 
   const pending = list?.reviews.some((review) => review.status === "PENDING") ?? false;
   useEffect(() => {
@@ -128,6 +139,7 @@ export function AiReviewClient() {
     setBusy(false);
     if (!outcome.ok) return setFailure(errorText(outcome.code));
     setChecked({ id, checks: outcome.data.checks });
+    void refreshScore();
   }
 
   async function remove(id: string, question: string, key?: string) {
@@ -138,6 +150,7 @@ export function AiReviewClient() {
     setBusy(false);
     if (!outcome.ok) return setFailure(errorText(outcome.code));
     setList(outcome.data);
+    void refreshScore();
   }
 
   return (
@@ -165,6 +178,8 @@ export function AiReviewClient() {
         </label>
         <button type="submit" disabled={starting || pending || model === "" || list?.configured !== true}>Сделать разбор</button>
       </form>
+
+      {score && <p className="ai-muted">{scoreText(score)}</p>}
 
       {failure && <p className="state-notice tone-warning" role="alert">{failure}</p>}
 

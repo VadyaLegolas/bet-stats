@@ -558,6 +558,34 @@ describe("production replay proxy boundary", () => {
     }
   }, 30_000);
 
+  it.each(["FIXTURES", "RESULTS", "STANDINGS"] as const)("completes %s replay from football-data.org when API-Football has no external refs", async (endpointFamily) => {
+    const leagueRef = await prisma.leagueExternalRef.findUniqueOrThrow({ where: { provider_externalId: { provider: "api-football", externalId: "39" } } });
+    const seasonRef = await prisma.seasonExternalRef.findFirstOrThrow({ where: { provider: "api-football", leagueId: leagueRef.leagueId } });
+    await prisma.seasonExternalRef.delete({ where: { id: seasonRef.id } });
+    await prisma.leagueExternalRef.delete({ where: { id: leagueRef.id } });
+    try {
+      const calls: string[] = [];
+      workers.push(startTestReplayWorker({ databaseUrl, redisUrl, apiToken: "test-token", prefix: queuePrefix, providerFactory: () => replayProvider(calls) }));
+      const preview = await proxy(["preview"], "POST", {
+        provider: "football-data.org", competitionId: "PL", seasonId: "2026", endpointFamily,
+        from: "2026-09-02T00:00:00.000Z", to: "2026-09-02T23:59:59.999Z",
+      });
+      expect(preview.response.status, JSON.stringify(preview.json)).toBe(201);
+      const queued = await proxy(["queue"], "POST", { previewId: preview.json.previewId, previewVersion: preview.json.previewVersion, newRevision: true, reason: "missing fallback refs witness" });
+      expect(queued.response.status, JSON.stringify(queued.json)).toBe(201);
+      const replayPlanId = String(queued.json.replayPlanId);
+      await waitForPlan(replayPlanId, "SUCCEEDED");
+
+      expect(calls).toEqual([endpointFamily === "FIXTURES" ? "FIXTURES:PL:2026-09-02:2026-09-02" : endpointFamily]);
+      const run = await prisma.syncRun.findFirstOrThrow({ where: { replayPlanId } });
+      const receipt = await prisma.providerRouteReceipt.findFirstOrThrow({ where: { correlationId: `${(preview.json.logicalJobIds as string[])[0]}:${run.revision}:${endpointFamily}` }, include: { attempts: true } });
+      expect(receipt).toMatchObject({ candidates: ["football-data.org"], selectedProvider: "football-data.org", attempts: [{ provider: "football-data.org", state: "SUCCEEDED" }] });
+    } finally {
+      await prisma.leagueExternalRef.create({ data: leagueRef });
+      await prisma.seasonExternalRef.create({ data: seasonRef });
+    }
+  }, 30_000);
+
   it("routes a PD FIXTURES unit through the generalized provider and persists it once", async () => {
     const calls: string[] = [];
     const runtime = startTestReplayWorker({

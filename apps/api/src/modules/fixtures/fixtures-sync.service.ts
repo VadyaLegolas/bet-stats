@@ -340,7 +340,10 @@ export class FixturesSyncService implements OnModuleDestroy {
     if (existing) return existing.teamId;
     try {
       return await database.$transaction(async (tx) => {
-        const team = await tx.team.create({ data: { name, normalizedName: name.trim().toLowerCase(), countryCode } });
+        const normalizedName = name.trim().toLowerCase();
+        // A club that was away for a while may already exist from the import of past seasons: take it over with its history.
+        const team = await tx.team.findFirst({ where: { id: { startsWith: "history-" }, normalizedName, countryCode, externalRefs: { none: {} } } })
+          ?? await tx.team.create({ data: { name, normalizedName, countryCode } });
         await tx.teamExternalRef.create({ data: { id: randomUUID(), teamId: team.id, provider, externalId } });
         return team.id;
       });

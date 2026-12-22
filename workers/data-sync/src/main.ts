@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { readAlertsConfig, readBackupConfig, readServerConfig, readTelegramConfig, resolveForecastModelSelection, DEFAULT_BACKUP_DRILL_INTERVAL_HOURS, type AlertConfig, type BackupConfig, type TelegramConfig } from "@bet-stats/config";
 import { createPrismaBacktestReceiptRepository, createPrismaClient, createPrismaForecastRepository, createProviderRoutingRepository, createReplayProviderPolicyRepository, createSettlementPipelineService, DEFAULT_REPLAY_PROVIDER_POLICIES, fitLeagueDixonColesParameters, readSettingsEnv, type PrismaClient } from "@bet-stats/database";
 import { ForecastOrchestrator, displayTimeZone } from "@bet-stats/domain";
-import { ApiFootballClient, FootballDataOrgClient, type FixtureProvider, type ResultProvider, type StandingsProvider } from "@bet-stats/football-data";
+import { ApiFootballClient, ApiFootballProviderError, FootballDataOrgClient, type FixtureProvider, type ResultProvider, type StandingsProvider } from "@bet-stats/football-data";
 import { runReplayFixtureJob } from "./jobs/fixtures.js";
 import { runReplayResultJob } from "./jobs/results.js";
 import { runReplayStandingsJob } from "./jobs/standings.js";
@@ -36,16 +36,20 @@ export async function scheduleFixtureEnrichment(input: { fixtureId: string; kick
 
 type ReplayProvider = FixtureProvider & Pick<ResultProvider, "fetchCompetitionResults" | "fetchCompletedResults"> & Pick<StandingsProvider, "fetchCompetitionStandings" | "fetchStandings">;
 
-export function createLiveProviderFactories(input: { footballDataApiToken: string; apiFootballApiKey: string }) {
+/** Without its optional key API-Football behaves like an unavailable provider, so a route ends as limited instead of crashing. */
+export function createLiveProviderFactories(input: { footballDataApiToken: string; apiFootballApiKey?: string | undefined }) {
   return {
     "football-data.org": () => new FootballDataOrgClient({ apiToken: input.footballDataApiToken }),
-    "api-football": () => new ApiFootballClient({ apiKey: input.apiFootballApiKey }),
+    "api-football": () => {
+      if (!input.apiFootballApiKey) throw new ApiFootballProviderError("PROVIDER_UNAVAILABLE", "fallback");
+      return new ApiFootballClient({ apiKey: input.apiFootballApiKey });
+    },
   } as const;
 }
 type ProviderFactories = ReturnType<typeof createLiveProviderFactories>;
-export function resolveReplayProviderFactories(input: { footballDataApiToken: string; apiFootballApiKey: string; providerFactories?: ProviderFactories }): ProviderFactories { return input.providerFactories ?? createLiveProviderFactories(input); }
+export function resolveReplayProviderFactories(input: { footballDataApiToken: string; apiFootballApiKey?: string | undefined; providerFactories?: ProviderFactories }): ProviderFactories { return input.providerFactories ?? createLiveProviderFactories(input); }
 
-export function startReplayWorker(input: { databaseUrl: string; redisUrl: string; footballDataApiToken: string; apiFootballApiKey: string; prefix?: string; providerFactory?: () => ReplayProvider; providerFactories?: ProviderFactories; forecastSweep?: { intervalMs?: number } }) {
+export function startReplayWorker(input: { databaseUrl: string; redisUrl: string; footballDataApiToken: string; apiFootballApiKey?: string | undefined; prefix?: string; providerFactory?: () => ReplayProvider; providerFactories?: ProviderFactories; forecastSweep?: { intervalMs?: number } }) {
   const database = createPrismaClient(input.databaseUrl);
   const providerFactories = resolveReplayProviderFactories(input);
   const providerFactory = input.providerFactory ?? providerFactories["football-data.org"];
@@ -77,7 +81,7 @@ export function startReplayWorker(input: { databaseUrl: string; redisUrl: string
         return issueLineupForecastBase({ fixtureId, cutoff });
       }
     : issueLineupForecastBase;
-  const enrichmentWorker = createEnrichmentWorker({ redisUrl: input.redisUrl, ...(input.prefix ? { prefix: input.prefix } : {}), execute: createProductionEnrichmentExecutor({ database, apiFootballFactory: providerFactories["api-football"], issueLineupForecast }) });
+  const enrichmentWorker = createEnrichmentWorker({ redisUrl: input.redisUrl, ...(input.prefix ? { prefix: input.prefix } : {}), execute: createProductionEnrichmentExecutor({ database, apiFootballFactory: input.providerFactories || input.apiFootballApiKey ? providerFactories["api-football"] : undefined, issueLineupForecast }) });
   const backtestWorker = createBacktestWorker({ redisUrl: input.redisUrl, ...(input.prefix ? { prefix: input.prefix } : {}), loadPlan: backtestReceipts.findPlan as never, execute: (plan, data) => runBacktestPlan({ plan, receipts: backtestReceipts as never, orchestrator: new ForecastOrchestrator(), repository: forecastRepository, correlationId: data.correlationId, resolveDixonColes: async (window) => { const fixture = await forecastRepository.findFixture(window.fixtureId); if (!fixture) return null; return fitLeagueDixonColesParameters(database, { leagueId: fixture.leagueId, asOf: window.trainingEndsAt }); } }) });
   const reconcile = () => reconcileBacktestDelivery({ receipts: backtestReceipts, queue: backtestQueueHandle }).catch(() => undefined);
   void reconcile();
@@ -338,7 +342,8 @@ const PRODUCTION_STARTERS: WorkerRuntimeStarters = { replay: startReplayWorker, 
 
 /**
  * Starts every runtime the configuration allows. Backups, alerting and calibration read only the database and Redis, so a
- * missing provider key stops data sync alone and never the protection of the data already collected.
+ * missing football-data.org token stops data sync alone and never the protection of the data already collected. The
+ * API-Football key is optional: without it only that provider's extra data is unavailable.
  */
 export function startConfiguredRuntimes(input: {
   config: Readonly<{ DATABASE_URL?: string | undefined; REDIS_URL?: string | undefined; FOOTBALL_DATA_API_TOKEN?: string | undefined; API_FOOTBALL_API_KEY?: string | undefined }>;
@@ -352,7 +357,7 @@ export function startConfiguredRuntimes(input: {
   if (databaseUrl && redisUrl) {
     const prefix = input.env.QUEUE_PREFIX?.trim();
     const shared = { databaseUrl, redisUrl, ...(prefix ? { prefix } : {}) };
-    if (footballDataApiToken && apiFootballApiKey) add("replay", starters.replay({ databaseUrl, redisUrl, footballDataApiToken, apiFootballApiKey, forecastSweep: { intervalMs: 60_000 } }));
+    if (footballDataApiToken) add("replay", starters.replay({ databaseUrl, redisUrl, footballDataApiToken, apiFootballApiKey, forecastSweep: { intervalMs: 60_000 } }));
     add("backup", starters.backup({ databaseUrl, redisUrl, backupConfig: readBackupConfig(input.env), env: input.env }));
     add("alerts", starters.alerts({ ...shared, alertsConfig: readAlertsConfig(input.env) }));
     add("calibration", starters.calibration(shared));

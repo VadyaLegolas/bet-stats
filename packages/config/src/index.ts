@@ -15,7 +15,8 @@ const environmentSchema = z.object({
   DATABASE_URL: z.string().startsWith("postgresql://").optional(),
   REDIS_URL: z.string().startsWith("redis://").optional(),
   FOOTBALL_DATA_API_TOKEN: z.string().min(1).optional(),
-  API_FOOTBALL_API_KEY: z.string().min(1).optional(),
+  // Optional everywhere: Compose passes an unset key as an empty string, which means "absent".
+  API_FOOTBALL_API_KEY: z.string().optional().transform((value) => value?.trim() || undefined),
   FORECAST_MODEL_VERSION: z.enum(MODEL_VERSIONS).default(DEFAULT_FORECAST_MODEL_VERSION),
 }).superRefine((value, context) => {
   if (value.NODE_ENV !== "production") return;
@@ -23,7 +24,7 @@ const environmentSchema = z.object({
   if (value.DATA_PROVIDER_MODE !== "live") {
     context.addIssue({ code: "custom", path: ["DATA_PROVIDER_MODE"], message: "must be live in production" });
   }
-  for (const key of ["DATABASE_URL", "REDIS_URL", "FOOTBALL_DATA_API_TOKEN", "API_FOOTBALL_API_KEY"] as const) {
+  for (const key of ["DATABASE_URL", "REDIS_URL", "FOOTBALL_DATA_API_TOKEN"] as const) {
     if (!value[key]) {
       context.addIssue({ code: "custom", path: [key], message: "is required in production" });
     }

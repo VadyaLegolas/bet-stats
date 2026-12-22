@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { readAlertsConfig, readBackupConfig, readServerConfig, resolveForecastModelSelection, DEFAULT_BACKUP_DRILL_INTERVAL_HOURS, type AlertConfig, type BackupConfig } from "@bet-stats/config";
+import { readAlertsConfig, readBackupConfig, readServerConfig, readTelegramConfig, resolveForecastModelSelection, DEFAULT_BACKUP_DRILL_INTERVAL_HOURS, type AlertConfig, type BackupConfig, type TelegramConfig } from "@bet-stats/config";
 import { createPrismaBacktestReceiptRepository, createPrismaClient, createPrismaForecastRepository, createProviderRoutingRepository, createReplayProviderPolicyRepository, createSettlementPipelineService, DEFAULT_REPLAY_PROVIDER_POLICIES, fitLeagueDixonColesParameters, type PrismaClient } from "@bet-stats/database";
 import { ForecastOrchestrator } from "@bet-stats/domain";
 import { ApiFootballClient, FootballDataOrgClient, type FixtureProvider, type ResultProvider, type StandingsProvider } from "@bet-stats/football-data";
@@ -22,6 +22,10 @@ import { Redis } from "ioredis";
 import { createDurableProviderCircuitRegistry } from "./resilience/circuits.js";
 import { DEFAULT_ALERTS_TICK_MS, scheduleAlertingTick, type BucketReader, type DeadLetterInspector } from "./jobs/alerts.js";
 import { scheduleDeliveryProbe } from "./jobs/delivery-probe.js";
+import { loadUpcomingMatches, pollTelegram } from "./jobs/telegram-bot.js";
+import { createSiteApi } from "./jobs/telegram-sections.js";
+import { createActions, createSiteWriter } from "./jobs/telegram-actions.js";
+import { callTelegram, loadTelegramCandidates, notifyCandidates, scheduleTelegramTick, sendTelegramDocument, sendTelegramMessage } from "./jobs/telegram-candidates.js";
 import { calibrationIdentities, calibrationQueue, createCalibrationQueue, createCalibrationWorker, runCalibrationJob, scheduleCalibrationTick, type CalibrationJobData, type CalibrationQueue } from "./jobs/calibration.js";
 
 export { createSyncWorkers } from "./queues/index.js";
@@ -261,6 +265,44 @@ export function startCalibrationRuntime(input: {
   };
 }
 
+/** Sends new value candidates to Telegram and answers team forecast requests from the same chat. What was sent is remembered in Redis for a week: losing it only repeats a message. */
+export function startTelegramRuntime(input: { databaseUrl: string; redisUrl: string; prefix?: string; telegramConfig: TelegramConfig; timeZone: string; env?: NodeJS.ProcessEnv }) {
+  const database = createPrismaClient(input.databaseUrl);
+  const redis = new Redis(input.redisUrl, { maxRetriesPerRequest: null });
+  const key = (value: string) => `${input.prefix ?? "bet-stats"}:telegram:sent:${value}`;
+  const store = {
+    claim: async (value: string) => (await redis.set(key(value), "1", "EX", 7 * 86_400, "NX")) === "OK",
+    release: async (value: string) => { await redis.del(key(value)); },
+  };
+  const scheduler = scheduleTelegramTick({
+    intervalMs: 60_000,
+    run: async () => {
+      const sent = await notifyCandidates({ candidates: await loadTelegramCandidates(database, new Date()), store, send: (text) => sendTelegramMessage(input.telegramConfig, text), timeZone: input.timeZone });
+      if (sent > 0) console.info(JSON.stringify({ event: "telegram.candidates_sent", count: sent }));
+    },
+    onError: (error) => console.error(JSON.stringify({ event: "telegram.tick_failed", error: error instanceof Error ? error.message : "UNKNOWN" })),
+  });
+  const controller = new AbortController();
+  const api = createSiteApi(input.env ?? {});
+  const matches = () => loadUpcomingMatches(database, new Date());
+  const actions = createActions({
+    api, ...createSiteWriter(input.env ?? {}), timeZone: input.timeZone,
+    matchTitle: async (fixtureId) => {
+      const match = (await matches()).find((entry) => entry.fixtureId === fixtureId);
+      return match ? `${match.homeTeam} — ${match.awayTeam}` : null;
+    },
+  });
+  void pollTelegram({
+    sendDocument: (name, content) => sendTelegramDocument(input.telegramConfig, name, content),
+    call: (method, body) => callTelegram(input.telegramConfig, method, body, fetch, controller.signal),
+    context: { chatId: input.telegramConfig.chatId, matches, timeZone: input.timeZone, api, actions },
+    signal: controller.signal,
+    onError: (error) => console.error(JSON.stringify({ event: "telegram.poll_failed", error: error instanceof Error ? error.message : "UNKNOWN" })),
+  });
+  console.info(JSON.stringify({ event: "telegram.armed" }));
+  return { async close() { controller.abort(); scheduler.close(); redis.disconnect(); await database.$disconnect(); } };
+}
+
 type RuntimeHandle = Readonly<{ close(): unknown }> | undefined;
 
 export interface WorkerRuntimeStarters {
@@ -269,9 +311,10 @@ export interface WorkerRuntimeStarters {
   alerts(input: Parameters<typeof startAlertingRuntime>[0]): RuntimeHandle;
   calibration(input: Parameters<typeof startCalibrationRuntime>[0]): RuntimeHandle;
   experimentalForecasts(input: Parameters<typeof startExperimentalForecasts>[0]): RuntimeHandle;
+  telegram(input: Parameters<typeof startTelegramRuntime>[0]): RuntimeHandle;
 }
 
-const PRODUCTION_STARTERS: WorkerRuntimeStarters = { replay: startReplayWorker, backup: startBackupRuntime, alerts: startAlertingRuntime, calibration: startCalibrationRuntime, experimentalForecasts: startExperimentalForecasts };
+const PRODUCTION_STARTERS: WorkerRuntimeStarters = { replay: startReplayWorker, backup: startBackupRuntime, alerts: startAlertingRuntime, calibration: startCalibrationRuntime, experimentalForecasts: startExperimentalForecasts, telegram: startTelegramRuntime };
 
 /**
  * Starts every runtime the configuration allows. Backups, alerting and calibration read only the database and Redis, so a
@@ -293,6 +336,8 @@ export function startConfiguredRuntimes(input: {
     add("backup", starters.backup({ databaseUrl, redisUrl, backupConfig: readBackupConfig(input.env) }));
     add("alerts", starters.alerts({ ...shared, alertsConfig: readAlertsConfig(input.env) }));
     add("calibration", starters.calibration(shared));
+    const telegramConfig = readTelegramConfig(input.env);
+    if (telegramConfig) add("telegram", starters.telegram({ ...shared, telegramConfig, timeZone: input.env.DISPLAY_TIME_ZONE?.trim() || "Europe/Warsaw", env: input.env }));
   }
   if (databaseUrl && input.env.STRENGTH_FORECASTS_ENABLED === "true") {
     // An experimental extra must never stop backups or leave the runtimes above half started.

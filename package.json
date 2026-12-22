@@ -14,6 +14,8 @@
     "lint": "turbo run lint",
     "test": "vitest run --project unit && pnpm --filter @bet-stats/web test",
     "model:compare": "node scripts/model-comparison.mjs",
+    "model:market": "pnpm --filter @bet-stats/domain --filter @bet-stats/database build && node scripts/market-check/run.ts",
+    "report:clv": "pnpm --filter @bet-stats/database build && node --env-file-if-exists=.env scripts/market-check/clv.ts",
     "model:strength": "pnpm --filter @bet-stats/domain --filter @bet-stats/database build && node scripts/strength-experiment/run.ts",
     "test:e2e": "playwright test",
     "test:integration": "vitest run --project integration",

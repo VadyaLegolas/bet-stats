@@ -81,7 +81,7 @@ function fromDraft(match: Match, model: ModelId, draft: ForecastDraft): Predicti
  * V1 and V2 over `seasons`. Earlier seasons listed in `warmUp` are replayed as well, only to give V2 the past forecasts
  * its rho is fitted on. With `fullHistory` the evidence spans every past season instead of the current one.
  */
-export function predictProductModels(input: { matches: readonly Match[]; seasons: readonly string[]; warmUp: readonly string[]; fullHistory: boolean }): Prediction[] {
+export function predictProductModels(input: { matches: readonly Match[]; seasons: readonly string[]; warmUp: readonly string[]; fullHistory: boolean; onDraft?: (match: Match, model: ModelId, draft: ForecastDraft) => void }): Prediction[] {
   const suffix = input.fullHistory ? "-full-history" : "";
   const replayed = input.matches.filter((match) => input.seasons.includes(match.season) || input.warmUp.includes(match.season));
   const dates = [...new Set(replayed.map((match) => match.date))].sort();
@@ -101,7 +101,9 @@ export function predictProductModels(input: { matches: readonly Match[]; seasons
         const v1 = replayForecast(match, history);
         issued.push({ league, row: { lambdaHome: v1.expectedGoals.home, lambdaAway: v1.expectedGoals.away, homeGoals: match.homeGoals, awayGoals: match.awayGoals } });
         if (!input.seasons.includes(match.season)) continue;
-        predictions.push(fromDraft(match, `v1${suffix}` as ModelId, v1), fromDraft(match, `v2${suffix}` as ModelId, replayForecast(match, history, rho)));
+        const v2 = replayForecast(match, history, rho);
+        input.onDraft?.(match, `v2${suffix}` as ModelId, v2);
+        predictions.push(fromDraft(match, `v1${suffix}` as ModelId, v1), fromDraft(match, `v2${suffix}` as ModelId, v2));
       }
     }
     // Added after the date is complete: a forecast of D never trains on D.

@@ -201,6 +201,7 @@ describe("backups read model (five-state, computed at read time)", () => {
       backupVerificationReceipt: {
         findFirst: vi.fn(async () => ({ overall: "VERIFIED", completedAt: new Date("2026-09-19T12:00:00.000Z"), restoreDurationMs: 9_000, containerCleanup: "REMOVED", checks: {} })),
       },
+      operatorSetting: { findMany: vi.fn(async () => []) },
     } as never;
 
     const rows = await createPrismaOperationsRepository(fakeDatabase).backups();

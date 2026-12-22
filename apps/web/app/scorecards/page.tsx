@@ -2,6 +2,7 @@ import { permanentRedirect } from "next/navigation";
 
 import { resolveCohortBounds } from "./cohort-bounds";
 import { resolveCohortIdentity } from "./cohort-identity";
+import { displayTimeZone } from "../../src/display-time-zone";
 import { ScorecardDashboard, type ScorecardViewModel } from "./scorecard-dashboard";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -27,5 +28,5 @@ export default async function ScorecardsPage({ searchParams }: { searchParams: P
   const candidateResponse = await fetchEvidence(search, "value-candidates");
   const candidates = candidateResponse.ok ? await candidateResponse.json() as Parameters<typeof ScorecardDashboard>[0]["candidates"] : { items: [], nextCursor: null, pageTotals: { count: 0, stakeUnits: "0", profitUnits: "0" }, pageTotalsByPolicy: [] };
   const cursor = first(search.cursor);
-  return <ScorecardDashboard scorecard={scorecard} candidates={candidates} {...(cursor ? { cursor } : {})} />;
+  return <ScorecardDashboard timeZone={await displayTimeZone()} scorecard={scorecard} candidates={candidates} {...(cursor ? { cursor } : {})} />;
 }

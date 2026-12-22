@@ -40,6 +40,7 @@ describe("operator gateway entry route", () => {
     ["", "/internal/operations"],
     ["?to=journal", "/internal/journal"],
     ["?to=bets", "/internal/bets"],
+    ["?to=settings", "/internal/settings"],
     ["?to=ai", "/internal/ai-review"],
     ["?to=https://example.test/", "/internal/operations"],
     ["?to=constructor", "/internal/operations"],

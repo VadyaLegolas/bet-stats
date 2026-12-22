@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BetRecord } from "@bet-stats/domain/bets";
 
-import { closingText, expectedPayout, filterByPeriod, formatMoney, formatOdds, todayWarsaw, toCsv } from "./bets-model";
+import { closingText, expectedPayout, filterByPeriod, formatMoney, formatOdds, todayIn, toCsv } from "./bets-model";
 
 const bet = (patch: Partial<BetRecord>): BetRecord => ({
   id: "a", placedOn: "2026-12-13", selection: "", odds: "2.500", stake: "100.00", currency: "PLN", status: "PENDING", payout: null, closingOdds: null, ...patch,
@@ -18,7 +18,7 @@ describe("bets model", () => {
   });
 
   it("uses the Warsaw calendar day", () => {
-    expect(todayWarsaw(new Date("2026-12-12T23:30:00Z"))).toBe("2026-12-13");
+    expect(todayIn("Europe/Warsaw", new Date("2026-12-12T23:30:00Z"))).toBe("2026-12-13");
   });
 
   it("suggests stake times odds, cut to grosze", () => {

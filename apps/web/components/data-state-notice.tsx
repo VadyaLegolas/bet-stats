@@ -21,9 +21,8 @@ const stateTones: Record<FixtureDataState["state"], string> = {
   UNRESOLVED: "tone-info",
 };
 
-export function DataStateNotice({ data, compact = false }: { data: FixtureDataState; compact?: boolean }) {
+export function DataStateNotice({ data, compact = false, timeZone = "Europe/Warsaw" }: { data: FixtureDataState; compact?: boolean; timeZone?: string }) {
   const tone = stateTones[data.state] ?? stateTones.UNSUPPORTED;
-  const timeZone = process.env.DISPLAY_TIME_ZONE ?? "UTC";
 
   if (compact) {
     return (

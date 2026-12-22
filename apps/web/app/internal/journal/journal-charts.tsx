@@ -5,6 +5,7 @@
  */
 import type { JournalCurvePoint, JournalRange, JournalSeries } from "@bet-stats/domain";
 
+import { useSiteTimeZone } from "../../../components/site-time-zone";
 import { formatKickoffWarsaw } from "../../../components/time-format";
 import {
   JOURNAL_SERIES_COPY, curveCaption, curveDescription, curveMaximum, curveMinimum, curveTableCaption, curveTableRegion, signedUnits,
@@ -104,6 +105,7 @@ const COLUMNS = [
 ] as const;
 
 function CurveTable({ points, seriesName }: { points: readonly JournalCurvePoint[]; seriesName: string }) {
+  const timeZone = useSiteTimeZone();
   return (
     <details>
       <summary>{JOURNAL_SERIES_COPY.tableSummary}</summary>
@@ -120,7 +122,7 @@ function CurveTable({ points, seriesName }: { points: readonly JournalCurvePoint
               <tr key={point.index}>
                 <th scope="row">{point.index}</th>
                 <td>{point.fixtureId === null ? JOURNAL_SERIES_COPY.startPoint : `${point.homeTeam} — ${point.awayTeam}`}</td>
-                <td>{point.kickoffAt === null ? JOURNAL_SERIES_COPY.notApplicable : <time dateTime={point.kickoffAt}>{formatKickoffWarsaw(point.kickoffAt)}</time>}</td>
+                <td>{point.kickoffAt === null ? JOURNAL_SERIES_COPY.notApplicable : <time dateTime={point.kickoffAt}>{formatKickoffWarsaw(point.kickoffAt, timeZone)}</time>}</td>
                 <td>{point.bankrollUnits}</td>
                 <td>{signedUnits(point.unitResult)}</td>
                 <td>{point.drawdownUnits}</td>

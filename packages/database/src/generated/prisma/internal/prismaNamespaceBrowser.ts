@@ -111,6 +111,7 @@ export const ModelName = {
   Calibrator: 'Calibrator',
   CalibratorEvent: 'CalibratorEvent',
   Bet: 'Bet',
+  OperatorSetting: 'OperatorSetting',
   AiReview: 'AiReview'
 } as const
 
@@ -1118,6 +1119,15 @@ export const BetScalarFieldEnum = {
 } as const
 
 export type BetScalarFieldEnum = (typeof BetScalarFieldEnum)[keyof typeof BetScalarFieldEnum]
+
+
+export const OperatorSettingScalarFieldEnum = {
+  key: 'key',
+  value: 'value',
+  updatedAt: 'updatedAt'
+} as const
+
+export type OperatorSettingScalarFieldEnum = (typeof OperatorSettingScalarFieldEnum)[keyof typeof OperatorSettingScalarFieldEnum]
 
 
 export const AiReviewScalarFieldEnum = {

@@ -22,6 +22,8 @@ describe("operator gateway security", () => {
     "/internal/ai-review",
     "/internal-api/ai-review",
     "/internal/bets",
+    "/internal/settings",
+    "/internal-api/settings",
     "/internal-api/bets",
     "/internal/journal",
     "/internal-api/journal",

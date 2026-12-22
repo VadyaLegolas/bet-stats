@@ -75,8 +75,12 @@ describe("scorecards design markup", () => {
   });
 });
 
+// Nothing listens there, so the page falls back to the default time zone instead of asking a running API.
+vi.stubEnv("API_ORIGIN", "http://127.0.0.1:1");
+const methodologyMarkup = renderToStaticMarkup(await MethodologyPage());
+
 describe("methodology design markup", () => {
-  const markup = renderToStaticMarkup(createElement(MethodologyPage));
+  const markup = methodologyMarkup;
   const ids = ["inputs", "dixon-coles", "what-is-excluded", "confidence", "limitations", "evaluation", "calibration", "extended-markets", "clv", "journal", "responsible-use", "change-history"];
 
   it("promises no head-to-head minimum that the model does not apply", () => {
@@ -190,7 +194,7 @@ describe("faq design markup", () => {
   it("keeps list and definition-list semantics with step cards and ruled questions", () => {
     expect(markup).toContain('<ol class="steps-list" role="list">');
     const list = innerOf(markup, '<ol class="steps-list" role="list">', "ol");
-    expect(list.match(/<li>/g)?.length).toBe(18);
+    expect(list.match(/<li>/g)?.length).toBe(19);
     expect(markup).toContain('<dl class="faq-list">');
     const questions = innerOf(markup, '<dl class="faq-list">', "dl");
     expect(questions.match(/<dt>/g)?.length).toBe(17);
@@ -218,7 +222,7 @@ describe("faq design markup", () => {
 describe("inner pages stylesheet contract", () => {
   const raw = readFileSync(resolve(import.meta.dirname, "../../apps/web/app/globals.css"), "utf8");
   const css = raw.replace(/\/\*[\s\S]*?\*\//g, "");
-  const markup = renderScorecards({}, { ...emptyCandidates, nextCursor: "n" }, "c") + renderToStaticMarkup(createElement(MethodologyPage)) + renderToStaticMarkup(createElement(FaqPage));
+  const markup = renderScorecards({}, { ...emptyCandidates, nextCursor: "n" }, "c") + methodologyMarkup + renderToStaticMarkup(createElement(FaqPage));
 
   it("has a selector for every kpi-, card-grid--, panel--band, faq-, steps- (and page-deck, link-touch, cluster) class emitted", () => {
     const classes = new Set<string>();

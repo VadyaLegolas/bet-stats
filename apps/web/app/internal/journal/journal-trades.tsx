@@ -9,6 +9,7 @@ import type { JournalChain, JournalCommand, JournalCorrectionReason, JournalPoli
 import type { FormEvent, ReactNode, Ref } from "react";
 
 import { financialOutcomeLabel, oddsMarketLabel, selectionLabelFor } from "../../../components/enum-labels";
+import { useSiteTimeZone } from "../../../components/site-time-zone";
 import { formatCapturedWarsaw, formatKickoffWarsaw } from "../../../components/time-format";
 import { JournalChoice as Choice } from "./journal-choice";
 import type { JournalStakeChoice } from "./journal-entry-form";
@@ -279,6 +280,7 @@ interface RowProps extends ChainProps {
 }
 
 function Row({ chain, policy, row, text, correction, staleAlertId, headingRef }: RowProps) {
+  const timeZone = useSiteTimeZone();
   const chip = JOURNAL_STATUS_CHIP[row.status];
   const [outcome, result] = outcomeOf(row);
   const opened = correction.draft?.tradeId === row.tradeId ? correction.draft : null;
@@ -311,7 +313,7 @@ function Row({ chain, policy, row, text, correction, staleAlertId, headingRef }:
             <Fact label={JOURNAL_TRADES_COPY.factResult}>{result}</Fact>
           </>
         )}
-        <Fact label={JOURNAL_TRADES_COPY.factRecorded}><time dateTime={row.recordedAt}>{formatCapturedWarsaw(row.recordedAt)}</time></Fact>
+        <Fact label={JOURNAL_TRADES_COPY.factRecorded}><time dateTime={row.recordedAt}>{formatCapturedWarsaw(row.recordedAt, timeZone)}</time></Fact>
       </dl>
       {notesOf(row, chain.fixtureStatus, policy.scheduleVoidWindowHours).map((note) => <p key={note} className="journal-note">{note}</p>)}
       <RowDetails row={row} market={chain.market} />
@@ -331,6 +333,7 @@ function Row({ chain, policy, row, text, correction, staleAlertId, headingRef }:
 }
 
 function Chain({ chain, policy, correction, staleAlertId, headingRef, resultRef }: ChainProps & { readonly resultRef: JournalCorrectionState["resultRef"] }) {
+  const timeZone = useSiteTimeZone();
   const text: ChainText = {
     match: `${chain.homeTeam} — ${chain.awayTeam}`,
     pick: `${oddsMarketLabel(chain.market)}, ${selectionLabelFor(chain.market, chain.selection)}`,
@@ -339,7 +342,7 @@ function Chain({ chain, policy, correction, staleAlertId, headingRef, resultRef 
   return (
     <li className="panel panel--grid journal-chain">
       <h3><a href={`/fixtures/${encodeURIComponent(chain.fixtureId)}`}>{text.match}</a></h3>
-      <p>{`${chain.competition} · `}<time dateTime={chain.kickoffAt}>{formatKickoffWarsaw(chain.kickoffAt)}</time></p>
+      <p>{`${chain.competition} · `}<time dateTime={chain.kickoffAt}>{formatKickoffWarsaw(chain.kickoffAt, timeZone)}</time></p>
       <p className="journal-pick">{`${oddsMarketLabel(chain.market)} · ${selectionLabelFor(chain.market, chain.selection)}`}</p>
       <ol className="journal-rows">
         {chain.rows.map((row) => (

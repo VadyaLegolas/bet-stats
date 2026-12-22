@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 
-import { nextTheme, persistTheme, resolveTheme, setThemeAttribute, type Theme } from "./theme";
+import { nextTheme, persistTheme, resolveTheme, setThemeAttribute, subscribeTheme, type Theme } from "./theme";
 
 /* Hydration-safe: the server render uses useEffect (a no-op there, and it keeps
    react-dom/server quiet), the browser bundle gets the pre-paint useLayoutEffect. */
@@ -33,6 +33,7 @@ export function ThemeToggle() {
     const current = resolveTheme();
     setThemeAttribute(current);
     setTheme(current);
+    return subscribeTheme(() => setTheme(resolveTheme()));
   }, []);
 
   const toggle = () => {

@@ -368,7 +368,7 @@ describe("JournalView: page states (D-19, D-24)", () => {
     expect(markup).toContain(NOTICE);
     expect(markup).toContain("state-notice tone-info");
     expect(markup).toContain(DISCLOSURE);
-    expect(markup).toContain("Europe/Warsaw");
+    expect(markup).toContain("время в часовом поясе сайта");
   });
 
   it.each(FIVE_STATES)("raises an alert only when the journal is unavailable: %s", (label, view) => {

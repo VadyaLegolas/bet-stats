@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { BadRequestException, Injectable, NotFoundException, Optional, type OnModuleDestroy } from "@nestjs/common";
 import { DEFAULT_BACKUP_DRILL_INTERVAL_HOURS, DEFAULT_BACKUP_RETENTION_COUNT, readAlertsConfig, readBackupConfig, redactSecrets } from "@bet-stats/config";
-import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
+import { createPrismaClient, readSettingsEnv, type PrismaClient } from "@bet-stats/database";
 import { Queue } from "bullmq";
 
 import { answers, createRedisPing, type Ping } from "../health/dependency-probe.js";
@@ -280,7 +280,7 @@ export function createPrismaOperationsRepository(database: PrismaClient, clock =
     async backups() {
       // Explicit selects on closed scalars only — raw rows, metadata and logs
       // never cross the boundary (Phase 06 projection discipline, T-08-13).
-      const config = readBackupConfig(process.env);
+      const config = readBackupConfig(await readSettingsEnv(database, process.env));
       const [lastSuccess, lastReceipt] = await Promise.all([
         database.backupRun.findFirst({ where: { status: "SUCCEEDED" }, orderBy: [{ completedAt: "desc" }, { id: "desc" }], select: { fileName: true, byteSize: true, sha256: true, durationMs: true, completedAt: true, status: true, offsiteStatus: true } }),
         database.backupVerificationReceipt.findFirst({ orderBy: [{ completedAt: "desc" }, { id: "desc" }], select: { overall: true, completedAt: true, restoreDurationMs: true, containerCleanup: true, checks: true } }),

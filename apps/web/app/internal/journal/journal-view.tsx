@@ -5,6 +5,7 @@
 import type { JournalResponse } from "@bet-stats/domain";
 
 import { RiskDisclosure } from "../../../components/risk-disclosure";
+import { useSiteTimeZone } from "../../../components/site-time-zone";
 import { formatCapturedWarsaw } from "../../../components/time-format";
 import { JournalEntryForm, type JournalEntryState } from "./journal-entry-form";
 import { JOURNAL_COPY, JOURNAL_SERIES_COPY } from "./journal-labels";
@@ -40,11 +41,12 @@ function Unavailable({ onRetry }: { onRetry: () => void }) {
 }
 
 function StaleAlert({ generatedAt }: { generatedAt: string }) {
+  const timeZone = useSiteTimeZone();
   return (
     <div id={STALE_ALERT_ID} className="state-notice tone-warning" role="alert">
       <p>
         {JOURNAL_COPY.staleBeforeTime}
-        <time dateTime={generatedAt}>{formatCapturedWarsaw(generatedAt)}</time>
+        <time dateTime={generatedAt}>{formatCapturedWarsaw(generatedAt, timeZone)}</time>
         {JOURNAL_COPY.staleAfterTime}
       </p>
     </div>

@@ -184,7 +184,7 @@ export function createActions(deps: ActionDeps): Actions {
     return reply([`Расписание: ${fixtures.ok ? "обновлено" : `не обновилось (${fixtures.code})`}`, `Результаты: ${results.ok ? "обновлены" : `не обновились (${results.code})`}`].join("\n"), [button("📅 Матчи", "m:matches")]);
   }
 
-  const operator = createOperator({ api: deps.api, write: deps.write, timeZone: deps.timeZone, now, confirm });
+  const operator = createOperator({ api: deps.api, write: deps.write, get timeZone() { return deps.timeZone; }, now, confirm });
 
   async function press(data: string): Promise<TelegramReply | null> {
     const [kind, first = "", second = ""] = data.split(":");

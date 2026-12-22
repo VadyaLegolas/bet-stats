@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { readBackupConfig } from "@bet-stats/config";
 
@@ -548,6 +548,34 @@ describe("drill tick scheduler", () => {
     expect(enqueued).toEqual([{ trigger: "SCHEDULED" }, { trigger: "SCHEDULED" }]);
     expect(jobIds[1]).toBe(jobIds[0]);
     expect(delays).toEqual([1_000, 1_000, 1_000]);
+    scheduler.close();
+  });
+
+  it("asks a changeable interval again every few minutes and drills as soon as a shorter one is due", async () => {
+    const now = new Date("2026-10-22T12:00:00.000Z");
+    const delays: number[] = [];
+    let callback: (() => void) | undefined;
+    let hours = 168;
+    const enqueue = vi.fn(async () => undefined);
+    const settle = async () => { for (let turn = 0; turn < 4; turn += 1) await new Promise((resolve) => setImmediate(resolve)); };
+    const scheduler = scheduleDrillTick({
+      database: fakeReceiptDatabase(async () => ({ completedAt: new Date("2026-10-20T12:00:00.000Z") })),
+      enqueue, now: () => now, intervalMs: async () => hours * 3_600_000,
+      setTimeout: (next, delay) => { callback = next; delays.push(delay); return delays.length as never; },
+      clearTimeout: () => undefined,
+    });
+    await settle();
+    callback?.();
+    await settle();
+    expect(delays).toEqual([300_000, 300_000]);
+    expect(enqueue).not.toHaveBeenCalled();
+    hours = 24;
+    callback?.();
+    await settle();
+    expect(delays.at(-1)).toBe(0);
+    callback?.();
+    await settle();
+    expect(enqueue).toHaveBeenCalledTimes(1);
     scheduler.close();
   });
 

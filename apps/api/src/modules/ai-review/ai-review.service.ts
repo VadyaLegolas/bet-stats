@@ -5,9 +5,9 @@ import {
   BadRequestException, ConflictException, HttpException, Inject, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException, UnprocessableEntityException,
   type OnModuleDestroy,
 } from "@nestjs/common";
-import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
+import { createPrismaClient, isExperimentalModelSwitchedOff, readSettingsEnv, type PrismaClient } from "@bet-stats/database";
 import {
-  buildReviewMessages, checkPrediction, completeReviewAnswer, experimentalProbability, parseReviewAnswer, parseReviewRequest, readReviewWhy, scoreReviews, selectReviewCandidates,
+  buildReviewMessages, checkPrediction, completeReviewAnswer, displayTimeZone, experimentalProbability, parseReviewAnswer, parseReviewRequest, readReviewWhy, scoreReviews, selectReviewCandidates,
   type ReviewAnswer, type ReviewCandidate, type ReviewCheckResponse, type ReviewExperimental, type ReviewFixture, type ReviewListResponse, type ReviewReceipt, type ReviewScore,
 } from "@bet-stats/domain";
 
@@ -30,7 +30,6 @@ export interface AiReviewOptions {
   now?: () => Date;
 }
 
-const warsawDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" });
 
 @Injectable()
 export class AiReviewService implements OnModuleDestroy {
@@ -232,6 +231,7 @@ export class AiReviewService implements OnModuleDestroy {
 
   private async experimentalByFixture(ids: readonly string[]): Promise<ReadonlyMap<string, ReviewExperimental>> {
     const result = new Map<string, ReviewExperimental>();
+    if (await isExperimentalModelSwitchedOff(this.prisma)) return result;
     const fileText = await readFile(this.experimentFile, "utf8").catch(() => null);
     if (fileText === null || ids.length === 0) return result;
     const fixtures = await this.prisma.fixture.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, kickoffUtc: true, status: true } });
@@ -246,7 +246,8 @@ export class AiReviewService implements OnModuleDestroy {
   /** Matches of the period that have not started, with the latest issued forecast and the latest receipt per outcome. */
   private async loadFixtures(from: string, to: string): Promise<readonly ReviewFixture[]> {
     const now = this.now();
-    // The period is in Warsaw days; the query is widened by a day and filtered by the local date below.
+    const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: displayTimeZone(await readSettingsEnv(this.prisma, process.env)), year: "numeric", month: "2-digit", day: "2-digit" });
+    // The period is in days of the site time zone; the query is widened by a day and filtered by the local date below.
     const fixtures = (await this.prisma.fixture.findMany({
       where: {
         status: "SCHEDULED",
@@ -255,7 +256,7 @@ export class AiReviewService implements OnModuleDestroy {
       include: { homeTeam: true, awayTeam: true, league: true },
       orderBy: { kickoffUtc: "asc" },
     })).filter((fixture) => {
-      const day = warsawDay.format(fixture.kickoffUtc);
+      const day = localDay.format(fixture.kickoffUtc);
       return day >= from && day <= to;
     });
     const ids = fixtures.map((fixture) => fixture.id);

@@ -4,16 +4,17 @@ import { useEffect, useRef, useState } from "react";
 
 import { buildBetStats, type BetRecord } from "@bet-stats/domain/bets";
 
+import { useSiteTimeZone } from "../../../components/site-time-zone";
 import { BetsCharts } from "./bets-charts";
 import { BetForm } from "./bets-form";
 import { BetsHistory } from "./bets-history";
-import { PERIODS, filterByPeriod, formatMoney, formatPercent, loadBets, moneyTone, todayWarsaw, toCsv, writeBet, type Period } from "./bets-model";
+import { PERIODS, filterByPeriod, formatMoney, formatPercent, loadBets, moneyTone, todayIn, toCsv, writeBet, type Period } from "./bets-model";
 
-function download(bets: readonly BetRecord[]) {
+function download(bets: readonly BetRecord[], today: string) {
   const url = URL.createObjectURL(new Blob([toCsv(bets)], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `stavki-${todayWarsaw()}.csv`;
+  link.download = `stavki-${today}.csv`;
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -25,6 +26,7 @@ export function BetsClient() {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const busy = useRef(false);
+  const today = todayIn(useSiteTimeZone());
 
   const reload = () => void loadBets().then((data) => setBets(data?.bets ?? null));
   useEffect(reload, []);
@@ -54,14 +56,14 @@ export function BetsClient() {
     );
   }
 
-  const inPeriod = filterByPeriod(bets, period, todayWarsaw());
+  const inPeriod = filterByPeriod(bets, period, today);
   const stats = buildBetStats(inPeriod);
 
   return (
     <div className="bets">
       <div className="bets-head">
         <h1>Мои ставки</h1>
-        {bets.length > 0 && <button type="button" className="bets-quiet" onClick={() => download(inPeriod)}>Скачать CSV</button>}
+        {bets.length > 0 && <button type="button" className="bets-quiet" onClick={() => download(inPeriod, today)}>Скачать CSV</button>}
       </div>
 
       <div className="bets-toggle" role="group" aria-label="Период">

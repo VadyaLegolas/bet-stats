@@ -439,7 +439,7 @@ describe("ScannerView states", () => {
       expect(markup).toContain(`<p class="page-deck">${SCANNER_TOP_LINE}</p>`);
       expect(markup).toContain("Кандидаты value — это оценка модели, а не рекомендация и не обещание прибыли.");
       expect(markup).toContain('<h1 class="page-title">Сканер value</h1>');
-      expect(markup).toContain("Время указано по Europe/Warsaw.");
+      expect(markup).toContain("Время указано в часовом поясе сайта.");
     }
   });
 

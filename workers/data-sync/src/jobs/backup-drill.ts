@@ -557,6 +557,8 @@ export type DrillTickScheduler = Readonly<{ close(): void; refresh(): Promise<vo
  * run(), so intervals above ~596h (up to the validated 8760h max) never
  * drill early (WR-02). Structural copy of scheduleBackupTick.
  */
+const INTERVAL_RECHECK_MS = 5 * 60_000;
+
 export function scheduleDrillTick(input: {
   database: Pick<PrismaClient, "backupVerificationReceipt">;
   enqueue: (data: BackupJobData, opts?: BackupJobEnqueueOpts) => Promise<unknown>;
@@ -566,12 +568,15 @@ export function scheduleDrillTick(input: {
   onError?: (error: unknown) => void;
   idlePollMs?: number;
   retryMs?: number;
-  intervalMs?: number;
+  /** A function is asked again at least every few minutes, so a shorter interval applies without a restart. */
+  intervalMs?: number | (() => Promise<number>);
 }): DrillTickScheduler {
   const now = input.now ?? (() => new Date());
   const setTimer = input.setTimeout ?? setTimeout;
   const clearTimer = input.clearTimeout ?? clearTimeout;
-  const intervalMs = input.intervalMs ?? DRILL_INTERVAL_MS;
+  const interval = input.intervalMs ?? DRILL_INTERVAL_MS;
+  const maxDelay = typeof interval === "number" ? MAX_TIMER_DELAY : INTERVAL_RECHECK_MS;
+  let intervalMs = typeof interval === "number" ? interval : DRILL_INTERVAL_MS;
   const pendingPollMs = input.idlePollMs ?? 1_000;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
@@ -581,6 +586,7 @@ export function scheduleDrillTick(input: {
     if (closed) return;
     if (timer) clearTimer(timer);
     try {
+      if (typeof interval === "function") intervalMs = await interval();
       const row = await input.database.backupVerificationReceipt.findFirst({ orderBy: { completedAt: "desc" }, select: { completedAt: true } });
       if (closed) return;
       const anchorMs = row?.completedAt?.getTime();
@@ -593,8 +599,8 @@ export function scheduleDrillTick(input: {
       }
       // WR-02: a capped delay re-arms arm() to recompute the remaining delay
       // instead of run() — an interval above ~596h must never drill early.
-      const capped = rawDelay > MAX_TIMER_DELAY;
-      timer = setTimer(() => { void (capped ? arm() : run().catch(input.onError)); }, Math.min(MAX_TIMER_DELAY, rawDelay));
+      const capped = rawDelay > maxDelay;
+      timer = setTimer(() => { void (capped ? arm() : run().catch(input.onError)); }, Math.min(maxDelay, rawDelay));
     } catch (error) {
       input.onError?.(error);
       if (!closed) timer = setTimer(() => { void arm(); }, input.retryMs ?? 1_000);

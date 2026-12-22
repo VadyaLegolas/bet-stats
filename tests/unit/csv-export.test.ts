@@ -23,6 +23,14 @@ describe("tradesCsv", () => {
 });
 
 describe("forecastsCsv", () => {
+  it("leaves out a snapshot that stored no 1X2 probabilities", () => {
+    const csv = forecastsCsv([{
+      kickoffAt: new Date("2026-10-18T15:00:00.000Z"), competition: "League", homeTeam: "Home", awayTeam: "Away", kind: "INITIAL", modelVersion: "poisson-v1", cutoff: new Date("2026-10-18T00:00:00.000Z"),
+      probabilities: {}, homeGoals: null, awayGoals: null,
+    }]);
+    expect(csv.split("\r\n")).toHaveLength(2);
+  });
+
   it("writes probabilities in fixed columns and leaves unknown results empty", () => {
     const csv = forecastsCsv([{
       kickoffAt: new Date("2026-12-19T15:00:00.000Z"), competition: "La Liga", homeTeam: "A", awayTeam: "B", kind: "INITIAL", modelVersion: "poisson-ensemble-v1", cutoff: new Date("2026-12-18T00:00:00.000Z"),

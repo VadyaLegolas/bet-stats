@@ -21,9 +21,23 @@ export async function resolveEndpointCandidateMappings<T>(input: {
   resolveMapping: (leagueId: string, seasonId: string, provider: string) => Promise<T>;
 }): Promise<{ route: ProviderRoute; mappings: readonly T[] }> {
   const route = createProviderRoute({ competition: input.competition, season: input.season, endpoint: input.endpoint });
+  const candidates: ProviderRoute["candidates"][number][] = [];
   const mappings: T[] = [];
-  for (const provider of route.candidates) mappings.push(await input.resolveMapping(input.leagueId, input.seasonId, provider));
-  return { route, mappings };
+  for (const [ordinal, provider] of route.candidates.entries()) {
+    try {
+      mappings.push(await input.resolveMapping(input.leagueId, input.seasonId, provider));
+      candidates.push(provider);
+    } catch (error) {
+      // Only an unmapped fallback is optional; an unmapped primary and ambiguous or invalid mappings fail closed.
+      if (ordinal === 0 || !isMissingMapping(error)) throw error;
+    }
+  }
+  // The route receipt is built from these candidates, so it must list only providers that can be called.
+  return { route: { ...route, candidates }, mappings };
+}
+
+function isMissingMapping(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "PROVIDER_MAPPING_MISSING";
 }
 
 export type RuntimeExternalMapping = { provider: string; leagueExternalId: string; seasonExternalId: string; apiFootballLeagueId: number | null; apiFootballSeason: number | null };

@@ -162,7 +162,7 @@ describe("operator gateway deployment topology", () => {
     const example = readFileSync(`${repositoryRoot}/.env.example`, "utf8");
 
     expect(example).toMatch(/^DATABASE_URL=postgresql:\/\//m);
-    // Commented out: an empty value fails readServerConfig even outside production.
+    // Commented out: the key is optional.
     expect(example).toMatch(/^# API_FOOTBALL_API_KEY=\r?$/m);
     expect(example).toMatch(/^ELIGIBILITY_ALLOWED_REGIONS=\r?$/m);
     expect(example).toMatch(/^ELIGIBILITY_REGION=\r?$/m);

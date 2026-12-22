@@ -16,6 +16,7 @@ const harness = vi.hoisted(() => ({
   leagueFindManyArgs: [] as Array<Record<string, unknown> | null>,
   leagueRows: null as Array<Record<string, unknown>> | null,
   seasonRefs: [] as Array<Record<string, unknown>>,
+  historyTeams: [] as Array<{ id: string; normalizedName: string }>,
   teamRefs: [] as Array<Record<string, unknown>>,
   fixtureRefs: [] as Array<Record<string, unknown>>,
   fixtures: [] as Array<Record<string, unknown>>,
@@ -160,6 +161,7 @@ function createFakeDb() {
       },
     },
     team: {
+      findFirst: async ({ where }: { where: { normalizedName: string } }) => harness.historyTeams.find((team) => team.normalizedName === where.normalizedName) ?? null,
       create: async ({ data }: { data: Record<string, unknown> }) => ({ id: `team-${harness.teamRefs.length}`, ...data }),
     },
     fixtureExternalRef: {
@@ -248,6 +250,7 @@ function resetHarness(options: { maxObservedRows?: Array<{ observedAt: Date | nu
   harness.capability = { ...CAPABILITY_ROW, verifiedAt: new Date(CAPABILITY_ROW.verifiedAt), expiresAt: null };
   harness.seasonRefs = [{ ...SEASON_REF_ROW }];
   harness.teamRefs = [{ ...TEAM_REF_HOME }, { ...TEAM_REF_AWAY }];
+  harness.historyTeams = [];
   harness.fixtureRefs = [];
   harness.fixtures = [];
   harness.receipts = [];
@@ -310,6 +313,17 @@ describe("fixtures live sync (emulated db)", () => {
     await new FixturesSyncService().sync({});
 
     expect(harness.fixtures[0]).toMatchObject({ status: expected, kickoffUtc: new Date(UNCHANGED_FIXTURE.kickoffUtc) });
+  }, 30_000);
+
+  it("gives a returning club the team its past seasons were imported under", async () => {
+    resetHarness();
+    harness.teamRefs = [{ ...TEAM_REF_AWAY }];
+    harness.historyTeams = [{ id: "history-en-1-arsenal", normalizedName: UNCHANGED_FIXTURE.homeTeamName.toLowerCase() }];
+    harness.fetchImpl = async () => [UNCHANGED_FIXTURE];
+
+    await new FixturesSyncService().sync({});
+
+    expect(harness.teamRefs.find((row) => row.externalId === UNCHANGED_FIXTURE.homeTeamExternalId)).toMatchObject({ teamId: "history-en-1-arsenal" });
   }, 30_000);
 
   it("records a route receipt, a SUCCEEDED attempt and a linked observation on a synced league", async () => {

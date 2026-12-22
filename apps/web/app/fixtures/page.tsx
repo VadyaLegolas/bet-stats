@@ -2,6 +2,7 @@ import type { ExperimentalListItem } from "@bet-stats/domain";
 import Link from "next/link";
 import { ExperimentalLine, ExperimentalListNotice } from "./experimental-list";
 import { loadExperimentalList } from "./experimental-list-loader";
+import { loadMarketOutcomes, MarketLine, type MarketOutcome } from "./market-line";
 import { DateRangeFilter } from "../../components/date-range-filter";
 import { DataStateNotice, type FixtureDataState } from "../../components/data-state-notice";
 import { ProviderStateNotice, type ProviderState } from "../../components/provider-state-notice";
@@ -70,8 +71,9 @@ export function FixtureForecastLine({ forecast, caption }: { forecast?: { kind?:
 /** Одна строка списка матчей: соревнование и время слева, ссылка на матч, блок вероятностей
  * и справа статус, значок LIVE и компактные отметки состояния данных. Значок value здесь
  * намеренно не выводится: у API нет такого признака для матча без введённых коэффициентов. */
-export function FixtureRow({ fixture, returnTo, timeZone, experimental }: { fixture: Fixture; returnTo: string; timeZone: string; experimental?: ExperimentalListItem | undefined }) {
+export function FixtureRow({ fixture, returnTo, timeZone, experimental, market }: { fixture: Fixture; returnTo: string; timeZone: string; experimental?: ExperimentalListItem | undefined; market?: MarketOutcome | undefined }) {
   const experimentalValues = forecastPercentages(experimental?.oneXTwo);
+  const marketValues = forecastPercentages(market);
   return (
     <li className="fixture-row">
       <div className="fixture-row-when">
@@ -85,10 +87,11 @@ export function FixtureRow({ fixture, returnTo, timeZone, experimental }: { fixt
           {fixture.teams.home.name} <span className="fixture-vs">против</span> {fixture.teams.away.name}
         </Link>
       </h3>
-      {experimental && experimentalValues ? (
+      {(experimental && experimentalValues) || market !== undefined ? (
         <div className="fixture-row-probs">
           <FixtureForecastLine forecast={fixture.forecast} caption="Приложение" />
-          <ExperimentalLine values={[experimentalValues.home, experimentalValues.draw, experimentalValues.away]} leagueMissingResults={experimental.leagueMissingResults} />
+          {experimental && experimentalValues ? <ExperimentalLine values={[experimentalValues.home, experimentalValues.draw, experimentalValues.away]} leagueMissingResults={experimental.leagueMissingResults} /> : null}
+          {market !== undefined ? <MarketLine values={marketValues && [marketValues.home, marketValues.draw, marketValues.away]} sourceLabel={market?.sourceLabel} /> : null}
         </div>
       ) : (
         <FixtureForecastLine forecast={fixture.forecast} />
@@ -162,7 +165,9 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
   const timeZone = process.env.DISPLAY_TIME_ZONE ?? "UTC";
   const [leagues, autoSync] = await Promise.all([loadLeagues(), Promise.resolve(process.env.FIXTURES_AUTO_SYNC === "true")]);
   // Свежая отметка на каждый вызов: guard API отклоняет решения старше часа.
-  const experimentalRequest = loadExperimentalList({ apiOrigin: process.env.API_ORIGIN ?? "http://127.0.0.1:3001", headers: { "x-eligibility-region": process.env.ELIGIBILITY_REGION ?? "", "x-age-acknowledged": process.env.ELIGIBILITY_AGE_ACKNOWLEDGED ?? "", "x-eligibility-checked-at": process.env.ELIGIBILITY_CHECKED_AT || new Date().toISOString() } });
+  const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:3001";
+  const headers = { "x-eligibility-region": process.env.ELIGIBILITY_REGION ?? "", "x-age-acknowledged": process.env.ELIGIBILITY_AGE_ACKNOWLEDGED ?? "", "x-eligibility-checked-at": process.env.ELIGIBILITY_CHECKED_AT || new Date().toISOString() };
+  const experimentalRequest = loadExperimentalList({ apiOrigin, headers });
   let result: Result;
   try {
     result = await load(search);
@@ -195,7 +200,7 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
     groups.set(label, [...(groups.get(label) ?? []), fixture]);
   }
 
-  const experimental = await experimentalRequest;
+  const [experimental, markets] = await Promise.all([experimentalRequest, loadMarketOutcomes({ apiOrigin, headers, range: result.range })]);
   const experimentalById = new Map(experimental.state === "AVAILABLE" ? experimental.items.map((item) => [item.fixtureId, item]) : []);
   const experimentalShown = result.items.filter((fixture) => experimentalById.has(fixture.id)).length;
 
@@ -227,7 +232,7 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
             <h2 className="date-group-heading">{label}</h2>
             <ul className="fixture-list">
               {fixtures.map((fixture) => (
-                <FixtureRow key={fixture.id} fixture={fixture} returnTo={returnTo} timeZone={timeZone} experimental={experimentalById.get(fixture.id)} />
+                <FixtureRow key={fixture.id} fixture={fixture} returnTo={returnTo} timeZone={timeZone} experimental={experimentalById.get(fixture.id)} market={markets ? markets.get(fixture.id) ?? null : undefined} />
               ))}
             </ul>
           </section>

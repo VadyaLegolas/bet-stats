@@ -24,6 +24,12 @@ export class AiReviewController {
     return response.status(200).json(await this.reviews.freeModels());
   }
 
+  @Get("score")
+  async score(@Res() response: HttpResponse): Promise<unknown> {
+    response.setHeader("Cache-Control", PRIVATE_NO_STORE);
+    return response.status(200).json(await this.reviews.score());
+  }
+
   @Get(":id/check")
   async check(@Param("id") id: string, @Res() response: HttpResponse): Promise<unknown> {
     response.setHeader("Cache-Control", PRIVATE_NO_STORE);

@@ -25,9 +25,11 @@ const OPERATIONS_QUERY = "?page=1&pageSize=25&windowHours=24";
 const PRIVATE = new Set(["journal.png", "ai-review.png", "bets.png", "scanner.png"]);
 const MIN_BYTES = 10 * 1024;
 
+// The list opens on the next 48 hours, which is often empty between rounds: the picture shows the next week.
+const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const SHOTS = [
   { name: "home.png", url: "/", wait: "#home-heading" },
-  { name: "fixtures.png", url: "/fixtures", wait: "Обновить матчи" },
+  { name: "fixtures.png", url: `/fixtures?from=${day(0)}&to=${day(6)}`, wait: "Обновить матчи", height: 1300 },
   { name: "workbench.png", url: `/fixtures/${FIXTURE_ID}`, wait: "#odds-heading", fullPage: true },
   { name: "odds.png", url: `/fixtures/${FIXTURE_ID}`, wait: "#odds-heading", oddsFill: true },
   { name: "scorecards.png", url: "/scorecards", wait: "h1" },
@@ -36,6 +38,8 @@ const SHOTS = [
   { name: "why.png", url: `/fixtures/${FIXTURE_ID}`, wait: "Почему такой прогноз", section: "Почему такой прогноз" },
   // Needs STRENGTH_FORECASTS_ENABLED=true and an upcoming match of a top-5 league in FAQ_CAPTURE_FIXTURE.
   { name: "experimental.png", url: `/fixtures/${FIXTURE_ID}`, wait: "Экспериментальная модель сил", region: "experimental-forecast-heading", width: 1280 },
+  // Needs a saved odds book for FAQ_CAPTURE_FIXTURE, otherwise the bookmaker row is empty.
+  { name: "estimates.png", url: `/fixtures/${FIXTURE_ID}`, wait: "Три оценки рядом", region: "estimates-heading", width: 1280 },
   { name: "quick-odds.png", url: "/scanner", wait: "Быстрый ввод коэффициентов", quickFill: true },
   { name: "scanner.png", url: "/scanner", wait: "Данные на", fullPage: true, width: 1280 },
   { name: "journal.png", url: "/internal/journal", wait: "Скачать журнал", fullPage: true, operator: true },
@@ -120,7 +124,7 @@ async function main() {
         // odds form screenshots as a first-time visitor sees it (no restore banner).
         await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
       }
-      await page.setViewportSize({ width: shot.width ?? 1600, height: 1000 });
+      await page.setViewportSize({ width: shot.width ?? 1600, height: shot.height ?? 1000 });
       await page.goto(`${shot.operator ? GATEWAY : BASE}${shot.url}`, { waitUntil: "load", timeout: 60000 });
       await page.waitForTimeout(4000);
       await waitForContent(page, shot.wait);

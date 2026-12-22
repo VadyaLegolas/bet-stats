@@ -26,7 +26,7 @@ export type HowToReadBullet = string | { readonly before: string; readonly code:
 export function howToReadBullets(policy: ScannerFreshnessPolicyView): readonly HowToReadBullet[] {
   const { freshMaxHours: fresh, agingMaxHours: aging } = policy;
   return [
-    "Преимущество и ожидаемое value показаны ровно так, как записаны в квитанции: без округления и пересчёта. Преимущество — доля вероятности (0.05 означает 5 процентных пунктов), ожидаемое value — результат на 1 единицу ставки. На странице матча те же числа могут быть показаны в процентах.",
+    "Преимущество, ожидаемое value и вероятность показаны в процентах и округлены. Точные значения из квитанции — в «Подробностях квитанции», там они записаны долями: 0.05 означает 5%. Преимущество — разница вероятностей в процентных пунктах, ожидаемое value — результат на 1 единицу ставки.",
     "Коэффициенты вводятся вручную. Источник — метка, указанная при вводе, и время ввода коэффициентов.",
     {
       before: `Свежесть считается от времени ввода коэффициентов: до ${fresh} ч — свежие, от ${fresh} до ${aging} ч — стареют, больше ${aging} ч — устарели (версия правил `,
@@ -69,6 +69,9 @@ export const FACT_LABELS = {
   decimalOdds: "Коэффициент букмекера",
   modelProbability: "Вероятность модели",
   modelProbabilityAsianHandicap: "Эффективная вероятность выигрыша",
+  exactEdge: "Преимущество, точно",
+  exactExpectedValue: "Ожидаемое value, точно",
+  exactModelProbability: "Вероятность, точно",
   noVigProbability: "Вероятность без вига",
   fairOdds: "Справедливый коэффициент",
   receipt: "Квитанция",
@@ -77,9 +80,9 @@ export const FACT_LABELS = {
   edgeDefinition: "Определение преимущества",
 } as const;
 export const FACT_UNITS = {
-  edge: "доля вероятности, как в квитанции",
-  expectedValue: "на 1 единицу ставки",
-  modelProbability: "доля, как в квитанции",
+  edge: "разница вероятностей, округлено",
+  expectedValue: "на 1 единицу ставки, округлено",
+  modelProbability: "округлено",
 } as const;
 export const ODDS_ENTERED_PREFIX = "Введены ";
 export const MISSING_SOURCE = "Источник не указан";

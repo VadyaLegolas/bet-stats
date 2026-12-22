@@ -60,6 +60,16 @@ describe("sections", () => {
     expect(list).toContain("🧪 П1 60% · Х 25% · П2 15%");
   });
 
+  it("puts the bookmaker's estimate third, after both models", async () => {
+    const base = context("42");
+    const priced = { ...base, matches: async () => (await base.matches()).map((match) => ({ ...match, market: { oneXTwo: { home: 0.55, draw: 0.25, away: 0.2, sourceLabel: "bet365", enteredAt: "2027-01-01T10:00:00.000Z" }, over25: null, bothTeamsScore: null } })) };
+    for (const data of ["g:fx1", "t:ars", "d:3"]) {
+      const text = (await open(data, priced)).text;
+      expect(text).toContain("П1 55%");
+      expect(text.indexOf("📈 ")).toBeGreaterThan(text.indexOf("🧪 "));
+    }
+  });
+
   it("says when the experimental model has nothing", async () => {
     const offline = context("42", async () => null);
     expect((await open("g:fx1", offline)).text).toContain("модель сил: сейчас недоступна");

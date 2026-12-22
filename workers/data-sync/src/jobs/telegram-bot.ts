@@ -1,6 +1,7 @@
 // The chat side of the Telegram bot: pick a league and a team (or type a name) and get the forecast of its next match.
 // Only the configured chat is answered.
 import type { PrismaClient } from "@bet-stats/database";
+import { marketEstimate, type EnteredBook, type MarketEstimate } from "@bet-stats/domain";
 
 import { betsSection, experimentalBlock, experimentalLines, faqSection, journalSection, mainMenu, matchExtras, MENU_BUTTON, methodologySection, resultsSection, scannerSection, type SiteApi } from "./telegram-sections.js";
 import type { Actions } from "./telegram-actions.js";
@@ -10,6 +11,8 @@ export interface UpcomingMatch {
   readonly homeId: string; readonly homeTeam: string; readonly awayId: string; readonly awayTeam: string;
   /** Null until a production forecast is issued for the match. */
   readonly probabilities: unknown; readonly confidence: unknown;
+  /** From the odds the user has entered for this match. */
+  readonly market?: MarketEstimate;
 }
 
 export interface TelegramUpdate {
@@ -84,6 +87,28 @@ function forecastOf(match: UpcomingMatch, timeZone: string): string {
   ].join("\n");
 }
 
+const share = (value: number) => `${Math.round(value * 100)}%`;
+
+/** The third estimate, after the two models: the entered price without the margin. Empty without odds. */
+function marketBlock(match: UpcomingMatch, timeZone: string): string {
+  const { oneXTwo, over25, bothTeamsScore } = match.market ?? { oneXTwo: null, over25: null, bothTeamsScore: null };
+  const price = oneXTwo ?? over25 ?? bothTeamsScore;
+  if (!price) return "📈 Букмекер: введите коэффициенты матча, чтобы увидеть его оценку.";
+  const entered = new Intl.DateTimeFormat("ru-RU", { timeZone, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(price.enteredAt));
+  return [
+    `📈 Букмекер без маржи (${price.sourceLabel}, введено ${entered})`,
+    ...(oneXTwo ? [`Исход: П1 ${share(oneXTwo.home)} · ничья ${share(oneXTwo.draw)} · П2 ${share(oneXTwo.away)}`] : []),
+    ...(over25 ? [`Тотал 2.5: больше ${share(over25.probability)} · меньше ${share(1 - over25.probability)}`] : []),
+    ...(bothTeamsScore ? [`Обе забьют: да ${share(bothTeamsScore.probability)} · нет ${share(1 - bothTeamsScore.probability)}`] : []),
+    "На прошлых сезонах такая оценка была точнее обеих моделей.",
+  ].join("\n");
+}
+
+function marketLine(match: UpcomingMatch): string {
+  const price = match.market?.oneXTwo;
+  return price ? `📈 П1 ${share(price.home)} · Х ${share(price.draw)} · П2 ${share(price.away)}` : "";
+}
+
 /** Every match of the next days, one short block each, grouped by day. */
 function digest(days: number, matches: readonly UpcomingMatch[], timeZone: string, now: Date, experimental: ReadonlyMap<string, string>): TelegramReply {
   const until = now.getTime() + days * DAY_MS;
@@ -104,9 +129,10 @@ function digest(days: number, matches: readonly UpcomingMatch[], timeZone: strin
     const numbers = percent(p, "ONE_X_TWO", "HOME") === "—" ? "прогноза пока нет"
       : `П1 ${percentRounded(p, "ONE_X_TWO", "HOME")} · Х ${percentRounded(p, "ONE_X_TWO", "DRAW")} · П2 ${percentRounded(p, "ONE_X_TWO", "AWAY")} | ТБ ${percentRounded(p, "OVER_UNDER_2_5", "OVER_2_5")} | ОЗ ${percentRounded(p, "BTTS", "YES")}`;
     const second = experimental.get(match.fixtureId);
-    return `${head}${time.format(match.kickoffAt)} ${match.homeTeam} — ${match.awayTeam} (${match.competition})\n${numbers}${second ? `\n${second}` : ""}`;
+    const third = marketLine(match);
+    return `${head}${time.format(match.kickoffAt)} ${match.homeTeam} — ${match.awayTeam} (${match.competition})\n${numbers}${second ? `\n${second}` : ""}${third ? `\n${third}` : ""}`;
   });
-  const legend = `Все матчи на ${days} дн. вперёд: ${chosen.length}. П1 / ничья / П2, ТБ — больше 2.5 гола, ОЗ — обе забьют.${experimental.size ? " Строка 🧪 — экспериментальная модель сил: она не прошла проверку." : ""}`;
+  const legend = `Все матчи на ${days} дн. вперёд: ${chosen.length}. П1 / ничья / П2, ТБ — больше 2.5 гола, ОЗ — обе забьют.${experimental.size ? " Строка 🧪 — экспериментальная модель сил: она не прошла проверку." : ""}${chosen.some((match) => match.market?.oneXTwo) ? " Строка 📈 — букмекер без маржи по введённым коэффициентам." : ""}`;
   return { text: [legend, ...blocks, WARNING].join("\n\n") };
 }
 
@@ -149,14 +175,14 @@ export async function handleTelegramUpdate(update: TelegramUpdate, context: BotC
     const match = matches.find((entry) => entry.fixtureId === data.slice(2));
     if (!match) return { text: "Этот матч уже начался или убран из расписания.", keyboard: [[MENU_BUTTON]] };
     const page = forecastOf(match, context.timeZone);
-    return writes({ text: `${page}\n\n${await experimentalBlock(api, match.fixtureId)}\n\n${await matchExtras(api, match.fixtureId, context.timeZone)}`, keyboard: [[{ text: "⬅️ Матчи", callback_data: "m:list" }, MENU_BUTTON]] }, [{ text: "✏️ Ввести коэффициенты", callback_data: `o:${match.fixtureId}` }]);
+    return writes({ text: `${page}\n\n${await experimentalBlock(api, match.fixtureId)}\n\n${marketBlock(match, context.timeZone)}\n\n${await matchExtras(api, match.fixtureId, context.timeZone)}`, keyboard: [[{ text: "⬅️ Матчи", callback_data: "m:list" }, MENU_BUTTON]] }, [{ text: "✏️ Ввести коэффициенты", callback_data: `o:${match.fixtureId}` }]);
   }
   if (asked !== null) return digest(Math.min(Math.max(asked, 1), MAX_DAYS), matches, context.timeZone, now, await experimentalLines(api));
   /** The forecast of a team's nearest match with the experimental one under it. */
   const teamForecast = async (teamId: string): Promise<TelegramReply> => {
     const reply = forecast(teamId, matches, context.timeZone);
     const match = matches.find((entry) => entry.homeId === teamId || entry.awayId === teamId);
-    return match ? { ...reply, text: `${reply.text}\n\n${await experimentalBlock(api, match.fixtureId)}` } : reply;
+    return match ? { ...reply, text: `${reply.text}\n\n${await experimentalBlock(api, match.fixtureId)}\n\n${marketBlock(match, context.timeZone)}` } : reply;
   };
   if (data?.startsWith("t:")) return teamForecast(data.slice(2));
   if (data?.startsWith("l:")) return { text: "Выберите команду:", keyboard: teamKeyboard(teamsOf(matches.filter((match) => match.leagueId === data.slice(2)))) };
@@ -177,7 +203,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate, context: BotC
 /** Matches of the next three weeks with their latest issued production forecast. */
 export async function loadUpcomingMatches(client: PrismaClient, now: Date): Promise<readonly UpcomingMatch[]> {
   const until = new Date(now.getTime() + 21 * 86_400_000);
-  return client.$queryRaw<UpcomingMatch[]>`
+  const matches = await client.$queryRaw<UpcomingMatch[]>`
 SELECT fx.id AS "fixtureId", lg.id AS "leagueId", lg.name AS competition, (fx."kickoffUtc" AT TIME ZONE 'UTC') AS "kickoffAt",
        hteam.id AS "homeId", hteam.name AS "homeTeam", ateam.id AS "awayId", ateam.name AS "awayTeam",
        forecast.probabilities, forecast.confidence
@@ -193,6 +219,13 @@ LEFT JOIN LATERAL (
 WHERE fx.status = 'SCHEDULED'
   AND fx."kickoffUtc" > (${now}::timestamptz AT TIME ZONE 'UTC') AND fx."kickoffUtc" < (${until}::timestamptz AT TIME ZONE 'UTC')
 ORDER BY fx."kickoffUtc", fx.id`;
+  const rows = await client.manualOddsSnapshot.findMany({ where: { fixtureId: { in: matches.map((match) => match.fixtureId) } }, select: { fixtureId: true, market: true, source: true, submittedAt: true, receipt: true } });
+  const books = new Map<string, EnteredBook[]>();
+  for (const row of rows) {
+    const selections = (row.receipt as { selections?: EnteredBook["selections"] } | null)?.selections ?? [];
+    books.set(row.fixtureId, [...books.get(row.fixtureId) ?? [], { market: row.market, sourceLabel: row.source, submittedAt: row.submittedAt.toISOString(), selections }]);
+  }
+  return matches.map((match) => ({ ...match, market: marketEstimate(books.get(match.fixtureId) ?? []) }));
 }
 
 /** Long polling until aborted. A failed update is skipped, a failed poll is retried after a pause. */

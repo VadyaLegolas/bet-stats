@@ -200,8 +200,16 @@ describe("ScannerAvailable rows", () => {
       expect(count(markup, `>${value}<`)).toBe(1);
       expect(count(markup, value)).toBe(1);
     }
-    expect(markup).toContain(`<dd class="scanner-key">${EDGE}</dd>`);
-    expect(markup).toContain(`<dd class="scanner-key">${EV}</dd>`);
+    expect(markup).toContain(`<dd class="scanner-exact">${EDGE}</dd>`);
+    expect(markup).toContain(`<dd class="scanner-exact">${EV}</dd>`);
+  });
+
+  it("shows rounded shares in the row itself", () => {
+    const markup = renderAvailable(response([item({ edge: EDGE, expectedValue: "-0.0175", modelProbability: "0.45942766602578394" })]));
+    expect(markup).toContain('<dd class="scanner-key">+4.32%</dd>');
+    expect(markup).toContain('<dd class="scanner-key">−1.75%</dd>');
+    expect(markup).toContain("<dd>45.9%</dd>");
+    expect(renderAvailable(response([item({ expectedValue: EV })]))).toContain('<dd class="scanner-key">0.00%</dd>');
   });
 
   it("renders every stored string once in each of several rows", () => {

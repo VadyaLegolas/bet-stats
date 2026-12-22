@@ -1,13 +1,19 @@
 /**
- * «ИИ-разбор»: сервер отбирает варианты из расчётов проекта, языковая модель только упорядочивает и объясняет их.
+ * «ИИ-разбор»: сервер отбирает и упорядочивает варианты по расчётам проекта, языковая модель только объясняет их.
  * Всё здесь — чистые функции без обращений к сети и базе.
  */
+
+import { reviewFactors, type ReviewFactors, type ReviewWhy } from "./factors.js";
 
 export const AI_REVIEW_MAX_DAYS = 14;
 const LIKELY_THRESHOLD = 0.55;
 const VALUE_LIMIT = 15;
 const LIKELY_LIMIT = 10;
 const TEXT_LIMIT = 500;
+/** С такого расхождения с букмекером вероятнее ошибка модели, чем выгодная ставка: вариант уходит в конец. */
+const LARGE_EDGE = 0.1;
+/** Заметное расхождение двух оценок, в долях вероятности. */
+const DIVERGENCE = 0.05;
 
 /** Бесплатная модель OpenRouter; цену сервер дополнительно сверяет со списком поставщика. */
 export const FREE_MODEL_ID = /^[a-z0-9~._-]+\/[a-z0-9._-]+:free$/;
@@ -20,6 +26,8 @@ export interface ReviewReceipt {
   readonly decimalOdds: number;
   readonly edge: number;
   readonly expectedValue: number | null;
+  /** Оценка букмекера без маржи. */
+  readonly marketProbability: number | null;
 }
 
 export interface ReviewExperimental {
@@ -38,6 +46,9 @@ export interface ReviewFixture {
   /** Последняя квитанция на каждый рынок и выбор. */
   readonly receipts: readonly ReviewReceipt[];
   readonly experimental: ReviewExperimental | null;
+  readonly why: ReviewWhy | null;
+  /** Оценка букмекера без маржи по последним введённым коэффициентам: рынок → выбор → вероятность. */
+  readonly market: Readonly<Record<string, Readonly<Record<string, number>>>>;
 }
 
 export interface ReviewCandidate {
@@ -54,6 +65,10 @@ export interface ReviewCandidate {
   readonly decimalOdds: number | null;
   readonly edge: number | null;
   readonly expectedValue: number | null;
+  /** null и у разборов, сделанных до появления этих полей. */
+  readonly marketProbability: number | null;
+  readonly expectedGoals: { readonly home: number; readonly away: number } | null;
+  readonly factors: ReviewFactors | null;
   /** Только для запроса и показа; в базу не сохраняется. */
   readonly experimentalProbability: number | null;
 }
@@ -90,6 +105,15 @@ export interface ReviewListResponse {
 }
 
 export type ReviewVerdict = "HIT" | "HALF_HIT" | "PUSH" | "HALF_MISS" | "MISS" | "PENDING" | "VOID" | "UNKNOWN";
+
+/** Счёт по всем сохранённым разборам: один и тот же прогноз из разных разборов считается один раз. */
+export interface ReviewScore {
+  readonly decided: number;
+  readonly hit: number;
+  /** Сколько должно было сыграть по расчёту приложения. */
+  readonly expected: number;
+  readonly pending: number;
+}
 
 /** Прогноз против итога матча; счёт есть только у сыгранного матча. */
 export interface ReviewCheck {
@@ -135,7 +159,12 @@ export function experimentalProbability(experimental: ReviewExperimental | null,
   return null;
 }
 
-type Draft = Omit<ReviewCandidate, "key" | "experimentalProbability" | "fixtureId" | "kickoffAt" | "competition" | "home" | "away"> & { readonly source: ReviewFixture };
+type Draft = Omit<ReviewCandidate, "key" | "experimentalProbability" | "marketProbability" | "expectedGoals" | "factors" | "fixtureId" | "kickoffAt" | "competition" | "home" | "away"> & { readonly source: ReviewFixture; readonly bookmaker: number | null };
+
+const isLargeEdge = (draft: Draft) => draft.edge !== null && draft.edge >= LARGE_EDGE && !draft.market.startsWith("ASIAN_HANDICAP");
+/** Порядок: спорные варианты в конце, остальные по более осторожной из двух оценок. Экспериментальная модель на порядок не влияет. */
+const cautious = (draft: Draft) => Math.min(draft.probability, draft.bookmaker ?? 1);
+const byGrounds = (left: Draft, right: Draft) => Number(isLargeEdge(left)) - Number(isLargeEdge(right)) || cautious(right) - cautious(left);
 
 export function selectReviewCandidates(fixtures: readonly ReviewFixture[]): readonly ReviewCandidate[] {
   const value: Draft[] = [];
@@ -143,8 +172,8 @@ export function selectReviewCandidates(fixtures: readonly ReviewFixture[]): read
   for (const source of fixtures) {
     for (const receipt of source.receipts) {
       if (receipt.outcome !== "VALUE_CANDIDATE") continue;
-      const { market, selection, decimalOdds, edge, expectedValue, modelProbability } = receipt;
-      value.push({ source, kind: "VALUE", market, selection, probability: modelProbability, decimalOdds, edge, expectedValue });
+      const { market, selection, decimalOdds, edge, expectedValue, modelProbability, marketProbability } = receipt;
+      value.push({ source, kind: "VALUE", market, selection, probability: modelProbability, decimalOdds, edge, expectedValue, bookmaker: marketProbability });
     }
     // Квитанции есть, но без преимущества: такой матч уже проверен по коэффициентам и не предлагается вслепую.
     if (source.receipts.length > 0) continue;
@@ -154,14 +183,15 @@ export function selectReviewCandidates(fixtures: readonly ReviewFixture[]): read
         if (event.probability >= LIKELY_THRESHOLD && (best === null || event.probability > best.probability)) best = { market, ...event };
       }
     }
-    if (best) likely.push({ source, kind: "LIKELY", ...best, decimalOdds: null, edge: null, expectedValue: null });
+    if (best) likely.push({ source, kind: "LIKELY", ...best, decimalOdds: null, edge: null, expectedValue: null, bookmaker: source.market[best.market]?.[best.selection] ?? null });
   }
-  value.sort((left, right) => (right.edge ?? 0) - (left.edge ?? 0));
-  likely.sort((left, right) => right.probability - left.probability);
-  return [...value.slice(0, VALUE_LIMIT), ...likely.slice(0, LIKELY_LIMIT)].map(({ source, ...draft }, index) => ({
+  value.sort(byGrounds);
+  likely.sort(byGrounds);
+  return [...value.slice(0, VALUE_LIMIT), ...likely.slice(0, LIKELY_LIMIT)].map(({ source, bookmaker, ...draft }, index) => ({
     key: `c${index + 1}`,
     ...draft,
     fixtureId: source.fixtureId, kickoffAt: source.kickoffAt, competition: source.competition, home: source.home, away: source.away,
+    marketProbability: bookmaker, expectedGoals: source.why?.expectedGoals ?? null, factors: reviewFactors(source.why, draft.market, draft.selection),
     experimentalProbability: experimentalProbability(source.experimental, draft.market, draft.selection),
   }));
 }
@@ -171,7 +201,10 @@ const percent = (value: number | null): number | null => (value === null ? null 
 export function buildReviewMessages(candidates: readonly ReviewCandidate[]): readonly { readonly role: "system" | "user"; readonly content: string }[] {
   const system = [
     "Ты разбираешь расчёты футбольных моделей. Пиши по-русски, простыми словами.",
-    "Расставь варианты от самого обоснованного к наименее обоснованному и для каждого объясни выбор и риски, не больше двух коротких предложений на каждое.",
+    "Порядок вариантов уже задан, не меняй его и не обсуждай. Для каждого варианта объясни выбор (why) и риски (risks), не больше двух коротких предложений на каждое. Заполни оба поля у каждого варианта.",
+    "reasonsFor и reasonsAgainst — причины из расчёта. В why назови главные из reasonsFor, в risks — из reasonsAgainst. Не придумывай других причин. Если список пуст, скажи, что прогноз держится на средних показателях, а не на явном перевесе.",
+    "bookmakerPercent — оценка букмекера без его маржи; на прошлых сезонах она была точнее расчёта приложения. Если она заметно ниже appPercent, назови это главным риском.",
+    "Пиши про этот матч, а не про модели вообще. Не повторяй одну и ту же фразу в разных вариантах.",
     "kind=VALUE: есть коэффициент пользователя и расчётное преимущество. kind=LIKELY: коэффициента нет, выгодность неизвестна.",
     "experimentalPercent — второе мнение модели, не прошедшей проверку; если оно заметно расходится с appPercent, назови это среди рисков.",
     "Не пиши никаких чисел и процентов. Не упоминай травмы, составы и новости: таких данных нет. Не обещай выигрыш и не советуй размер ставки.",
@@ -181,7 +214,8 @@ export function buildReviewMessages(candidates: readonly ReviewCandidate[]): rea
   const user = JSON.stringify(candidates.map((entry) => ({
     key: entry.key, kind: entry.kind, match: `${entry.home} – ${entry.away}`, competition: entry.competition, date: entry.kickoffAt.slice(0, 10),
     market: entry.market, selection: entry.selection, appPercent: percent(entry.probability), odds: entry.decimalOdds,
-    edgePercent: percent(entry.edge), experimentalPercent: percent(entry.experimentalProbability),
+    edgePercent: percent(entry.edge), experimentalPercent: percent(entry.experimentalProbability), bookmakerPercent: percent(entry.marketProbability),
+    reasonsFor: entry.factors?.for ?? [], reasonsAgainst: entry.factors?.against ?? [],
   })));
   return [{ role: "system", content: system }, { role: "user", content: user }];
 }
@@ -217,4 +251,34 @@ export function parseReviewAnswer(content: string, candidates: readonly ReviewCa
   }
   if (result.length === 0) return null;
   return { summary: withoutNumbers((document as { summary?: unknown }).summary, allowed), picks: result };
+}
+
+const sentence = (parts: readonly string[]) => parts.length === 0 ? "" : `${parts[0]!.charAt(0).toUpperCase()}${parts.join(", ").slice(1)}.`;
+
+/** Объяснение без языковой модели: из тех же причин, что получает она. */
+function ownWords(candidate: ReviewCandidate): { readonly why: string; readonly risks: string } {
+  const { probability, marketProbability, experimentalProbability: second } = candidate;
+  const risks = [
+    marketProbability !== null && probability - marketProbability >= DIVERGENCE ? "Букмекер оценивает этот исход заметно ниже, а на прошлых сезонах он был точнее." : "",
+    sentence(candidate.factors?.against ?? []),
+    second !== null && Math.abs(second - probability) > DIVERGENCE ? "Экспериментальная модель заметно расходится с расчётом." : "",
+    candidate.decimalOdds === null ? "Коэффициент не сравнивался, выгодность неизвестна." : "",
+  ].filter(Boolean).slice(0, 3).join(" ");
+  return {
+    why: sentence(candidate.factors?.for ?? []) || "Прогноз держится на средних показателях, явного перевеса по отдельным факторам нет.",
+    risks: risks || "Явных причин против нет, но это только вероятность.",
+  };
+}
+
+/** Порядок сервера и оба пояснения у каждого варианта: чего модель не написала, приложение пишет само. */
+export function completeReviewAnswer(answer: ReviewAnswer, candidates: readonly ReviewCandidate[]): ReviewAnswer {
+  const written = new Map(answer.picks.map((pick) => [pick.key, pick]));
+  return {
+    summary: answer.summary,
+    picks: candidates.map((candidate) => {
+      const pick = written.get(candidate.key);
+      const own = ownWords(candidate);
+      return { key: candidate.key, why: pick?.why || own.why, risks: pick?.risks || own.risks };
+    }),
+  };
 }

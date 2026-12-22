@@ -87,7 +87,7 @@ async function openScanner(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 2, name: "Кандидаты value на ближайшие 7 суток" })).toBeVisible();
 }
 
-const keyValues = (page: Page, id: string) => page.locator(`[id="receipt-${id}"] dd.scanner-key`);
+const keyValues = (page: Page, id: string) => page.locator(`[id="receipt-${id}"] dd.scanner-exact`);
 
 test("the stored strings reach the page: the fresh row in the list, the stale row in the closed block, no NO_VALUE row", async ({ page }) => {
   await openScanner(page);

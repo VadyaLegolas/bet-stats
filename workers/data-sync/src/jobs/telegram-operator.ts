@@ -37,6 +37,7 @@ export function createOperator(deps: OperatorDeps) {
     return [
       `${candidate.home} — ${candidate.away}, ${time}`,
       `${marketName(candidate.market)}: ${selectionName(candidate.selection)}, вероятность ${percent(candidate.probability)}${candidate.decimalOdds === null ? "" : `, коэффициент ${candidate.decimalOdds}`}`,
+      ...(typeof candidate.marketProbability === "number" ? [`букмекер без маржи ${percent(candidate.marketProbability)}`] : []),
       candidate.experimentalProbability === null ? "эксперимент: нет расчёта" : `эксперимент ${percent(candidate.experimentalProbability)}`,
       ...(pick?.why ? [`Почему: ${pick.why}`] : []),
       ...(pick?.risks ? [`Риски: ${pick.risks}`] : []),
@@ -45,9 +46,7 @@ export function createOperator(deps: OperatorDeps) {
   }
 
   function show(review: ReviewItem, checks?: ReviewCheckResponse["checks"]): TelegramReply {
-    const order = new Map((review.answer?.picks ?? []).map((pick, index) => [pick.key, index]));
     const list = (kind: ReviewCandidate["kind"]) => review.candidates.filter((candidate) => candidate.kind === kind)
-      .sort((left, right) => (order.get(left.key) ?? order.size) - (order.get(right.key) ?? order.size))
       .map((candidate) => candidateText(candidate, review, checks?.[candidate.key]));
     const value = list("VALUE");
     const likely = list("LIKELY");
@@ -55,9 +54,9 @@ export function createOperator(deps: OperatorDeps) {
       `ИИ-разбор ${title(review)}\nМодель: ${review.model}`,
       ...(review.status === "FAILED" ? [errorTextOfReview(review.errorCode)] : []),
       ...(review.answer?.summary ? [review.answer.summary] : []),
-      ...(value.length ? ["— Лучшие варианты с коэффициентами —", ...value] : []),
+      ...(value.length ? ["— Варианты с перевесом —", ...value] : []),
       ...(likely.length ? ["— Самые вероятные —", ...likely] : []),
-      "Варианты отобраны расчётом приложения, языковая модель только упорядочивает и объясняет их. Это не совет.",
+      "Варианты отобраны и упорядочены расчётом приложения, языковая модель только объясняет их. Это не совет.",
     ].join("\n\n");
     return reply(text,
       [button("🔄 Обновить", `air:${review.id}`), button("✔️ Проверить", `aic:${review.id}`)],
@@ -101,7 +100,9 @@ export function createOperator(deps: OperatorDeps) {
     if (kind === "ai") {
       const body = await reviews();
       if (!body) return unavailable();
-      return reply(body.configured ? (body.reviews.length ? "ИИ-разборы:" : "Разборов ещё нет.") : errorTextOfReview("NOT_CONFIGURED"),
+      const score = await deps.api("/internal/ai-review/score") as { decided?: number; hit: number; expected: number } | null;
+      const tally = score?.decided ? `Сыграло ${score.hit} из ${score.decided}, по расчёту ожидалось около ${Math.round(score.expected)}. Повторы не считаются.\n\n` : "";
+      return reply(body.configured ? (body.reviews.length ? `${tally}ИИ-разборы:` : "Разборов ещё нет.") : errorTextOfReview("NOT_CONFIGURED"),
         ...body.reviews.slice(0, 5).map((row) => [button(title(row), `air:${row.id}`)]),
         ...(body.configured ? [[button("➕ Новый разбор", "ainew")]] : []));
     }

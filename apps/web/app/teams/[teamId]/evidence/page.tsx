@@ -71,6 +71,15 @@ function componentLabel(component: EvidenceProjectionComponent): string {
   }
 }
 
+/** Пустые личные встречи объясняются отдельно: общая «нет пригодной истории» не говорит, чего не хватило. */
+export function componentLimitationText(component: Pick<EvidenceProjectionComponent, "kind" | "limitation">, hasFixture: boolean): string | null {
+  if (!component.limitation) return null;
+  if (component.kind !== "h2h" || component.limitation !== "NO_ELIGIBLE_HISTORY") return evidenceLimitationLabel(component.limitation);
+  return hasFixture
+    ? "В этом расчёте нет матчей между этими командами: на тот момент их не было в базе или он сделан не для этого соперника."
+    : "Соперник не выбран. Откройте эту страницу со страницы матча, чтобы увидеть личные встречи.";
+}
+
 function summaryFrom(data: Evidence, key: "five" | "ten"): Summary {
   const direct = data.summaries?.[key];
   if (direct) return direct;
@@ -186,7 +195,7 @@ export default function TeamEvidencePage() {
     {invalid && <p role="alert">Эта точка отсчёта не может быть использована. Введите поддерживаемые дату и время.</p>}
     <EvidenceStateNotice state={data.state} freshness={data.freshness} limitationReason={data.limitationReason}/>
     <div className="card-grid card-grid--sm"><SummaryCard label="5" summary={five} timeZone={timeZone}/><SummaryCard label="10" summary={ten} timeZone={timeZone}/></div>
-    <section aria-labelledby="components-heading"><h2 id="components-heading">Компоненты доказательств</h2>{Object.values(data.components ?? {}).map((component) => <details key={component.kind} className="panel"><summary>{componentLabel(component)}</summary><dl>{renderEvidenceComponentFields(component).map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.label}: {field.value}</dd></div>)}</dl><p>Выборка: {component.sampleSize}</p>{component.limitation && <p>{evidenceLimitationLabel(component.limitation)}</p>}</details>)}</section>
+    <section aria-labelledby="components-heading"><h2 id="components-heading">Компоненты доказательств</h2>{Object.values(data.components ?? {}).map((component) => <details key={component.kind} className="panel"><summary>{componentLabel(component)}</summary><dl>{renderEvidenceComponentFields(component).map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.label}: {field.value}</dd></div>)}</dl><p>Выборка: {component.sampleSize}</p>{component.limitation && <p>{componentLimitationText(component, Boolean(fixtureId))}</p>}</details>)}</section>
     <EvidenceTraceSection rows={trace} fixtureLabels={data.fixtureLabels} components={data.components} timeZone={timeZone}/>
     {!data.receipt && <p role="alert">Происхождение данных недоступно; эти доказательства нельзя воспроизвести.</p>}
     <details className="panel"><summary>Квитанция воспроизведения{data.receipt?.configVersion ? ` (конфиг ${data.receipt.configVersion})` : ""}{data.receipt ? ` — ${(data.receipt.inputIds ?? data.receipt.inputs ?? []).length} ${(data.receipt.inputIds ?? data.receipt.inputs ?? []).length === 1 ? "входное значение" : "входных значений"}` : ""}</summary>{data.receipt ? <pre aria-label="Данные квитанции воспроизведения" className="scroll-auto">{JSON.stringify(data.receipt, null, 2)}</pre> : <p>Квитанция для этой точки отсчёта недоступна.</p>}</details>

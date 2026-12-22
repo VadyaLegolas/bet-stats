@@ -7,8 +7,8 @@ import {
 } from "@nestjs/common";
 import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
 import {
-  buildReviewMessages, checkPrediction, experimentalProbability, parseReviewAnswer, parseReviewRequest, selectReviewCandidates,
-  type ReviewAnswer, type ReviewCandidate, type ReviewCheckResponse, type ReviewExperimental, type ReviewFixture, type ReviewListResponse, type ReviewReceipt,
+  buildReviewMessages, checkPrediction, completeReviewAnswer, experimentalProbability, parseReviewAnswer, parseReviewRequest, readReviewWhy, scoreReviews, selectReviewCandidates,
+  type ReviewAnswer, type ReviewCandidate, type ReviewCheckResponse, type ReviewExperimental, type ReviewFixture, type ReviewListResponse, type ReviewReceipt, type ReviewScore,
 } from "@bet-stats/domain";
 
 import { resolveExperimentalForecast } from "../experimental-forecast/experimental-forecast.service.js";
@@ -92,6 +92,8 @@ export class AiReviewService implements OnModuleDestroy {
             errorCode: interrupted ? "INTERRUPTED" : row.errorCode,
             candidates: candidates.map((candidate) => ({
               ...candidate,
+              // Reviews stored before these fields existed.
+              marketProbability: candidate.marketProbability ?? null, expectedGoals: candidate.expectedGoals ?? null, factors: candidate.factors ?? null,
               experimentalProbability: experimentalProbability(experimental.get(candidate.fixtureId) ?? null, candidate.market, candidate.selection),
             })),
             answer: row.answer as unknown as ReviewAnswer | null,
@@ -140,13 +142,7 @@ export class AiReviewService implements OnModuleDestroy {
     const row = await this.stored(id);
     const candidates = row.candidates as unknown as ReviewCandidate[];
     try {
-      const results = await this.prisma.resultVersion.findMany({
-        where: { fixtureId: { in: candidates.map((candidate) => candidate.fixtureId) } },
-        orderBy: [{ fixtureId: "asc" }, { revision: "desc" }],
-        distinct: ["fixtureId"],
-        select: { fixtureId: true, status: true, homeGoals: true, awayGoals: true },
-      });
-      const latest = new Map(results.map((result) => [result.fixtureId, result]));
+      const latest = await this.latestResults(candidates);
       return {
         checks: Object.fromEntries(candidates.map((candidate) => [
           candidate.key, checkPrediction(candidate.market, candidate.selection, latest.get(candidate.fixtureId) ?? null),
@@ -155,6 +151,27 @@ export class AiReviewService implements OnModuleDestroy {
     } catch (error) {
       throw this.unavailable(error);
     }
+  }
+
+  /** All stored reviews against stored results; a prediction repeated in several reviews counts once. */
+  async score(): Promise<ReviewScore> {
+    try {
+      const rows = await this.prisma.aiReview.findMany({ where: { status: "DONE" }, orderBy: { createdAt: "asc" }, select: { candidates: true } });
+      const reviews = rows.map((row) => row.candidates as unknown as ReviewCandidate[]);
+      return scoreReviews(reviews, await this.latestResults(reviews.flat()));
+    } catch (error) {
+      throw this.unavailable(error);
+    }
+  }
+
+  private async latestResults(candidates: readonly ReviewCandidate[]) {
+    const results = await this.prisma.resultVersion.findMany({
+      where: { fixtureId: { in: [...new Set(candidates.map((candidate) => candidate.fixtureId))] } },
+      orderBy: [{ fixtureId: "asc" }, { revision: "desc" }],
+      distinct: ["fixtureId"],
+      select: { fixtureId: true, status: true, homeGoals: true, awayGoals: true },
+    });
+    return new Map(results.map((result) => [result.fixtureId, result]));
   }
 
   async remove(id: string): Promise<ReviewListResponse> {
@@ -204,7 +221,7 @@ export class AiReviewService implements OnModuleDestroy {
       const parsed = parseReviewAnswer(content, candidates);
       await this.prisma.aiReview.update({
         where: { id },
-        data: parsed ? { status: "DONE", answer: parsed as never } : { status: "FAILED", errorCode: "BAD_ANSWER" },
+        data: parsed ? { status: "DONE", answer: completeReviewAnswer(parsed, candidates) as never } : { status: "FAILED", errorCode: "BAD_ANSWER" },
       });
     } catch (error) {
       const errorCode = error instanceof OpenRouterError ? error.code : "MODEL_FAILED";
@@ -243,10 +260,10 @@ export class AiReviewService implements OnModuleDestroy {
     });
     const ids = fixtures.map((fixture) => fixture.id);
     const issued = { state: "ISSUED", origin: "PRODUCTION" } as const;
-    const [forecasts, receipts, experimental] = await Promise.all([
+    const [forecasts, receipts, experimental, books] = await Promise.all([
       this.prisma.forecastSnapshot.findMany({
         where: { fixtureId: { in: ids }, ...issued }, orderBy: [{ issuedAt: "desc" }, { id: "desc" }],
-        distinct: ["fixtureId"], select: { fixtureId: true, probabilities: true },
+        distinct: ["fixtureId"], select: { fixtureId: true, probabilities: true, receipt: true },
       }),
       this.prisma.valueReceipt.findMany({
         where: { fixtureId: { in: ids }, supersededBy: { is: null }, forecastSnapshot: issued },
@@ -254,7 +271,18 @@ export class AiReviewService implements OnModuleDestroy {
         include: { oddsSnapshot: { include: { selections: true } } },
       }),
       this.experimentalByFixture(ids),
+      this.prisma.manualOddsSnapshot.findMany({
+        where: { fixtureId: { in: ids } }, orderBy: [{ submittedAt: "desc" }, { id: "desc" }], distinct: ["fixtureId", "market"],
+        select: { fixtureId: true, market: true, receipt: true },
+      }),
     ]);
+    const why = new Map(forecasts.map((forecast) => [forecast.fixtureId, readReviewWhy(forecast.receipt)]));
+    const market = new Map<string, Record<string, Record<string, number>>>();
+    for (const book of books) {
+      const selections = (book.receipt as { selections?: readonly { selection: string; noVigProbability?: string }[] } | null)?.selections ?? [];
+      const fair = Object.fromEntries(selections.map((entry) => [entry.selection, Number(entry.noVigProbability)] as const).filter(([, value]) => value > 0 && value < 1));
+      market.set(book.fixtureId, { ...market.get(book.fixtureId), [book.market]: fair });
+    }
     const probabilities = new Map(forecasts.map((forecast) => [forecast.fixtureId, forecast.probabilities as unknown as ReviewFixture["probabilities"]]));
     const latest = new Map<string, { fixtureId: string; receipt: ReviewReceipt }>();
     for (const row of receipts) {
@@ -271,6 +299,7 @@ export class AiReviewService implements OnModuleDestroy {
           market: row.market, selection: row.selection, outcome: complete ? row.outcome : "INCOMPLETE",
           modelProbability: complete ? modelProbability : 0, decimalOdds: complete ? decimalOdds : 0, edge: complete ? edge : 0,
           expectedValue: row.expectedValue === null ? null : Number(row.expectedValue),
+          marketProbability: row.noVigProbability === null ? null : Number(row.noVigProbability),
         },
       });
     }
@@ -281,7 +310,7 @@ export class AiReviewService implements OnModuleDestroy {
         fixtureId: fixture.id, kickoffAt: fixture.kickoffUtc.toISOString(), competition: fixture.league.name,
         home: fixture.homeTeam.name, away: fixture.awayTeam.name, probabilities: forecast,
         receipts: [...latest.values()].filter((entry) => entry.fixtureId === fixture.id).map((entry) => entry.receipt),
-        experimental: experimental.get(fixture.id) ?? null,
+        experimental: experimental.get(fixture.id) ?? null, why: why.get(fixture.id) ?? null, market: market.get(fixture.id) ?? {},
       }];
     });
   }

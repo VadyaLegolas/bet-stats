@@ -11,10 +11,10 @@ const stubOrigin = process.env.SCANNER_STUB_ORIGIN;
 
 /* Held-out stored strings: the page must print them character for character. */
 const LONG_ODDS = "2.123456789012345678901234567890123456789";
-const HELD_OUT: ReadonlyArray<{ readonly receipt: string; readonly edge: string; readonly expectedValue: string }> = [
-  { receipt: "stub-receipt-1", edge: "0.0432109876543210987654321", expectedValue: "0.1234567890123456789012345678901234567891" },
-  { receipt: "stub-receipt-2", edge: "1.2e-7", expectedValue: "3.4e-7" },
-  { receipt: "stub-receipt-3", edge: "0.1000", expectedValue: "0.2000" },
+const HELD_OUT: ReadonlyArray<{ readonly receipt: string; readonly edge: string; readonly expectedValue: string; readonly shown: readonly string[] }> = [
+  { receipt: "stub-receipt-1", edge: "0.0432109876543210987654321", expectedValue: "0.1234567890123456789012345678901234567891", shown: ["+4.32%", "+12.35%"] },
+  { receipt: "stub-receipt-2", edge: "1.2e-7", expectedValue: "3.4e-7", shown: ["0.00%", "0.00%"] },
+  { receipt: "stub-receipt-3", edge: "0.1000", expectedValue: "0.2000", shown: ["+10.00%", "+20.00%"] },
 ];
 const LONG_SOURCE = "UnbrokenBookmakerSourceLabel".padEnd(80, "x");
 const SCRIPT_SOURCE = "<script>window.__scannerStubInjected=true</script>";
@@ -150,7 +150,8 @@ for (const width of [320, 375, 768, 1440]) {
 
       for (const held of HELD_OUT) {
         const keys = page.locator(`#receipt-${held.receipt} dd.scanner-key`);
-        expect(await keys.allTextContents()).toEqual([held.edge, held.expectedValue]);
+        expect(await keys.allTextContents()).toEqual(held.shown);
+        expect(await page.locator(`#receipt-${held.receipt} dd.scanner-exact`).allTextContents()).toEqual([held.edge, held.expectedValue]);
         for (const box of [await keys.nth(0).boundingBox(), await keys.nth(1).boundingBox()]) {
           expect(box).not.toBeNull();
           expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -400,7 +401,7 @@ for (const scenario of ["available-edge-descending", "available-edge-ascending"]
     const rows = page.locator("main li.scanner-row");
     await expect(rows).toHaveCount(body.items.length);
     expect(await rows.evaluateAll((elements) => elements.map((element) => element.id))).toEqual(body.items.map((entry) => `receipt-${entry.receiptId}`));
-    for (const entry of body.items) await expect(page.locator(`#receipt-${entry.receiptId} dd.scanner-key`).first()).toHaveText(entry.edge);
+    for (const entry of body.items) await expect(page.locator(`#receipt-${entry.receiptId} dd.scanner-exact`).first()).toHaveText(entry.edge);
     await expect(page.locator("main :is(table, th, [aria-sort], button, select, input, textarea)")).toHaveCount(0);
   });
 }

@@ -1,9 +1,9 @@
 import type { EvidenceProjectionDto, EvidenceSourceRef } from "../evidence/contract.js";
 import { calculateConfidence } from "./confidence.js";
 import { canonicalJson as canonical, canonicalSha256 } from "./canonical-json.js";
-import { fairOddsForProbability, FORECAST_CONFIG, FORECAST_CONFIGS, FORECAST_CONFIG_VERSION_BY_MODEL, type ForecastConfigVersion } from "./config.js";
+import { fairOddsForProbability, FORECAST_CONFIGS, FORECAST_CONFIG_VERSION_BY_MODEL, type ForecastConfigVersion } from "./config.js";
 import { dixonColesRhoBounds, isDixonColesRhoWithinBounds, type DixonColesProvenance } from "./dixon-coles.js";
-import type { ForecastModelVersion } from "./model-version.js";
+import { usesDixonColes, type ForecastModelVersion } from "./model-version.js";
 import { buildScoreMatrix } from "../markets/score-matrix.js";
 
 export type ForecastMarket = "ONE_X_TWO" | "OVER_UNDER_2_5" | "BTTS";
@@ -81,7 +81,9 @@ function h2h(projection: EvidenceProjectionDto): number | null {
   return value && typeof value === "object" && "pointsPerMatch" in value ? (value as { pointsPerMatch: number }).pointsPerMatch : null;
 }
 
-function adjustment(team: EvidenceProjectionDto, opponent: EvidenceProjectionDto, venue: "home" | "away"): AdjustmentReceipt {
+type ForecastConfig = (typeof FORECAST_CONFIGS)[ForecastModelVersion];
+
+function adjustment(team: EvidenceProjectionDto, opponent: EvidenceProjectionDto, venue: "home" | "away", config: ForecastConfig): AdjustmentReceipt {
   const teamRate = rate(team);
   const opponentRate = rate(opponent);
   const goalSignal = teamRate && opponentRate ? ((teamRate.for + opponentRate.against) / 2 - 1.35) / 1.35 : 0;
@@ -93,15 +95,15 @@ function adjustment(team: EvidenceProjectionDto, opponent: EvidenceProjectionDto
   const h2hSignal = ((h2h(team) ?? 1.5) - 1.5) / 1.5;
   const entry = (signal: number, weight: number, bounds: readonly [number, number]): AdjustmentComponent => ({ signal, weight, applied: clamp(signal * weight, bounds), bounds });
   const components = {
-    goalRates: entry(goalSignal, FORECAST_CONFIG.coefficients.goalRates, FORECAST_CONFIG.transformBounds),
-    elo: entry(eloSignal, FORECAST_CONFIG.coefficients.elo, FORECAST_CONFIG.transformBounds),
-    form: entry(formSignal, FORECAST_CONFIG.coefficients.form, FORECAST_CONFIG.transformBounds),
-    venue: entry(venueSignal, FORECAST_CONFIG.coefficients.venue, FORECAST_CONFIG.transformBounds),
-    rest: entry(restSignal, FORECAST_CONFIG.coefficients.rest, FORECAST_CONFIG.transformBounds),
-    h2h: entry(h2hSignal, FORECAST_CONFIG.coefficients.h2h, FORECAST_CONFIG.h2hBounds),
+    goalRates: entry(goalSignal, config.coefficients.goalRates, config.transformBounds),
+    elo: entry(eloSignal, config.coefficients.elo, config.transformBounds),
+    form: entry(formSignal, config.coefficients.form, config.transformBounds),
+    venue: entry(venueSignal, config.coefficients.venue, config.transformBounds),
+    rest: entry(restSignal, config.coefficients.rest, config.transformBounds),
+    h2h: entry(h2hSignal, config.coefficients.h2h, config.h2hBounds),
   };
   const total = Object.values(components).reduce((sum, component) => sum + component.applied, 0);
-  return { multiplier: clamp(1 + total, FORECAST_CONFIG.multiplierBounds), components };
+  return { multiplier: clamp(1 + total, config.multiplierBounds), components };
 }
 
 function event(selection: ForecastSelection, probability: number): ForecastEvent {
@@ -112,8 +114,9 @@ export function createForecast(input: ForecastInput): ForecastDraft {
   if (!Number.isFinite(Date.parse(input.cutoff))) throw new Error("INVALID_FORECAST_CUTOFF");
   if (!Number.isFinite(input.sourceReliability) || input.sourceReliability < 0 || input.sourceReliability > 1) throw new Error("INVALID_SOURCE_RELIABILITY");
   const modelVersion = input.modelVersion ?? "poisson-ensemble-v1";
+  const config = FORECAST_CONFIGS[modelVersion];
   const configVersion = FORECAST_CONFIG_VERSION_BY_MODEL[modelVersion];
-  if (modelVersion === "dixon-coles-ensemble-v1" && !input.dixonColes) throw new Error("DIXON_COLES_RHO_REQUIRED");
+  if (usesDixonColes(modelVersion) && !input.dixonColes) throw new Error("DIXON_COLES_RHO_REQUIRED");
   const limitations: string[] = [];
   if (input.canonicalIdentityState !== "RESOLVED") limitations.push("UNRESOLVED_CANONICAL_IDENTITY");
   if (rate(input.home) === null) limitations.push("MISSING_HOME_GOAL_RATES");
@@ -124,9 +127,9 @@ export function createForecast(input: ForecastInput): ForecastDraft {
     if (projection.freshness !== "FRESH") limitations.push(`${side}_EVIDENCE_${projection.freshness}`);
     if (!projection.buildId) limitations.push(`MISSING_${side}_BUILD_ID`);
     const required = [
-      ["goalRates", FORECAST_CONFIG.minimumSamples.goalRates], ["elo", FORECAST_CONFIG.minimumSamples.elo],
-      ["form5", FORECAST_CONFIG.minimumSamples.form5], [side === "HOME" ? "homeStrength" : "awayStrength", FORECAST_CONFIG.minimumSamples.venue],
-      ["restDays", FORECAST_CONFIG.minimumSamples.restDays],
+      ["goalRates", config.minimumSamples.goalRates], ["elo", config.minimumSamples.elo],
+      ["form5", config.minimumSamples.form5], [side === "HOME" ? "homeStrength" : "awayStrength", config.minimumSamples.venue],
+      ["restDays", config.minimumSamples.restDays],
     ] as const;
     for (const [kind, minimum] of required) {
       const component = projection.components[kind];
@@ -136,12 +139,12 @@ export function createForecast(input: ForecastInput): ForecastDraft {
       } else if (component.sampleSize < minimum) limitations.push(`WEAK_${side}_${kind.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase()}`);
     }
   }
-  const homeAdjustment = adjustment(input.home, input.away, "home");
-  const awayAdjustment = adjustment(input.away, input.home, "away");
+  const homeAdjustment = adjustment(input.home, input.away, "home", config);
+  const awayAdjustment = adjustment(input.away, input.home, "away", config);
   const homeMultiplier = homeAdjustment.multiplier;
   const awayMultiplier = awayAdjustment.multiplier;
-  const expectedGoals = { home: clamp(FORECAST_CONFIG.baselineGoals.home * homeMultiplier, FORECAST_CONFIG.lambdaBounds), away: clamp(FORECAST_CONFIG.baselineGoals.away * awayMultiplier, FORECAST_CONFIG.lambdaBounds) };
-  const fitted = modelVersion === "dixon-coles-ensemble-v1" ? input.dixonColes : undefined;
+  const expectedGoals = { home: clamp(config.baselineGoals.home * homeMultiplier, config.lambdaBounds), away: clamp(config.baselineGoals.away * awayMultiplier, config.lambdaBounds) };
+  const fitted = usesDixonColes(modelVersion) ? input.dixonColes : undefined;
   // A rho fitted over a league's history can lie outside THIS fixture's own feasible band
   // (extreme lambdas). Never clamp it and never fail the forecast: apply an explicit
   // rho = 0 and record that fact in the provenance (method `out-of-band-zero`).
@@ -183,16 +186,16 @@ export function createForecast(input: ForecastInput): ForecastDraft {
   };
   return {
     fixtureId: input.fixtureId, forecastSnapshotId: input.forecastSnapshotId, cutoff: input.cutoff,
-    modelVersion, configVersion, configHash: hash(FORECAST_CONFIGS[modelVersion]), inputHash: hash(canonicalInput), evidenceBuildIds,
+    modelVersion, configVersion, configHash: hash(config), inputHash: hash(canonicalInput), evidenceBuildIds,
     ...(dixonColes ? { dixonColes: dixonColes.provenance } : {}),
-    expectedGoals, scoreMatrix, retainedMass, tailMass: Math.max(0, 1 - retainedMass), tailWarning: 1 - retainedMass > FORECAST_CONFIG.tailWarningThreshold,
+    expectedGoals, scoreMatrix, retainedMass, tailMass: Math.max(0, 1 - retainedMass), tailWarning: 1 - retainedMass > config.tailWarningThreshold,
     normalizationVersion: "retained-mass-v1", rawMarginals, adjustments: { home: homeAdjustment, away: awayAdjustment },
     markets: { ONE_X_TWO: [event("HOME", home), event("DRAW", draw), event("AWAY", 1 - home - draw)], OVER_UNDER_2_5: [event("OVER_2_5", over), event("UNDER_2_5", 1 - over)], BTTS: [event("YES", yes), event("NO", 1 - yes)] },
     confidence, limitations, sources,
     assumptions: [
       "independent Poisson goal counts",
       "0..7 score grid normalized by retained mass",
-      "starting policy pending Phase 4 calibration",
+      modelVersion === "dixon-coles-ensemble-v2" ? "weights tuned on seasons 2020-21 to 2023-24" : "starting policy pending Phase 4 calibration",
       ...(dixonColes ? ["dixon-coles low-score correction applied before retained-mass normalization"] : []),
       ...(dixonColes && dixonColes.provenance.method === "out-of-band-zero" ? ["fitted rho outside this fixture's feasible band: rho = 0 applied"] : []),
     ],

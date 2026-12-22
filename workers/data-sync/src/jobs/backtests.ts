@@ -2,6 +2,7 @@ import {
   BACKTEST_POLICY_VERSION,
   forecastConfigHashFor,
   isForecastModelVersion,
+  usesDixonColes,
   validateRollingOriginWindow,
   type BacktestOriginResult,
   type DixonColesProvenance,
@@ -112,8 +113,8 @@ export async function runBacktestPlan(input: { plan: BacktestPlanReceipt; receip
     if (!claim.claimed) { duplicateWindowIds.push(window.id); completedWindowIds.push(window.id); continue; }
     try {
       // rho is fitted at the training boundary, never at the forecast cutoff (MODEL-03).
-      const dixonColes = input.plan.modelVersion === "dixon-coles-ensemble-v1" ? await input.resolveDixonColes?.(window) ?? null : undefined;
-      if (input.plan.modelVersion === "dixon-coles-ensemble-v1" && !dixonColes) throw error("DIXON_COLES_RHO_UNAVAILABLE");
+      const dixonColes = usesDixonColes(input.plan.modelVersion) ? await input.resolveDixonColes?.(window) ?? null : undefined;
+      if (usesDixonColes(input.plan.modelVersion) && !dixonColes) throw error("DIXON_COLES_RHO_UNAVAILABLE");
       const result = await runBacktestOrigin({ orchestrator: input.orchestrator, repository: input.repository, window, modelVersion: input.plan.modelVersion, configHash: input.plan.configHash, correlationId: input.correlationId, planId: input.plan.id, ...(dixonColes ? { dixonColes } : {}) });
       const evaluation = await input.receipts.evaluateWindow(window.id, { fixtureId: window.fixtureId, forecastSnapshotId: result.forecast.id, evaluationAsOf: window.evaluationAsOf, correlationId: input.correlationId });
       const scoreIds = evaluation.scoreIds as readonly string[];

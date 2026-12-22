@@ -26,11 +26,12 @@ export const FORECAST_CONFIG = Object.freeze({
   minimumSamples: Object.freeze({ goalRates: 5, elo: 1, form5: 3, venue: 3, restDays: 1, h2h: 3 }),
 });
 
-export type ForecastConfigVersion = "forecast-config-v1" | "forecast-config-v2";
+export type ForecastConfigVersion = "forecast-config-v1" | "forecast-config-v2" | "forecast-config-v3";
 
 export const FORECAST_CONFIG_VERSION_BY_MODEL: Readonly<Record<ForecastModelVersion, ForecastConfigVersion>> = Object.freeze({
   "poisson-ensemble-v1": "forecast-config-v1",
   "dixon-coles-ensemble-v1": "forecast-config-v2",
+  "dixon-coles-ensemble-v2": "forecast-config-v3",
 });
 
 /**
@@ -55,9 +56,24 @@ export const DIXON_COLES_CONFIG = Object.freeze({
   }),
 });
 
+/**
+ * `dixon-coles-ensemble-v2`: the same formula and correction with weights tuned on seasons 2020-21…2023-24, chosen on
+ * 2024-25 and checked on 2025-26 (`pnpm model:weights`, docs/model-experiments/2026-main-model-weights.md).
+ * Issued receipts carry its hash, so a further tuning needs a new version, never an edit here.
+ */
+export const TUNED_FORECAST_CONFIG = Object.freeze({
+  ...DIXON_COLES_CONFIG,
+  version: "forecast-config-v3" as const,
+  baselineGoals: Object.freeze({ home: 1.502, away: 1.268 }),
+  coefficients: Object.freeze({ goalRates: 0.819, elo: 0.39, form: 0.019, venue: 0.102, rest: 0, h2h: 0.003 }),
+  transformBounds: Object.freeze([-0.6, 0.6] as const),
+  multiplierBounds: Object.freeze([0.3, 2.2] as const),
+});
+
 export const FORECAST_CONFIGS = Object.freeze({
   "poisson-ensemble-v1": FORECAST_CONFIG,
   "dixon-coles-ensemble-v1": DIXON_COLES_CONFIG,
+  "dixon-coles-ensemble-v2": TUNED_FORECAST_CONFIG,
 });
 
 const sha = canonicalSha256;

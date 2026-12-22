@@ -66,7 +66,7 @@ describe("bets API on PostgreSQL", () => {
   it("creates once, settles, updates and deletes", async () => {
     expect((await write(create)).status).toBe(200);
     expect(await bets(await write({ ...create, stake: "999" }))).toEqual([
-      { id, placedOn: "2026-12-13", selection: "П1", odds: "2.500", stake: "100.00", currency: "PLN", status: "PENDING", payout: null },
+      { id, placedOn: "2026-12-13", selection: "П1", odds: "2.500", stake: "100.00", currency: "PLN", status: "PENDING", payout: null, closingOdds: null },
     ]);
     expect(await bets(await write({ action: "settle", id, status: "WON", payout: "220" }))).toMatchObject([{ status: "WON", payout: "220.00" }]);
     expect(await bets(await write({ ...create, action: "update", stake: "80" }))).toMatchObject([{ stake: "80.00", status: "WON", payout: "220.00" }]);
@@ -81,6 +81,16 @@ describe("bets API on PostgreSQL", () => {
     expect(await bets(await write({ action: "settle", id, status: "CASHOUT", payout: "135,5" }))).toMatchObject([{ status: "CASHOUT", payout: "135.50" }]);
     expect(await bets(await write({ action: "settle", id, status: "PENDING" }))).toMatchObject([{ status: "PENDING", payout: null }]);
     await write({ action: "delete", id });
+  });
+
+  it("keeps the last odds through a settlement and an edit, and clears them", async () => {
+    await write(create);
+    expect(await bets(await write({ action: "closing", id, closingOdds: "2,3" }))).toMatchObject([{ closingOdds: "2.300", status: "PENDING" }]);
+    await write({ action: "settle", id, status: "LOST" });
+    expect(await bets(await write({ ...create, action: "update", stake: "80" }))).toMatchObject([{ closingOdds: "2.300", stake: "80.00", status: "LOST" }]);
+    expect(await bets(await write({ action: "closing", id, closingOdds: "" }))).toMatchObject([{ closingOdds: null, status: "LOST" }]);
+    await write({ action: "delete", id });
+    expect((await write({ action: "closing", id, closingOdds: "2" })).status).toBe(404);
   });
 
   it("answers typed errors", async () => {

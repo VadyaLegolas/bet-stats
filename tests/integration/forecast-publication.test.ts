@@ -105,7 +105,7 @@ describe("scheduled forecast publication", () => {
     const dc = await generateForecast(request, repository);
 
     expect(v1).toMatchObject({ modelVersion: "poisson-ensemble-v1", configVersion: "forecast-config-v1" });
-    expect(dc).toMatchObject({ modelVersion: "dixon-coles-ensemble-v1", configVersion: "forecast-config-v2" });
+    expect(dc).toMatchObject({ modelVersion: "dixon-coles-ensemble-v2", configVersion: "forecast-config-v3" });
     expect(dc.modelHash).not.toBe(v1.modelHash);
     expect(dc.receipt.dixonColes).toBeDefined();
     expect(v1.receipt.dixonColes).toBeUndefined();

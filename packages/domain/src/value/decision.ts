@@ -14,12 +14,12 @@ type ValueForecast = Pick<ForecastDraft,
 export interface ValueInput extends Pick<ValueCommand, "selection"> { readonly forecast: ValueForecast; readonly odds: NormalizedOddsBook }
 
 /**
- * `value-policy-v2` accepts both production forecast configs: V2 (Dixon-Coles) is the default model and V1 stays the rollback
- * model. Thresholds, gates and formulas are those of `value-policy-v1`; issued v1 receipts are never re-evaluated.
+ * `value-policy-v3` accepts every production forecast config: the tuned V3 is the default, the earlier ones stay for rollback.
+ * Thresholds, gates and formulas are those of `value-policy-v1`; issued receipts are never re-evaluated.
  */
 export const VALUE_POLICY = Object.freeze({
-  version: "value-policy-v2" as const,
-  forecastConfigVersions: Object.freeze<ForecastConfigVersion[]>(["forecast-config-v1", "forecast-config-v2"]),
+  version: "value-policy-v3" as const,
+  forecastConfigVersions: Object.freeze<ForecastConfigVersion[]>(["forecast-config-v1", "forecast-config-v2", "forecast-config-v3"]),
   oddsSchemaVersion: "manual-odds-v1" as const,
   oddsNormalizationVersion: "multiplicative-v1" as const,
   thresholds: Object.freeze({ minimumConfidence: "0.65", minimumEdge: "0.03", minimumExpectedValue: "0.05" }),

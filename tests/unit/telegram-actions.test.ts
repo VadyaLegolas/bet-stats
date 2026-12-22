@@ -7,7 +7,7 @@ const RECEIPT = "11111111-1111-4111-8111-111111111111";
 const BET = "22222222-2222-4222-8222-222222222222";
 const answers: Record<string, unknown> = {
   "/fixtures/fx1/forecasts": [{ id: "old", cutoff: "2027-01-01T00:00:00.000Z" }, { id: "new", cutoff: "2027-01-02T00:00:00.000Z" }],
-  "/internal/bets": { bets: [{ id: BET, placedOn: "2027-01-01", selection: "Arsenal", odds: "2.000", stake: "50.00", currency: "PLN", status: "PENDING", payout: null }] },
+  "/internal/bets": { bets: [{ id: BET, placedOn: "2027-01-01", selection: "Arsenal", odds: "2.000", stake: "50.00", currency: "PLN", status: "PENDING", payout: null, closingOdds: null }] },
   "/internal/journal": {
     availableReceipts: [{ receiptId: RECEIPT, homeTeam: "Arsenal", awayTeam: "Chelsea", market: "ONE_X_TWO", selection: "HOME", decimalOdds: "2.5", previews: [{ stakeMode: "KELLY", kellyFraction: "QUARTER", stakeUnits: "3.2" }] }],
     chains: [{ homeTeam: "Arsenal", awayTeam: "Chelsea", market: "ONE_X_TWO", selection: "HOME", rows: [{ tradeId: "t1", receiptId: RECEIPT, status: "PENDING", stakeMode: "FLAT", stakeUnits: "1", decimalOdds: "2.5", correctable: true }] }],
@@ -89,6 +89,14 @@ describe("own bets", () => {
     await bot.press(`bs:${BET}:CASHOUT`);
     await bot.press(data(await bot.type("75,5"), "Подтвердить"));
     expect(query(bot.write.mock.calls[0]![0])).toEqual({ action: "settle", id: BET, status: "CASHOUT", payout: "75.5" });
+  });
+
+  it("records the last odds before kickoff", async () => {
+    const bot = setup();
+    await bot.press(`bl:${BET}`);
+    expect((await bot.type("1")).text).toContain("больше 1");
+    await bot.press(data(await bot.type("1,8"), "Подтвердить"));
+    expect(query(bot.write.mock.calls[0]![0])).toEqual({ action: "closing", id: BET, closingOdds: "1.800" });
   });
 
   it("deletes only after confirmation", async () => {

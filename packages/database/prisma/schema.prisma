@@ -1293,6 +1293,7 @@ model Bet {
   currency  String    @default("PLN") @db.VarChar(3)
   status    BetStatus @default(PENDING)
   payout    Decimal?  @db.Decimal(12, 2)
+  closingOdds Decimal? @db.Decimal(7, 3)
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt DateTime  @updatedAt @db.Timestamptz(3)
 

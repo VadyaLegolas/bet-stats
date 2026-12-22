@@ -32,6 +32,6 @@ describe("the strength experiment stays out of the product", () => {
 
   it("is not exported by the domain index and adds no forecast model version", () => {
     expect(Object.keys(domain)).not.toContain("fitStrength");
-    expect([...MODEL_VERSIONS]).toEqual(["poisson-ensemble-v1", "dixon-coles-ensemble-v1"]);
+    expect([...MODEL_VERSIONS]).toEqual(["poisson-ensemble-v1", "dixon-coles-ensemble-v1", "dixon-coles-ensemble-v2"]);
   });
 });

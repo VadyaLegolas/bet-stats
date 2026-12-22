@@ -40,7 +40,7 @@ describe("value decision truth table", () => {
     const result = decideValue({ forecast: { ...withYesProbability(baseForecast(), 0.53, 0.65), configVersion }, odds: equalBtts(), selection: "YES" });
     expect(result.reasons).toEqual([]);
     expect(result.outcome).toBe("VALUE_CANDIDATE");
-    expect(result.receipt).toMatchObject({ configVersion, valuePolicyVersion: "value-policy-v2" });
+    expect(result.receipt).toMatchObject({ configVersion, valuePolicyVersion: "value-policy-v3" });
   });
 
   it.each([

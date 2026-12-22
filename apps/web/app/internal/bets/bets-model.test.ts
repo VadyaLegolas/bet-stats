@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { BetRecord } from "@bet-stats/domain/bets";
 
-import { expectedPayout, filterByPeriod, formatMoney, formatOdds, todayWarsaw, toCsv } from "./bets-model";
+import { closingText, expectedPayout, filterByPeriod, formatMoney, formatOdds, todayWarsaw, toCsv } from "./bets-model";
 
 const bet = (patch: Partial<BetRecord>): BetRecord => ({
-  id: "a", placedOn: "2026-12-13", selection: "", odds: "2.500", stake: "100.00", currency: "PLN", status: "PENDING", payout: null, ...patch,
+  id: "a", placedOn: "2026-12-13", selection: "", odds: "2.500", stake: "100.00", currency: "PLN", status: "PENDING", payout: null, closingOdds: null, ...patch,
 });
 
 describe("bets model", () => {
@@ -36,12 +36,20 @@ describe("bets model", () => {
 
   it("writes a cash out with the returned amount and the difference", () => {
     const csv = toCsv([bet({ status: "CASHOUT", payout: "60.00" })]);
-    expect(csv).toContain("2026-12-13;;2,500;100,00;Cash out;60,00;-40,00;PLN");
+    expect(csv).toContain("2026-12-13;;2,500;100,00;Cash out;60,00;-40,00;PLN;;");
+  });
+
+  it("compares the odds with the last ones", () => {
+    expect(closingText(bet({}))).toBeNull();
+    expect(closingText(bet({ closingOdds: "2.300" }))).toBe("Последний коэффициент 2,30: ваш выше на 8,7 %");
+    expect(closingText(bet({ closingOdds: "2.800" }))).toBe("Последний коэффициент 2,80: ваш ниже на 10,7 %");
+    expect(closingText(bet({ closingOdds: "2.500" }))).toBe("Последний коэффициент 2,50: такой же, как ваш");
+    expect(toCsv([bet({ closingOdds: "2.800" })])).toContain("PLN;2,800;-10,7");
   });
 
   it("writes a CSV that Excel cannot run as a formula", () => {
     const csv = toCsv([bet({ selection: '=HYPERLINK("x");y', status: "LOST" })]);
     expect(csv.startsWith("﻿Дата;На что;")).toBe(true);
-    expect(csv).toContain('2026-12-13;"\'=HYPERLINK(""x"");y";2,500;100,00;Проиграла;;-100,00;PLN');
+    expect(csv).toContain('2026-12-13;"\'=HYPERLINK(""x"");y";2,500;100,00;Проиграла;;-100,00;PLN;;');
   });
 });

@@ -114,7 +114,7 @@ describe("startCalibrationRuntime without injected dependencies", () => {
 
       expect(server.lines(`SELECT "modelVersion" || '|' || count(*) FROM "Calibrator" GROUP BY "modelVersion";`)).toEqual([`${DC_VERSION}|3`]);
       expect(server.lines(`SELECT type || '|' || count(*) FROM "CalibratorEvent" GROUP BY type;`)).toEqual(["PROMOTED|3"]);
-      expect(logs.filter((entry) => entry.event === "calibration.job.completed")).toHaveLength(2);
+      expect(logs.filter((entry) => entry.event === "calibration.job.completed")).toHaveLength(3);
       expect(JSON.stringify(logs)).not.toMatch(/postgres(ql)?:\/\/|redis:\/\//);
     } finally {
       await runtime.close();

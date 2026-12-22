@@ -7,7 +7,7 @@ import { buildBetStats, type BetRecord } from "@bet-stats/domain/bets";
 import { BetsCharts } from "./bets-charts";
 import { BetForm } from "./bets-form";
 import { BetsHistory } from "./bets-history";
-import { PERIODS, filterByPeriod, formatMoney, loadBets, moneyTone, todayWarsaw, toCsv, writeBet, type Period } from "./bets-model";
+import { PERIODS, filterByPeriod, formatMoney, formatPercent, loadBets, moneyTone, todayWarsaw, toCsv, writeBet, type Period } from "./bets-model";
 
 function download(bets: readonly BetRecord[]) {
   const url = URL.createObjectURL(new Blob([toCsv(bets)], { type: "text/csv;charset=utf-8" }));
@@ -80,6 +80,11 @@ export function BetsClient() {
           <div><dt>Убыток</dt><dd data-tone={stats.loss === "0.00" ? "flat" : "down"}>{formatMoney(stats.loss)}</dd></div>
           <div><dt>ROI</dt><dd>{stats.roiPercent === null ? "—" : `${stats.roiPercent.replace(".", ",")} %`}</dd></div>
           <div><dt>Выиграно ставок</dt><dd>{stats.winRatePercent === null ? "—" : `${stats.counts.won} из ${stats.counts.won + stats.counts.lost}`}</dd></div>
+          <div>
+            <dt>К последнему коэффициенту</dt>
+            <dd>{stats.closing.averagePercent === null ? "—" : formatPercent(stats.closing.averagePercent)}</dd>
+            {stats.closing.count > 0 && <dd className="bets-hint">ваш выше в {stats.closing.better} из {stats.closing.count}</dd>}
+          </div>
           <div><dt>Ждут результата</dt><dd>{formatMoney(stats.pendingStake)}</dd></div>
         </dl>
       </section>

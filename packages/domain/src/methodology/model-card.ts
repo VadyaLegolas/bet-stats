@@ -40,14 +40,20 @@ export const MODEL_CARD_SECTION_IDS = [
 ] as const;
 
 export const MODEL_CARD = Object.freeze({
-  version: "model-card-v1.7.0",
-  effectiveDate: "2026-12-20",
+  version: "model-card-v1.8.0",
+  effectiveDate: "2026-12-22",
   currentModel: Object.freeze({
     modelVersion: DEFAULT_FORECAST_MODEL_VERSION,
     configVersion: FORECAST_CONFIG_VERSION_BY_MODEL[DEFAULT_FORECAST_MODEL_VERSION],
     configHash: forecastConfigHashFor(DEFAULT_FORECAST_MODEL_VERSION),
   }),
   alternatives: Object.freeze([
+    Object.freeze({
+      modelVersion: "dixon-coles-ensemble-v1" as const,
+      configVersion: DIXON_COLES_CONFIG.version,
+      configHash: forecastConfigHashFor("dixon-coles-ensemble-v1"),
+      role: "ROLLBACK_AND_COMPARISON" as const,
+    }),
     Object.freeze({
       modelVersion: "poisson-ensemble-v1" as const,
       configVersion: FORECAST_CONFIG.version,
@@ -261,10 +267,17 @@ export const MODEL_CARD = Object.freeze({
   }),
   changeHistory: Object.freeze([
     Object.freeze({
+      version: "model-card-v1.8.0",
+      effectiveDate: "2026-12-22",
+      summary: "Новая версия модели с весами, подобранными на сезонах 2020-21…2023-24: сильнее учитываются голы и сила команд, слабее форма, отдых и личные встречи, границы поправок шире. На сезоне 2025-26 ошибка по исходу матча (Brier) снизилась с 0,604 до 0,593; букмекеры точнее (0,582).",
+      affected: ["dixon-coles-ensemble-v2", "forecast-config-v3", VALUE_POLICY.version].join(", "),
+      interpretation: "Выданные прогнозы и квитанции не переписаны. Новую версию получают прогнозы, выпущенные после обновления; прежние версии можно выбрать снова. Часть вариантов настройки выбрана после просмотра сезона 2025-26, поэтому выигрыш может быть немного завышен. Пороги value не изменены.",
+    }),
+    Object.freeze({
       version: "model-card-v1.7.0",
       effectiveDate: "2026-12-20",
       summary: "Политика value принимает прогнозы обеих конфигураций: Диксона-Колза (модель по умолчанию) и V1. До этого прогнозы модели по умолчанию не могли давать кандидатов. Пороги и проверки не изменены.",
-      affected: [VALUE_POLICY.version, ...VALUE_POLICY.forecastConfigVersions].join(", "),
+      affected: "value-policy-v2, forecast-config-v1, forecast-config-v2",
       interpretation: "Выданные квитанции не переписаны и не пересчитаны: прежний исход остаётся за той же парой прогноза и коэффициентов, новое сравнение требует нового снимка коэффициентов.",
     }),
     Object.freeze({

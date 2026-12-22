@@ -67,7 +67,7 @@ services:
       API_PORT: 3001
       DATA_PROVIDER_MODE: live
       FOOTBALL_DATA_API_TOKEN: ${FOOTBALL_DATA_API_TOKEN}
-      # Required in production: an empty value stops the API at startup.
+      # Optional: an empty value means no API-Football data.
       API_FOOTBALL_API_KEY: ${API_FOOTBALL_API_KEY:-}
       ELIGIBILITY_ALLOWED_REGIONS: ${ELIGIBILITY_ALLOWED_REGIONS:-}
       REDIS_URL: redis://redis:6379

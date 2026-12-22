@@ -86,7 +86,7 @@ function ThemeRow() {
 
 const KEY_ROWS = [
   ["footballData", "football-data.org", "расписание и результаты"],
-  ["apiFootball", "API-Football", "дополнительные данные"],
+  ["apiFootball", "API-Football", "дополнительные данные, необязательно"],
   ["openRouter", "OpenRouter", "ИИ-разбор"],
   ["telegram", "Telegram-бот", "сообщения и команды"],
 ] as const;

@@ -160,7 +160,7 @@ flowchart LR
 - 📦 pnpm `10.34.5` через Corepack (в `.npmrc` включён `engine-strict`)
 - 🐳 Docker с Compose v2
 - 💻 PowerShell 7 (`pwsh`); сценарий запуска рассчитан на Windows
-- 🔑 Токен football-data.org и ключ API-Football для реальных данных
+- 🔑 Токен football-data.org для реальных данных; ключ API-Football необязателен
 
 ### 1️⃣ Клонирование и зависимости
 
@@ -197,8 +197,10 @@ Copy-Item .env.example .env
 ```dotenv
 # Тот же пароль, что и в POSTGRES_PASSWORD
 DATABASE_URL=postgresql://football_prediction:<POSTGRES_PASSWORD>@127.0.0.1:5432/football_prediction
-# Раскомментируйте строку в .env. Без ключей поставщиков воркер data-sync не синхронизирует данные; копии, оповещения и калибровка работают
-API_FOOTBALL_API_KEY=<ваш ключ>
+# Без токена матчи и результаты не загружаются, а воркер не публикует прогнозы; копии, оповещения и калибровка работают
+FOOTBALL_DATA_API_TOKEN=<ваш токен>
+# Необязательно: ключ API-Football, запасной источник и дополнительные данные
+# API_FOOTBALL_API_KEY=<ваш ключ>
 # Необязательно: ключ openrouter.ai для «ИИ-разбора»
 # OPENROUTER_API_KEY=<ваш ключ>
 # Доступ к прогнозам, коэффициентам, value, сканеру и ведомостям
@@ -299,7 +301,7 @@ pnpm exec turbo run dev --env-mode=loose
 docker compose -f infra/docker-compose.operator.yml --env-file .env up -d --build
 ```
 
-Наружу опубликован только порт `8080`. Образ работает с `NODE_ENV=production`, поэтому в `.env` нужны `FOOTBALL_DATA_API_TOKEN` и `API_FOOTBALL_API_KEY`: без них `api` и `worker` не стартуют. Переменные `ELIGIBILITY_*` передаются в контейнеры; пока они не заданы, защищённая аналитика отвечает `403`.
+Наружу опубликован только порт `8080`. Образ работает с `NODE_ENV=production`, поэтому в `.env` нужен `FOOTBALL_DATA_API_TOKEN`: без него `api` и `worker` не стартуют. `API_FOOTBALL_API_KEY` необязателен. Переменные `ELIGIBILITY_*` передаются в контейнеры; пока они не заданы, защищённая аналитика отвечает `403`.
 
 Публичные страницы открываются без входа, но «Обновить матчи» и «Загрузить результаты» требуют имя и пароль оператора (`OPERATOR_BASIC_USERNAME`, `OPERATOR_BASIC_PASSWORD`): они расходуют квоту поставщиков. Тот же вход нужен для очереди сверки `/internal/reconciliation`, её решений и логотипов кандидатов.
 
@@ -687,7 +689,7 @@ ALERT_WEBHOOK_URL=https://example.com/your-webhook
 |---|---|
 | 🐘 `POSTGRES_PASSWORD` | Пароль в Docker Compose; `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PORT`, `REDIS_PORT` необязательны |
 | 🔗 `DATABASE_URL`, `REDIS_URL` | Подключения приложений |
-| 🔑 `FOOTBALL_DATA_API_TOKEN`, `API_FOOTBALL_API_KEY` | Поставщики данных |
+| 🔑 `FOOTBALL_DATA_API_TOKEN`, `API_FOOTBALL_API_KEY` | Поставщики данных; второй ключ необязателен |
 | 🤖 `OPENROUTER_API_KEY` | [«ИИ-разбор»](#-ии-разбор): без ключа страница открывается, но новый разбор не запускается |
 | 🌐 `DATA_PROVIDER_MODE` | `live` или `deterministic` |
 | 📐 `FORECAST_MODEL_VERSION` | `dixon-coles-ensemble-v2` (по умолчанию, подобранные веса), `dixon-coles-ensemble-v1` или `poisson-ensemble-v1` |

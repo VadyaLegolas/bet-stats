@@ -1,4 +1,4 @@
-import { betNet, fromGrosze, toGrosze, type BetListResponse, type BetRecord, type BetStatus } from "@bet-stats/domain/bets";
+import { betNet, closingEdgePercent, fromGrosze, toGrosze, type BetListResponse, type BetRecord, type BetStatus } from "@bet-stats/domain/bets";
 
 export const PERIODS = [
   { key: "all", label: "Всё время" },
@@ -62,6 +62,17 @@ export const netText = (bet: BetRecord): string | null => {
   return net === null ? null : fromGrosze(net);
 };
 
+export const formatPercent = (value: string): string => `${value.startsWith("-") ? "−" : Number(value) > 0 ? "+" : ""}${value.replace("-", "").replace(".", ",")} %`;
+
+/** Строка о последнем коэффициенте; null, пока он не записан. */
+export const closingText = (bet: BetRecord): string | null => {
+  const edge = closingEdgePercent(bet);
+  if (edge === null || !bet.closingOdds) return null;
+  const size = Math.abs(edge).toFixed(1).replace(".", ",");
+  const verdict = edge === 0 ? "такой же, как ваш" : edge > 0 ? `ваш выше на ${size} %` : `ваш ниже на ${size} %`;
+  return `Последний коэффициент ${formatOdds(bet.closingOdds)}: ${verdict}`;
+};
+
 /** Ячейка CSV. Текст, который Excel принял бы за формулу, получает апостроф. */
 const cell = (value: string): string => {
   const safe = /^[=+\-@\t\r]/.test(value) && !/^-?\d+(,\d+)?$/.test(value) ? `'${value}` : value;
@@ -73,8 +84,9 @@ export function toCsv(bets: readonly BetRecord[]): string {
   const number = (value: string | null) => (value === null ? "" : value.replace(".", ","));
   const rows = bets.map((bet) => [
     bet.placedOn, bet.selection, number(bet.odds), number(bet.stake), STATUS_LABELS[bet.status], number(bet.payout), number(netText(bet)), bet.currency,
+    number(bet.closingOdds), number(closingEdgePercent(bet)?.toFixed(1) ?? null),
   ]);
-  const header = ["Дата", "На что", "Коэффициент", "Сумма", "Результат", "Выплата", "Итог", "Валюта"];
+  const header = ["Дата", "На что", "Коэффициент", "Сумма", "Результат", "Выплата", "Итог", "Валюта", "Последний коэффициент", "Разница с последним, %"];
   return `﻿${[header, ...rows].map((row) => row.map(cell).join(";")).join("\r\n")}`;
 }
 

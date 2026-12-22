@@ -5,7 +5,7 @@ import { forecastConfigHashFor } from "../forecast/config.js";
 import { parseForecastResponse, type ForecastKind, type ForecastResponseDto } from "../forecast/contract.js";
 import type { DixonColesProvenance } from "../forecast/dixon-coles.js";
 import { createForecast } from "../forecast/model.js";
-import { isForecastModelVersion, type ForecastModelVersion } from "../forecast/model-version.js";
+import { isForecastModelVersion, usesDixonColes, type ForecastModelVersion } from "../forecast/model-version.js";
 import { assertCoreMarketsReproduced, buildScoreMatrixV1, type ScoreMatrixV1 } from "../markets/score-matrix.js";
 
 export interface ForecastFixture {
@@ -82,7 +82,7 @@ async function resolveDixonColes(
   repository: ForecastOrchestratorRepository,
 ): Promise<ResolvedDixonColes | undefined> {
   // The version is never inferred from the presence of parameters (D-09/D-10).
-  if (input.modelVersion !== "dixon-coles-ensemble-v1") return undefined;
+  if (!usesDixonColes(input.modelVersion)) return undefined;
   const accept = (candidate: ResolvedDixonColes | null): ResolvedDixonColes => {
     if (!candidate || !Number.isFinite(candidate.rho) || candidate.rho !== candidate.provenance.rho) throw coded("DIXON_COLES_RHO_UNAVAILABLE");
     return candidate;

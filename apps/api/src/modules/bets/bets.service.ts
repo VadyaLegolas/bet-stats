@@ -46,6 +46,7 @@ export class BetsService implements OnModuleDestroy {
           currency: row.currency as BetCurrency,
           status: row.status,
           payout: row.payout?.toFixed(2) ?? null,
+          closingOdds: row.closingOdds?.toFixed(3) ?? null,
         })),
       };
     } catch (error) {
@@ -76,6 +77,9 @@ export class BetsService implements OnModuleDestroy {
     }
     if (command.action === "settle") {
       return (await this.prisma.bet.updateMany({ where: { id: command.id }, data: { status: command.status, payout: command.payout } })).count > 0;
+    }
+    if (command.action === "closing") {
+      return (await this.prisma.bet.updateMany({ where: { id: command.id }, data: { closingOdds: command.closingOdds } })).count > 0;
     }
     // A repeated delete is already done, not an error.
     await this.prisma.bet.deleteMany({ where: { id: command.id } });

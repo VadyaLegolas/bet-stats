@@ -1,7 +1,7 @@
 import { FORECAST_CONFIG_VERSION_BY_MODEL } from "./config.js";
 import { DIXON_COLES_CONVENTION, type DixonColesProvenance } from "./dixon-coles.js";
 import { CORE_MARKET_SELECTIONS } from "../markets/registry.js";
-import { isForecastModelVersion } from "./model-version.js";
+import { isForecastModelVersion, usesDixonColes } from "./model-version.js";
 import type { ForecastDraft, ForecastEvent } from "./model.js";
 
 export const FORECAST_KINDS = ["INITIAL", "PRE_MATCH", "LINEUP_CONFIRMED"] as const;
@@ -20,7 +20,7 @@ export interface ForecastReceiptDto {
   readonly sourceRefs: ForecastDraft["sources"];
   readonly expectedGoals: ForecastDraft["expectedGoals"];
   readonly adjustments: ForecastDraft["adjustments"];
-  /** Present exactly for `dixon-coles-ensemble-v1`; absent for `poisson-ensemble-v1`. */
+  /** Present exactly for the dixon-coles versions; absent for `poisson-ensemble-v1`. */
   readonly dixonColes?: DixonColesProvenance;
 }
 
@@ -155,7 +155,7 @@ export function parseForecastResponse(value: unknown): ForecastResponseDto {
   if (typeof tail.retainedMass !== "number" || typeof tail.tailMass !== "number" || typeof tail.warning !== "boolean" || tail.normalizationVersion !== "retained-mass-v1") throw new Error("INVALID_FORECAST_TAIL");
   const receipt = record(dto.receipt, "INVALID_FORECAST_RECEIPT");
   const receiptKeys = ["forecastSnapshotId", "officialLineupObservationId", "evidenceBuildIds", "sourceRefs", "expectedGoals", "adjustments"] as const;
-  const requiresDixonColes = dto.modelVersion === "dixon-coles-ensemble-v1";
+  const requiresDixonColes = usesDixonColes(dto.modelVersion);
   if (!requiresDixonColes && "dixonColes" in receipt) throw new Error("UNKNOWN_FORECAST_RECEIPT_KEY");
   exactKeys(receipt, requiresDixonColes ? [...receiptKeys, "dixonColes"] : receiptKeys, "INVALID_FORECAST_RECEIPT");
   if (requiresDixonColes) dixonColesProvenance(receipt.dixonColes);

@@ -6,6 +6,7 @@ import { DIXON_COLES_CONFIG, FORECAST_CONFIG, FORECAST_CONFIGS, FORECAST_CONFIG_
 import { DIXON_COLES_CONVENTION } from "../../packages/domain/src/forecast/dixon-coles.js";
 import { createForecast } from "../../packages/domain/src/forecast/model.js";
 import { DEFAULT_FORECAST_MODEL_VERSION, MODEL_VERSIONS, isForecastModelVersion } from "../../packages/domain/src/forecast/model-version.js";
+import { expectedGoals, marketsFrom, WIDE_BOUNDS } from "../../scripts/weights-check/model.js";
 import type { EvidenceProjectionDto } from "../../packages/domain/src/evidence/contract.js";
 
 const cutoff = "2026-09-13T12:00:00.000Z";
@@ -96,17 +97,17 @@ function dcResponse(overrides: Record<string, unknown> = {}, receiptOverrides: R
 }
 
 describe("forecast model version union", () => {
-  it("declares exactly the two accepted versions and defaults to dixon-coles", () => {
-    expect(MODEL_VERSIONS).toEqual(["poisson-ensemble-v1", "dixon-coles-ensemble-v1"]);
-    expect(DEFAULT_FORECAST_MODEL_VERSION).toBe("dixon-coles-ensemble-v1");
+  it("declares exactly the accepted versions and defaults to the tuned one", () => {
+    expect(MODEL_VERSIONS).toEqual(["poisson-ensemble-v1", "dixon-coles-ensemble-v1", "dixon-coles-ensemble-v2"]);
+    expect(DEFAULT_FORECAST_MODEL_VERSION).toBe("dixon-coles-ensemble-v2");
     expect(isForecastModelVersion(DEFAULT_FORECAST_MODEL_VERSION)).toBe(true);
   });
 
-  it.each(["poisson-ensemble-v1", "dixon-coles-ensemble-v1"])("accepts %s", (version) => {
+  it.each(["poisson-ensemble-v1", "dixon-coles-ensemble-v1", "dixon-coles-ensemble-v2"])("accepts %s", (version) => {
     expect(isForecastModelVersion(version)).toBe(true);
   });
 
-  it.each(["", "poisson-ensemble-v2", "dixon-coles-ensemble-v2", "Poisson-Ensemble-V1", null, 42, undefined, {}])("rejects unknown version %s fail-closed", (value) => {
+  it.each(["", "poisson-ensemble-v2", "dixon-coles-ensemble-v3", "Poisson-Ensemble-V1", null, 42, undefined, {}])("rejects unknown version %s fail-closed", (value) => {
     expect(isForecastModelVersion(value)).toBe(false);
   });
 });
@@ -150,6 +151,28 @@ describe("createForecast model identity", () => {
 
   it("rejects the dixon-coles version without explicit rho parameters", () => {
     expect(() => createForecast({ ...input, modelVersion: "dixon-coles-ensemble-v1" })).toThrow("DIXON_COLES_RHO_REQUIRED");
+  });
+});
+
+describe("dixon-coles-ensemble-v2: tuned weights", () => {
+  const tuned = [1.502, 1.268, 0.819, 0.39, 0.019, 0.102, 0, 0.003];
+  const dixonColes = { rho: dcProvenance.rho, provenance: dcProvenance };
+  const forecast = createForecast({ ...input, modelVersion: "dixon-coles-ensemble-v2", dixonColes });
+
+  it("issues exactly the forecast that the weights check measured", () => {
+    const signals = (side: "home" | "away") => Object.values(forecast.adjustments[side].components).map(({ signal }) => signal);
+    const lambda = expectedGoals({ match: {} as never, home: signals("home"), away: signals("away") }, tuned, WIDE_BOUNDS);
+    expect(forecast.expectedGoals.home).toBeCloseTo(lambda.home, 12);
+    expect(forecast.expectedGoals.away).toBeCloseTo(lambda.away, 12);
+    marketsFrom(lambda, dcProvenance.rho).oneXTwo.forEach((value, index) => expect(forecast.markets.ONE_X_TWO[index]!.probability).toBeCloseTo(value, 12));
+    expect(forecast.expectedGoals).not.toEqual(createForecast({ ...input, modelVersion: "dixon-coles-ensemble-v1", dixonColes }).expectedGoals);
+  });
+
+  it("has its own pinned identity and passes the published contract", () => {
+    expect(forecast.configVersion).toBe("forecast-config-v3");
+    expect(forecastConfigHashFor("dixon-coles-ensemble-v2")).toBe("sha256:80cbd8c6643c62e1d70f3349f9884dd5199c93e7b4e3b9bc1de37e55a03b54bd");
+    expect(parseForecastResponse(responseOf(forecast, {}, { dixonColes: dcProvenance })).modelVersion).toBe("dixon-coles-ensemble-v2");
+    expect(() => createForecast({ ...input, modelVersion: "dixon-coles-ensemble-v2" })).toThrow("DIXON_COLES_RHO_REQUIRED");
   });
 });
 
@@ -300,14 +323,14 @@ describe("forecast origin (WR-13)", () => {
     expect(forecastOriginOf(backtestInitiator)).toBe("BACKTEST");
   });
 
-  it.each(["poisson-ensemble-v1", "dixon-coles-ensemble-v1"] as const)("publishes %s once with origin PRODUCTION for a production initiator", async (modelVersion) => {
+  it.each(["poisson-ensemble-v1", "dixon-coles-ensemble-v1", "dixon-coles-ensemble-v2"] as const)("publishes %s once with origin PRODUCTION for a production initiator", async (modelVersion) => {
     const { repository, calls } = repositoryOf({ withHook: true });
     await new ForecastOrchestrator().run({ ...orchestratorInput, modelVersion, configHash: forecastConfigHashFor(modelVersion) }, repository);
     expect(calls.publish).toBe(1);
     expect(calls.contexts).toEqual([{ origin: "PRODUCTION", scoreMatrix: expect.objectContaining({ version: "score-matrix-v1", gridMax: 7 }) }]);
   });
 
-  it.each(["poisson-ensemble-v1", "dixon-coles-ensemble-v1"] as const)("publishes %s once with origin BACKTEST for a backtest initiator", async (modelVersion) => {
+  it.each(["poisson-ensemble-v1", "dixon-coles-ensemble-v1", "dixon-coles-ensemble-v2"] as const)("publishes %s once with origin BACKTEST for a backtest initiator", async (modelVersion) => {
     const { repository, calls } = repositoryOf({ withHook: true });
     await new ForecastOrchestrator().run({ ...orchestratorInput, initiator: backtestInitiator, modelVersion, configHash: forecastConfigHashFor(modelVersion) }, repository);
     expect(calls.publish).toBe(1);

@@ -1,6 +1,6 @@
 import { canonicalSha256 } from "../forecast/canonical-json.js";
 import { applyDixonColesCorrection, type DixonColesCell } from "../forecast/dixon-coles.js";
-import { isForecastModelVersion } from "../forecast/model-version.js";
+import { isForecastModelVersion, usesDixonColes } from "../forecast/model-version.js";
 import type { ForecastMarket, ForecastSelection } from "../forecast/model.js";
 
 /**
@@ -44,7 +44,7 @@ function poisson(goals: number, lambda: number): number {
 }
 
 /**
- * Builds the 0..7 grid. `rho` is passed only for `dixon-coles-ensemble-v1` (including the explicit
+ * Builds the 0..7 grid. `rho` is passed only for the dixon-coles versions (including the explicit
  * `out-of-band-zero` rho = 0); the correction is applied BEFORE the retained-mass renormalisation so
  * every market still sums to one and retained + tail stay complementary (T-11-03).
  */
@@ -207,7 +207,7 @@ function rederive(input: ResolveScoreMatrixInput): ResolvedScoreMatrix {
   const { home, away } = goals as Record<string, unknown>;
   if (!finitePositive(home) || !finitePositive(away)) return { state: "UNAVAILABLE", reason: "MISSING_INPUT" };
   let rho: number | undefined;
-  if (input.modelVersion === "dixon-coles-ensemble-v1") {
+  if (usesDixonColes(input.modelVersion)) {
     const block = (receipt as Record<string, unknown>).dixonColes;
     const recorded = block !== null && typeof block === "object" ? (block as Record<string, unknown>).rho : undefined;
     if (typeof recorded !== "number" || !Number.isFinite(recorded)) return { state: "UNAVAILABLE", reason: "MISSING_INPUT" };

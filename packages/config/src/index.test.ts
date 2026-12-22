@@ -57,11 +57,11 @@ describe("server configuration", () => {
 });
 
 describe("forecast model version selection", () => {
-  it("defaults to the dixon-coles version when the variable is absent", () => {
-    expect(readServerConfig({}).FORECAST_MODEL_VERSION).toBe("dixon-coles-ensemble-v1");
+  it("defaults to the tuned version when the variable is absent", () => {
+    expect(readServerConfig({}).FORECAST_MODEL_VERSION).toBe("dixon-coles-ensemble-v2");
     expect(resolveForecastModelSelection({})).toEqual({
-      modelVersion: "dixon-coles-ensemble-v1",
-      configHash: forecastConfigHashFor("dixon-coles-ensemble-v1"),
+      modelVersion: "dixon-coles-ensemble-v2",
+      configHash: forecastConfigHashFor("dixon-coles-ensemble-v2"),
     });
   });
 
@@ -74,7 +74,7 @@ describe("forecast model version selection", () => {
     });
   });
 
-  it.each(["dixon-coles-ensemble-v2", "poisson-ensemble", "", "DIXON-COLES-ENSEMBLE-V1"])("fails closed on an unknown version %s instead of defaulting", (value) => {
+  it.each(["dixon-coles-ensemble-v3", "poisson-ensemble", "", "DIXON-COLES-ENSEMBLE-V1"])("fails closed on an unknown version %s instead of defaulting", (value) => {
     expect(() => readServerConfig({ FORECAST_MODEL_VERSION: value })).toThrowError(ConfigValidationError);
     expect(() => resolveForecastModelSelection({ FORECAST_MODEL_VERSION: value })).toThrowError(ConfigValidationError);
     try {

@@ -291,7 +291,7 @@ describe("extended markets on the odds and value API (real PostgreSQL)", () => {
     const dixon = await compare("xa-fx-dc", issued.dc!.id, "xa-odds-dc-exact", "EXACT_SCORE", topSelection);
     expect(dixon.status).toBe(201);
     expect(dixon.body).toMatchObject({ outcome: "VALUE_CANDIDATE", reasons: [] });
-    expect(dixon.body.receipt).toMatchObject({ configVersion: "forecast-config-v2", valuePolicyVersion: "value-policy-v2" });
+    expect(dixon.body.receipt).toMatchObject({ configVersion: "forecast-config-v2", valuePolicyVersion: "value-policy-v3" });
   }, 60_000);
 
   it("6. a market outside the registry is UNSUPPORTED_VALUE_MARKET, a command market that differs from the book is SNAPSHOT_PAIR_MISMATCH", async () => {

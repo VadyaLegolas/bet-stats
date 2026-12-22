@@ -22,10 +22,10 @@ import { FLAT_ONE_UNIT_V2_POLICY_VERSION } from "../../packages/domain/src/evalu
 import { PUSH_AWARE_EV_POLICY_VERSION } from "../../packages/domain/src/value/extended-decision.js";
 import { JOURNAL_KELLY_VERSION, JOURNAL_POLICY_V1, JOURNAL_SCHEDULE_VOID_RULE } from "../../packages/domain/src/journal/policy.js";
 
-describe("model card v1.7.0", () => {
+describe("model card v1.8.0", () => {
   it("names the dixon-coles hybrid and keeps the previous sections, with calibration between evaluation and responsible use", () => {
-    expect(MODEL_CARD.version).toBe("model-card-v1.7.0");
-    expect(MODEL_CARD.effectiveDate).toBe("2026-12-20");
+    expect(MODEL_CARD.version).toBe("model-card-v1.8.0");
+    expect(MODEL_CARD.effectiveDate).toBe("2026-12-22");
     expect([...MODEL_CARD_SECTION_IDS]).toEqual(["inputs", "dixon-coles", "what-is-excluded", "confidence", "limitations", "evaluation", "calibration", "extended-markets", "clv", "journal", "responsible-use"]);
     expect(MODEL_CARD.forecast.dixonColes.integration).toBe("hybrid-elo-form-poisson-with-tau");
     expect(MODEL_CARD.forecast.dixonColes.integration).not.toBe("dixon-coles");
@@ -33,9 +33,9 @@ describe("model card v1.7.0", () => {
 
   it("tracks the production default and its config identity", () => {
     expect(MODEL_CARD.currentModel.modelVersion).toBe(DEFAULT_FORECAST_MODEL_VERSION);
-    expect(MODEL_CARD.currentModel.modelVersion).toBe("dixon-coles-ensemble-v1");
+    expect(MODEL_CARD.currentModel.modelVersion).toBe("dixon-coles-ensemble-v2");
     expect(MODEL_CARD.currentModel.configVersion).toBe(FORECAST_CONFIG_VERSION_BY_MODEL[DEFAULT_FORECAST_MODEL_VERSION]);
-    expect(MODEL_CARD.currentModel.configVersion).toBe("forecast-config-v2");
+    expect(MODEL_CARD.currentModel.configVersion).toBe("forecast-config-v3");
     expect(MODEL_CARD.currentModel.configHash).toBe(forecastConfigHashFor(DEFAULT_FORECAST_MODEL_VERSION));
     expect(MODEL_CARD.currentModel.configHash).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
@@ -79,18 +79,18 @@ describe("model card v1.7.0", () => {
   });
 
   it("keeps V1 available for rollback and comparison", () => {
-    expect(MODEL_CARD.alternatives).toHaveLength(1);
-    expect(MODEL_CARD.alternatives[0]).toEqual({
+    expect(MODEL_CARD.alternatives.map(({ modelVersion }) => modelVersion)).toEqual(["dixon-coles-ensemble-v1", "poisson-ensemble-v1"]);
+    expect(MODEL_CARD.alternatives[1]).toEqual({
       modelVersion: "poisson-ensemble-v1",
       configVersion: FORECAST_CONFIG.version,
       configHash: forecastConfigHashFor("poisson-ensemble-v1"),
       role: "ROLLBACK_AND_COMPARISON",
     });
-    expect(MODEL_CARD.alternatives[0]!.configHash).toBe(forecastConfigHashFor("poisson-ensemble-v1"));
+    expect(MODEL_CARD.alternatives[1]!.configHash).toBe(forecastConfigHashFor("poisson-ensemble-v1"));
   });
 
   it("records the model change without rewriting historical receipts", () => {
-    const latest = MODEL_CARD.changeHistory[3]!;
+    const latest = MODEL_CARD.changeHistory[4]!;
     expect(latest.version).toBe("model-card-v1.4.0");
     expect(latest.effectiveDate).toBe("2026-11-25");
     for (const version of [AH_LINES_VERSION, AH_SETTLEMENT_VERSION, EXACT_SCORE_BUCKETS_VERSION, PUSH_AWARE_EV_POLICY_VERSION, SCORE_MATRIX_VERSION, FLAT_ONE_UNIT_V2_POLICY_VERSION]) {
@@ -99,23 +99,23 @@ describe("model card v1.7.0", () => {
     expect(latest.summary).toContain("азиатский гандикап и точный счёт");
     expect(latest.interpretation).toContain("Выданные снимки не переписаны.");
     expect(latest.interpretation).toContain("Три основных рынка, их калибровка и оценка не изменены.");
-    const clvEntry = MODEL_CARD.changeHistory[4]!;
+    const clvEntry = MODEL_CARD.changeHistory[5]!;
     expect(clvEntry.version).toBe("model-card-v1.3.0");
     expect(clvEntry.effectiveDate).toBe("2026-11-24");
     expect(clvEntry.affected).toContain(NO_VIG_CLV_POLICY_VERSION);
     expect(clvEntry.interpretation).toContain("не переписаны");
     expect(clvEntry.interpretation).toContain("при чтении");
-    const calibrationEntry = MODEL_CARD.changeHistory[5]!;
+    const calibrationEntry = MODEL_CARD.changeHistory[6]!;
     expect(calibrationEntry.version).toBe("model-card-v1.2.0");
     expect(calibrationEntry.affected).toContain("calibration-config-v1");
     expect(calibrationEntry.interpretation).toContain("не переписаны");
     expect(calibrationEntry.interpretation).toContain("при чтении");
-    const previous = MODEL_CARD.changeHistory[6]!;
+    const previous = MODEL_CARD.changeHistory[7]!;
     expect(previous.version).toBe("model-card-v1.1.0");
     expect(previous.affected).toContain("dixon-coles-ensemble-v1");
     expect(previous.affected).toContain("poisson-ensemble-v1");
     expect(previous.interpretation).toContain("не переписаны");
-    expect(MODEL_CARD.changeHistory.map((entry) => entry.version)).toEqual(["model-card-v1.7.0", "model-card-v1.6.0", "model-card-v1.5.0", "model-card-v1.4.0", "model-card-v1.3.0", "model-card-v1.2.0", "model-card-v1.1.0", "model-card-v1.0.0", "model-card-v0.9.0"]);
+    expect(MODEL_CARD.changeHistory.map((entry) => entry.version)).toEqual(["model-card-v1.8.0", "model-card-v1.7.0", "model-card-v1.6.0", "model-card-v1.5.0", "model-card-v1.4.0", "model-card-v1.3.0", "model-card-v1.2.0", "model-card-v1.1.0", "model-card-v1.0.0", "model-card-v0.9.0"]);
     const dates = MODEL_CARD.changeHistory.map((entry) => entry.effectiveDate);
     expect(dates).toEqual([...dates].sort().reverse());
     expect(dates[0]).toBe(MODEL_CARD.effectiveDate);
@@ -198,7 +198,7 @@ describe("model card calibration block", () => {
   });
 
   it("never promises an improvement or a guarantee", () => {
-    const text = [...block.effects, ...block.limitations, MODEL_CARD.changeHistory[3]!.summary, MODEL_CARD.changeHistory[3]!.interpretation].join(" ");
+    const text = [...block.effects, ...block.limitations, MODEL_CARD.changeHistory[4]!.summary, MODEL_CARD.changeHistory[4]!.interpretation].join(" ");
     expect(text).not.toMatch(/гарантир|точно выигра|прибыль гарант|улучш|точнее|надёжнее/iu);
   });
 });
@@ -253,7 +253,7 @@ describe("model card CLV block (Phase 13, D-07)", () => {
   });
 
   it("is a new card version recorded once in the change history and never promises anything", () => {
-    const latest = MODEL_CARD.changeHistory[4]!;
+    const latest = MODEL_CARD.changeHistory[5]!;
     expect(latest.version).toBe("model-card-v1.3.0");
     expect(MODEL_CARD.changeHistory.filter((entry) => entry.version === "model-card-v1.3.0")).toHaveLength(1);
     expect(latest.summary).toContain("CLV");
@@ -372,19 +372,26 @@ describe("model card journal block (Phase 16, D-25)", () => {
     expect(limitations).toContain("Малые выборки шумные");
   });
 
-  it("records the value policy change as the newest entry", () => {
+  it("records the tuned weights as the newest entry", () => {
     const latest = MODEL_CARD.changeHistory[0]!;
-    expect(latest.version).toBe("model-card-v1.7.0");
+    expect(latest.version).toBe(MODEL_CARD.version);
     expect(latest.effectiveDate).toBe(MODEL_CARD.effectiveDate);
-    expect(MODEL_CARD.policies.value).toBe("value-policy-v2");
+    expect(latest.affected).toBe("dixon-coles-ensemble-v2, forecast-config-v3, value-policy-v3");
+    expect(latest.interpretation).toContain("не переписаны");
+  });
+
+  it("keeps the value policy change of v1.7.0", () => {
+    const latest = MODEL_CARD.changeHistory[1]!;
+    expect(latest.version).toBe("model-card-v1.7.0");
+    expect(MODEL_CARD.policies.value).toBe("value-policy-v3");
     expect(latest.affected).toBe("value-policy-v2, forecast-config-v1, forecast-config-v2");
   });
 
   it("keeps the v1.6.0 record once, without promises", () => {
-    const latest = MODEL_CARD.changeHistory[1]!;
+    const latest = MODEL_CARD.changeHistory[2]!;
     expect(latest.version).toBe("model-card-v1.6.0");
     expect(latest.effectiveDate).toBe("2026-11-29");
-    expect(latest.effectiveDate >= MODEL_CARD.changeHistory[2]!.effectiveDate).toBe(true);
+    expect(latest.effectiveDate >= MODEL_CARD.changeHistory[3]!.effectiveDate).toBe(true);
     expect(MODEL_CARD.changeHistory.filter((entry) => entry.version === "model-card-v1.6.0")).toHaveLength(1);
     expect(latest.summary).toBe(`Журнал симуляции: сделка по матчу, не сыгранному в течение ${JOURNAL_SCHEDULE_VOID_RULE.windowHours} часов после записанного начала, аннулируется.`);
     expect(latest.affected).toBe(JOURNAL_SCHEDULE_VOID_RULE.version);
@@ -397,7 +404,7 @@ describe("model card journal block (Phase 16, D-25)", () => {
   });
 
   it("keeps the v1.5.0 record once, below it, without promises", () => {
-    const latest = MODEL_CARD.changeHistory[2]!;
+    const latest = MODEL_CARD.changeHistory[3]!;
     expect(latest.version).toBe("model-card-v1.5.0");
     expect(latest.effectiveDate).toBe("2026-11-29");
     expect(MODEL_CARD.changeHistory.filter((entry) => entry.version === "model-card-v1.5.0")).toHaveLength(1);

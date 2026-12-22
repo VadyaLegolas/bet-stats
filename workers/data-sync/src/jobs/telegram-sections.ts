@@ -98,12 +98,13 @@ export async function betsSection(api: SiteApi): Promise<TelegramReply> {
   const body = await api("/internal/bets") as { bets?: BetRecord[] } | null;
   if (!Array.isArray(body?.bets)) return unavailable("Мои ставки");
   const stats = buildBetStats(body.bets);
-  const lines = body.bets.slice(0, 20).map((bet) => `${bet.placedOn} ${bet.selection || "без описания"} — ${bet.stake} по ${bet.odds}, ${BET_STATUS[bet.status] ?? bet.status}${bet.payout === null ? "" : `, выплата ${bet.payout}`}`);
+  const lines = body.bets.slice(0, 20).map((bet) => `${bet.placedOn} ${bet.selection || "без описания"} — ${bet.stake} по ${bet.odds}, ${BET_STATUS[bet.status] ?? bet.status}${bet.payout === null ? "" : `, выплата ${bet.payout}`}${bet.closingOdds ? `, последний коэф. ${bet.closingOdds}` : ""}`);
   const summary = [
     "Мои ставки", "",
     `Итог: ${stats.net} PLN (прибыль ${stats.profit}, убыток ${stats.loss})`,
     `ROI: ${stats.roiPercent === null ? "—" : `${stats.roiPercent}%`}, выиграно: ${stats.winRatePercent === null ? "—" : `${stats.winRatePercent}%`}`,
     `В игре: ${stats.pendingStake} PLN`,
+    ...(stats.closing.averagePercent === null ? [] : [`К последнему коэффициенту: ${stats.closing.averagePercent}% в среднем, ваш выше в ${stats.closing.better} из ${stats.closing.count}`]),
   ].join("\n");
   return { text: [summary, lines.length ? `Последние ${lines.length} из ${body.bets.length}:\n${lines.join("\n")}` : "Ставок ещё нет."].join("\n\n"), keyboard: back() };
 }

@@ -1,13 +1,15 @@
 import type { CalibratorIdentity } from "../../packages/domain/src/calibration/calibrator.js";
 import type { ForecastResponseDto } from "../../packages/domain/src/forecast/contract.js";
+import { FORECAST_CONFIG_VERSION_BY_MODEL } from "../../packages/domain/src/forecast/config.js";
+import { usesDixonColes } from "../../packages/domain/src/forecast/model-version.js";
 import { DIXON_COLES_CONVENTION } from "../../packages/domain/src/forecast/dixon-coles.js";
 
 /**
  * A valid, complete `ForecastResponseDto` (strict receipt parser) for the given pinned identity. For the Dixon-Coles
- * identity the receipt carries the required `dixonColes` block and `configVersion` is `forecast-config-v2`.
+ * identity the receipt carries the required `dixonColes` block and `configVersion` always matches the model version.
  */
 export function makeForecastDto(identity: CalibratorIdentity, overrides: Partial<ForecastResponseDto> = {}): ForecastResponseDto {
-  const dixonColes = identity.modelVersion === "dixon-coles-ensemble-v1"
+  const dixonColes = usesDixonColes(identity.modelVersion)
     ? { dixonColes: { rho: -0.05, convention: DIXON_COLES_CONVENTION, method: "insufficient-sample-zero", windowFrom: "2026-01-01T00:00:00.000Z", windowTo: "2026-11-01T00:00:00.000Z", sampleSize: 0, tauMin: 1 } }
     : {};
   const id = overrides.id ?? `forecast-${identity.modelVersion}`;
@@ -21,7 +23,7 @@ export function makeForecastDto(identity: CalibratorIdentity, overrides: Partial
     cutoff: "2026-12-01T12:00:00.000Z",
     modelVersion: identity.modelVersion,
     modelHash: `sha256:model-${id}`,
-    configVersion: identity.modelVersion === "dixon-coles-ensemble-v1" ? "forecast-config-v2" : "forecast-config-v1",
+    configVersion: FORECAST_CONFIG_VERSION_BY_MODEL[identity.modelVersion],
     configHash: identity.configHash,
     inputHash: `sha256:input-${id}`,
     evidenceFingerprint: `sha256:evidence-${id}`,

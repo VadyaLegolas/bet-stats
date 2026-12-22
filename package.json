@@ -16,6 +16,7 @@
     "model:compare": "node scripts/model-comparison.mjs",
     "history:import": "pnpm --filter @bet-stats/domain --filter @bet-stats/database build && node scripts/history-import/run.ts",
     "model:market": "pnpm --filter @bet-stats/domain --filter @bet-stats/database build && node scripts/market-check/run.ts",
+    "model:weights": "pnpm --filter @bet-stats/domain build && node scripts/weights-check/run.ts",
     "report:clv": "pnpm --filter @bet-stats/database build && node --env-file-if-exists=.env scripts/market-check/clv.ts",
     "model:strength": "pnpm --filter @bet-stats/domain --filter @bet-stats/database build && node scripts/strength-experiment/run.ts",
     "test:e2e": "playwright test",

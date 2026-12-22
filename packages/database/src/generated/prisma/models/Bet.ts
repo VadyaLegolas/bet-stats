@@ -31,12 +31,14 @@ export type BetAvgAggregateOutputType = {
   odds: runtime.Decimal | null
   stake: runtime.Decimal | null
   payout: runtime.Decimal | null
+  closingOdds: runtime.Decimal | null
 }
 
 export type BetSumAggregateOutputType = {
   odds: runtime.Decimal | null
   stake: runtime.Decimal | null
   payout: runtime.Decimal | null
+  closingOdds: runtime.Decimal | null
 }
 
 export type BetMinAggregateOutputType = {
@@ -48,6 +50,7 @@ export type BetMinAggregateOutputType = {
   currency: string | null
   status: $Enums.BetStatus | null
   payout: runtime.Decimal | null
+  closingOdds: runtime.Decimal | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -61,6 +64,7 @@ export type BetMaxAggregateOutputType = {
   currency: string | null
   status: $Enums.BetStatus | null
   payout: runtime.Decimal | null
+  closingOdds: runtime.Decimal | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -74,6 +78,7 @@ export type BetCountAggregateOutputType = {
   currency: number
   status: number
   payout: number
+  closingOdds: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -84,12 +89,14 @@ export type BetAvgAggregateInputType = {
   odds?: true
   stake?: true
   payout?: true
+  closingOdds?: true
 }
 
 export type BetSumAggregateInputType = {
   odds?: true
   stake?: true
   payout?: true
+  closingOdds?: true
 }
 
 export type BetMinAggregateInputType = {
@@ -101,6 +108,7 @@ export type BetMinAggregateInputType = {
   currency?: true
   status?: true
   payout?: true
+  closingOdds?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -114,6 +122,7 @@ export type BetMaxAggregateInputType = {
   currency?: true
   status?: true
   payout?: true
+  closingOdds?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -127,6 +136,7 @@ export type BetCountAggregateInputType = {
   currency?: true
   status?: true
   payout?: true
+  closingOdds?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -227,6 +237,7 @@ export type BetGroupByOutputType = {
   currency: string
   status: $Enums.BetStatus
   payout: runtime.Decimal | null
+  closingOdds: runtime.Decimal | null
   createdAt: Date
   updatedAt: Date
   _count: BetCountAggregateOutputType | null
@@ -263,6 +274,7 @@ export type BetWhereInput = {
   currency?: Prisma.StringFilter<"Bet"> | string
   status?: Prisma.EnumBetStatusFilter<"Bet"> | $Enums.BetStatus
   payout?: Prisma.DecimalNullableFilter<"Bet"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: Prisma.DecimalNullableFilter<"Bet"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"Bet"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Bet"> | Date | string
 }
@@ -276,6 +288,7 @@ export type BetOrderByWithRelationInput = {
   currency?: Prisma.SortOrder
   status?: Prisma.SortOrder
   payout?: Prisma.SortOrderInput | Prisma.SortOrder
+  closingOdds?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -292,6 +305,7 @@ export type BetWhereUniqueInput = Prisma.AtLeast<{
   currency?: Prisma.StringFilter<"Bet"> | string
   status?: Prisma.EnumBetStatusFilter<"Bet"> | $Enums.BetStatus
   payout?: Prisma.DecimalNullableFilter<"Bet"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: Prisma.DecimalNullableFilter<"Bet"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"Bet"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Bet"> | Date | string
 }, "id">
@@ -305,6 +319,7 @@ export type BetOrderByWithAggregationInput = {
   currency?: Prisma.SortOrder
   status?: Prisma.SortOrder
   payout?: Prisma.SortOrderInput | Prisma.SortOrder
+  closingOdds?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.BetCountOrderByAggregateInput
@@ -326,6 +341,7 @@ export type BetScalarWhereWithAggregatesInput = {
   currency?: Prisma.StringWithAggregatesFilter<"Bet"> | string
   status?: Prisma.EnumBetStatusWithAggregatesFilter<"Bet"> | $Enums.BetStatus
   payout?: Prisma.DecimalNullableWithAggregatesFilter<"Bet"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: Prisma.DecimalNullableWithAggregatesFilter<"Bet"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Bet"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Bet"> | Date | string
 }
@@ -339,6 +355,7 @@ export type BetCreateInput = {
   currency?: string
   status?: $Enums.BetStatus
   payout?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -352,6 +369,7 @@ export type BetUncheckedCreateInput = {
   currency?: string
   status?: $Enums.BetStatus
   payout?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -365,6 +383,7 @@ export type BetUpdateInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumBetStatusFieldUpdateOperationsInput | $Enums.BetStatus
   payout?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -378,6 +397,7 @@ export type BetUncheckedUpdateInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumBetStatusFieldUpdateOperationsInput | $Enums.BetStatus
   payout?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -391,6 +411,7 @@ export type BetCreateManyInput = {
   currency?: string
   status?: $Enums.BetStatus
   payout?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -404,6 +425,7 @@ export type BetUpdateManyMutationInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumBetStatusFieldUpdateOperationsInput | $Enums.BetStatus
   payout?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -417,6 +439,7 @@ export type BetUncheckedUpdateManyInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumBetStatusFieldUpdateOperationsInput | $Enums.BetStatus
   payout?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  closingOdds?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -430,6 +453,7 @@ export type BetCountOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   status?: Prisma.SortOrder
   payout?: Prisma.SortOrder
+  closingOdds?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -438,6 +462,7 @@ export type BetAvgOrderByAggregateInput = {
   odds?: Prisma.SortOrder
   stake?: Prisma.SortOrder
   payout?: Prisma.SortOrder
+  closingOdds?: Prisma.SortOrder
 }
 
 export type BetMaxOrderByAggregateInput = {
@@ -449,6 +474,7 @@ export type BetMaxOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   status?: Prisma.SortOrder
   payout?: Prisma.SortOrder
+  closingOdds?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -462,6 +488,7 @@ export type BetMinOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   status?: Prisma.SortOrder
   payout?: Prisma.SortOrder
+  closingOdds?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -470,6 +497,7 @@ export type BetSumOrderByAggregateInput = {
   odds?: Prisma.SortOrder
   stake?: Prisma.SortOrder
   payout?: Prisma.SortOrder
+  closingOdds?: Prisma.SortOrder
 }
 
 export type EnumBetStatusFieldUpdateOperationsInput = {
@@ -495,6 +523,7 @@ export type BetSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = ru
   currency?: boolean
   status?: boolean
   payout?: boolean
+  closingOdds?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["bet"]>
@@ -508,6 +537,7 @@ export type BetSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extension
   currency?: boolean
   status?: boolean
   payout?: boolean
+  closingOdds?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["bet"]>
@@ -521,6 +551,7 @@ export type BetSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extension
   currency?: boolean
   status?: boolean
   payout?: boolean
+  closingOdds?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["bet"]>
@@ -534,11 +565,12 @@ export type BetSelectScalar = {
   currency?: boolean
   status?: boolean
   payout?: boolean
+  closingOdds?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type BetOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "placedOn" | "selection" | "odds" | "stake" | "currency" | "status" | "payout" | "createdAt" | "updatedAt", ExtArgs["result"]["bet"]>
+export type BetOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "placedOn" | "selection" | "odds" | "stake" | "currency" | "status" | "payout" | "closingOdds" | "createdAt" | "updatedAt", ExtArgs["result"]["bet"]>
 
 export type $BetPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Bet"
@@ -552,6 +584,7 @@ export type $BetPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
     currency: string
     status: $Enums.BetStatus
     payout: runtime.Decimal | null
+    closingOdds: runtime.Decimal | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["bet"]>
@@ -985,6 +1018,7 @@ export interface BetFieldRefs {
   readonly currency: Prisma.FieldRef<"Bet", 'String'>
   readonly status: Prisma.FieldRef<"Bet", 'BetStatus'>
   readonly payout: Prisma.FieldRef<"Bet", 'Decimal'>
+  readonly closingOdds: Prisma.FieldRef<"Bet", 'Decimal'>
   readonly createdAt: Prisma.FieldRef<"Bet", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Bet", 'DateTime'>
 }

@@ -1112,6 +1112,7 @@ export const BetScalarFieldEnum = {
   currency: 'currency',
   status: 'status',
   payout: 'payout',
+  closingOdds: 'closingOdds',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

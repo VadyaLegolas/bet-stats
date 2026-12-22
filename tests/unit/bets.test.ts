@@ -6,7 +6,7 @@ const id = "3f0c9a52-8a1e-4a8e-9a3b-1f2d3c4b5a69";
 const create = { action: "create", id, placedOn: "2026-12-13", odds: "2,5", stake: "100", selection: "  Победа хозяев  " };
 
 const bet = (patch: Partial<BetRecord>): BetRecord => ({
-  id, placedOn: "2026-12-01", selection: "", odds: "2.000", stake: "100.00", currency: "PLN", status: "PENDING", payout: null, ...patch,
+  id, placedOn: "2026-12-01", selection: "", odds: "2.000", stake: "100.00", currency: "PLN", status: "PENDING", payout: null, closingOdds: null, ...patch,
 });
 
 describe("parseBetCommand", () => {
@@ -47,6 +47,14 @@ describe("parseBetCommand", () => {
     expect(parseBetCommand({ action: "settle", id, status: "CASHOUT", payout: "-1" })).toBeNull();
   });
 
+  it("sets and clears the last odds", () => {
+    expect(parseBetCommand({ action: "closing", id, closingOdds: "2,3" })).toEqual({ action: "closing", id, closingOdds: "2.300" });
+    expect(parseBetCommand({ action: "closing", id, closingOdds: "" })).toEqual({ action: "closing", id, closingOdds: null });
+    expect(parseBetCommand({ action: "closing", id, closingOdds: "1" })).toBeNull();
+    expect(parseBetCommand({ action: "closing", id })).toBeNull();
+    expect(parseBetCommand({ ...create, closingOdds: "2" })).toBeNull();
+  });
+
   it("accepts update and delete", () => {
     expect(parseBetCommand({ ...create, action: "update" })?.action).toBe("update");
     expect(parseBetCommand({ action: "delete", id })).toEqual({ action: "delete", id });
@@ -59,6 +67,13 @@ describe("buildBetStats", () => {
     expect(stats).toMatchObject({ profit: "0.00", loss: "0.00", net: "0.00", roiPercent: null, winRatePercent: null, pendingStake: "0.00" });
     expect(stats.curve).toEqual([]);
     expect(stats.months).toEqual([]);
+  });
+
+  it("compares the taken odds with the last ones, whatever the result", () => {
+    expect(buildBetStats([bet({})]).closing).toEqual({ count: 0, better: 0, averagePercent: null });
+    expect(buildBetStats([
+      bet({ odds: "2.200", closingOdds: "2.000" }), bet({ odds: "1.900", closingOdds: "2.000", status: "LOST" }), bet({ odds: "2.000", closingOdds: "2.000" }), bet({}),
+    ]).closing).toEqual({ count: 3, better: 1, averagePercent: "1.7" });
   });
 
   it("adds winnings to profit and lost stakes to loss", () => {

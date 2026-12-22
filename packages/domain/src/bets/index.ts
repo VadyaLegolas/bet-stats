@@ -25,12 +25,15 @@ export interface BetRecord extends BetDraft {
   readonly status: BetStatus;
   /** Всё, что вернул букмекер, вместе со ставкой; есть только у выигранной и у закрытой досрочно (cash out). */
   readonly payout: string | null;
+  /** Последний коэффициент того же букмекера перед началом матча; null, пока его не записали. */
+  readonly closingOdds: string | null;
 }
 
 export type BetCommand =
   | Readonly<{ action: "create"; bet: BetDraft }>
   | Readonly<{ action: "update"; bet: BetDraft }>
   | Readonly<{ action: "settle"; id: string; status: BetStatus; payout: string | null }>
+  | Readonly<{ action: "closing"; id: string; closingOdds: string | null }>
   | Readonly<{ action: "delete"; id: string }>;
 
 export interface BetStats {
@@ -42,6 +45,8 @@ export interface BetStats {
   readonly winRatePercent: string | null;
   readonly pendingStake: string;
   readonly counts: Readonly<{ won: number; lost: number; void: number; pending: number; cashout: number }>;
+  /** Сравнение с последним коэффициентом: только ставки, где он записан, независимо от результата. */
+  readonly closing: Readonly<{ count: number; better: number; averagePercent: string | null }>;
   /** Накопленный итог по дням, в которых есть рассчитанные ставки. */
   readonly curve: readonly Readonly<{ date: string; net: string }>[];
   readonly months: readonly Readonly<{ month: string; net: string }>[];
@@ -82,11 +87,19 @@ export function parseBetCommand(query: unknown): BetCommand | null {
   if (typeof query !== "object" || query === null || Array.isArray(query)) return null;
   const input = query as Record<string, unknown>;
   if (!Object.values(input).every((value) => typeof value === "string")) return null;
-  const { action, id, placedOn, selection = "", odds, stake, currency = "PLN", status, payout } = input as Record<string, string | undefined>;
+  const { action, id, placedOn, selection = "", odds, stake, currency = "PLN", status, payout, closingOdds } = input as Record<string, string | undefined>;
   const only = (allowed: readonly string[]) => Object.keys(input).every((key) => allowed.includes(key));
   if (id === undefined || !ID.test(id)) return null;
 
   if (action === "delete") return only(["action", "id"]) ? { action, id } : null;
+
+  if (action === "closing") {
+    if (closingOdds === undefined || !only(["action", "id", "closingOdds"])) return null;
+    // Пустое значение убирает записанный коэффициент.
+    if (closingOdds === "") return { action, id, closingOdds: null };
+    const last = parseOdds(closingOdds);
+    return last === null ? null : { action, id, closingOdds: last };
+  }
 
   if (action === "settle") {
     const known = BET_STATUSES.find((value) => value === status);
@@ -126,6 +139,14 @@ export function betNet(bet: Pick<BetRecord, "status" | "stake" | "payout">): big
   return toGrosze(bet.payout ?? "0") - toGrosze(bet.stake);
 }
 
+/**
+ * На сколько процентов взятый коэффициент выше последнего перед матчем (минус: ниже); null, пока последний не записан.
+ * Маржа букмекера есть в обоих числах, поэтому это сравнение цен, а не доказанная прибыль.
+ */
+export function closingEdgePercent(bet: Pick<BetRecord, "odds" | "closingOdds">): number | null {
+  return !bet.closingOdds ? null : (Number(bet.odds) / Number(bet.closingOdds) - 1) * 100;
+}
+
 const percent = (part: bigint, whole: bigint): string | null =>
   whole === 0n ? null : ((Number(part) / Number(whole)) * 100).toFixed(1);
 
@@ -137,6 +158,9 @@ export function buildBetStats(bets: readonly BetRecord[]): BetStats {
   const counts = { won: 0, lost: 0, void: 0, pending: 0, cashout: 0 };
   const days = new Map<string, bigint>();
   const months = new Map<string, bigint>();
+
+  const edges = bets.map(closingEdgePercent).filter((edge) => edge !== null);
+  const average = edges.reduce((sum, edge) => sum + edge, 0) / edges.length;
 
   for (const bet of bets) {
     counts[bet.status.toLowerCase() as keyof typeof counts] += 1;
@@ -164,6 +188,7 @@ export function buildBetStats(bets: readonly BetRecord[]): BetStats {
     winRatePercent: percent(BigInt(counts.won), BigInt(counts.won + counts.lost)),
     pendingStake: fromGrosze(pendingStake),
     counts,
+    closing: { count: edges.length, better: edges.filter((edge) => edge > 0).length, averagePercent: edges.length === 0 ? null : average.toFixed(1).replace(/^-0\.0$/, "0.0") },
     curve: sorted(days).map(([date, net]) => {
       running += net;
       return { date, net: fromGrosze(running) };

@@ -11,7 +11,7 @@ import { DAY_MS, HOUR_MS, seedBase, seedFixture } from "../helpers/calibration-f
 import { seedMatches } from "../helpers/calibration-job-seed.js";
 import { makeForecastDto } from "../helpers/forecast-dto.js";
 
-const DC: CalibratorIdentity = { modelVersion: "dixon-coles-ensemble-v1", configHash: forecastConfigHashFor("dixon-coles-ensemble-v1") };
+const DC: CalibratorIdentity = { modelVersion: "dixon-coles-ensemble-v2", configHash: forecastConfigHashFor("dixon-coles-ensemble-v2") };
 const V1: CalibratorIdentity = { modelVersion: "poisson-ensemble-v1", configHash: forecastConfigHashFor("poisson-ensemble-v1") };
 const MARKETS = ["ONE_X_TWO", "OVER_UNDER_2_5", "BTTS"] as const satisfies readonly ScoreMarket[];
 const CALIBRATION_KEYS = ["state", "calibratedProbabilities", "calibratorVersion", "method", "sampleSize", "requiredSample", "holdoutBrierRaw", "holdoutBrierCalibrated", "reasonCode"];

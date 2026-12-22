@@ -2,7 +2,7 @@
 // Every write is shown first and sent only after the confirm button. Offered in a private chat only.
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { canonicalizeDecimalOdds, parseBetCommand, type BetRecord } from "@bet-stats/domain";
+import { canonicalizeDecimalOdds, parseBetCommand, parseOdds, type BetRecord } from "@bet-stats/domain";
 
 import type { TelegramReply } from "./telegram-bot.js";
 import { createOperator } from "./telegram-operator.js";
@@ -56,6 +56,7 @@ const EXPIRES_MS = 10 * 60_000;
 type Draft =
   | { kind: "odds"; fixtureId: string; title: string; market: Market }
   | { kind: "bet"; id: string; action: "create" | "update" }
+  | { kind: "closing"; id: string; title: string }
   | { kind: "payout"; id: string; title: string; status: "WON" | "CASHOUT" };
 
 interface Receipt { receiptId: string; homeTeam: string; awayTeam: string; market: string; selection: string; decimalOdds: string; previews?: { stakeMode: string; kellyFraction: string | null; stakeUnits: string | null }[] }
@@ -221,12 +222,16 @@ export function createActions(deps: ActionDeps): Actions {
       const open = [...list].sort((left, right) => Number(right.status === "PENDING") - Number(left.status === "PENDING")).slice(0, 10);
       return reply(open.length ? "Какую ставку изменить?" : "Ставок ещё нет.", ...open.map((bet) => [button(betTitle(bet).slice(0, 60), `b:${bet.id}`)]));
     }
-    if (kind === "b" || kind === "bs" || kind === "be" || kind === "bd") {
+    if (kind === "b" || kind === "bs" || kind === "be" || kind === "bl" || kind === "bd") {
       const bet = (await bets())?.find((entry) => entry.id === first);
       if (!bet) return reply("Такой ставки нет.");
       if (kind === "be") {
         draft = { kind: "bet", id: bet.id, action: "update" };
         return reply(`${betTitle(bet)}\nПришлите заново: коэффициент сумма описание.`, [button("✖️ Отмена", "no")]);
+      }
+      if (kind === "bl") {
+        draft = { kind: "closing", id: bet.id, title: betTitle(bet) };
+        return reply(`${betTitle(bet)}\nПришлите последний коэффициент перед матчем, например 1.85.`, [button("✖️ Отмена", "no")]);
       }
       if (kind === "bd") return confirm(`Удалить ставку без возможности восстановить?\n${betTitle(bet)}`, () => saveBet({ action: "delete", id: bet.id }));
       if (kind === "bs" && second in STATUSES) {
@@ -239,6 +244,7 @@ export function createActions(deps: ActionDeps): Actions {
       return reply(betTitle(bet),
         [button("Выиграна", `bs:${bet.id}:WON`), button("Проиграна", `bs:${bet.id}:LOST`)],
         [button("Cash out", `bs:${bet.id}:CASHOUT`), button("Возврат", `bs:${bet.id}:VOID`)],
+        [button("Последний коэффициент", `bl:${bet.id}`)],
         [button("Изменить", `be:${bet.id}`), button("🗑 Удалить", `bd:${bet.id}`)]);
     }
     if (kind === "jadd" || kind === "j" || kind === "jm") {
@@ -283,6 +289,12 @@ export function createActions(deps: ActionDeps): Actions {
       if (!draft || text === "" || text.startsWith("/")) return null;
       if (draft.kind === "odds") return prepareOdds(draft, text);
       if (draft.kind === "bet") return prepareBet(draft, text);
+      if (draft.kind === "closing") {
+        const { id, title } = draft;
+        const closingOdds = parseOdds(text);
+        if (closingOdds === null) return reply("Нужен коэффициент больше 1, например 1.85.", [button("✖️ Отмена", "no")]);
+        return confirm(`Записать последний коэффициент ${closingOdds}?\n${title}`, () => saveBet({ action: "closing", id, closingOdds }));
+      }
       return settle(draft.id, draft.title, draft.status, text.replace(",", "."));
     },
   };

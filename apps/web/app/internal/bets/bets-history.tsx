@@ -2,14 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 
-import { BET_STATUSES, parseMoney, type BetRecord, type BetStatus } from "@bet-stats/domain/bets";
+import { BET_STATUSES, parseMoney, parseOdds, type BetRecord, type BetStatus } from "@bet-stats/domain/bets";
 
 import { BetForm } from "./bets-form";
-import { STATUS_LABELS, expectedPayout, formatDay, formatMoney, formatOdds, moneyTone, netText } from "./bets-model";
+import { STATUS_LABELS, closingText, expectedPayout, formatDay, formatMoney, formatOdds, moneyTone, netText } from "./bets-model";
 
 type Save = (params: Record<string, string>) => Promise<boolean>;
 type Paid = "WON" | "CASHOUT";
-type Panel = Paid | "edit" | "delete" | null;
+type Panel = Paid | "closing" | "edit" | "delete" | null;
 
 const PAYOUT_FORM: Readonly<Record<Paid, Readonly<{ label: string; hint: string; submit: string }>>> = {
   WON: {
@@ -27,7 +27,9 @@ const PAYOUT_FORM: Readonly<Record<Paid, Readonly<{ label: string; hint: string;
 function BetSlip({ bet, pending, onSave }: { bet: BetRecord; pending: boolean; onSave: Save }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [payout, setPayout] = useState("");
+  const [closing, setClosing] = useState("");
   const [error, setError] = useState(false);
+  const last = closingText(bet);
   const net = netText(bet);
   const name = bet.selection || "Ставка без описания";
 
@@ -47,12 +49,27 @@ function BetSlip({ bet, pending, onSave }: { bet: BetRecord; pending: boolean; o
     void settle(status, paid);
   };
 
+  const openClosing = () => {
+    setClosing(bet.closingOdds ? formatOdds(bet.closingOdds) : "");
+    setError(false);
+    setPanel("closing");
+  };
+  const saveClosing = async (event: FormEvent) => {
+    event.preventDefault();
+    // Пустое поле убирает уже записанный коэффициент; записывать пустое впервые незачем.
+    const empty = closing.trim() === "" && last !== null;
+    const odds = empty ? "" : parseOdds(closing);
+    if (odds === null) return setError(true);
+    if (await onSave({ action: "closing", id: bet.id, closingOdds: odds })) setPanel(null);
+  };
+
   return (
     <li className="bets-slip" data-status={bet.status}>
       <div className="bets-slip-main">
         <div className="bets-slip-what">
           <h3>{name}</h3>
           <p>{formatDay(bet.placedOn)}, {formatMoney(bet.stake)} по коэффициенту {formatOdds(bet.odds)}</p>
+          {last !== null && <p>{last}</p>}
         </div>
         <div className="bets-slip-result">
           {net === null
@@ -78,6 +95,7 @@ function BetSlip({ bet, pending, onSave }: { bet: BetRecord; pending: boolean; o
               <button type="button" className="bets-quiet" disabled={pending} onClick={() => void settle("PENDING")}>Отменить результат</button>
             </>
           )}
+          <button type="button" className="bets-quiet" onClick={openClosing}>{last === null ? "Последний коэффициент" : "Изменить последний коэффициент"}</button>
           <button type="button" className="bets-quiet" onClick={() => setPanel("edit")}>Исправить</button>
           <button type="button" className="bets-quiet" onClick={() => setPanel("delete")}>Удалить</button>
         </div>
@@ -93,6 +111,24 @@ function BetSlip({ bet, pending, onSave }: { bet: BetRecord; pending: boolean; o
           {error && <p className="bets-error" role="alert">Введите сумму, например 250 или 187,50.</p>}
           <div className="bets-actions">
             <button type="submit" disabled={pending}>{PAYOUT_FORM[panel].submit}</button>
+            <button type="button" className="bets-quiet" onClick={() => setPanel(null)}>Отмена</button>
+          </div>
+        </form>
+      )}
+
+      {panel === "closing" && (
+        <form className="bets-inline" onSubmit={saveClosing} noValidate>
+          <label className="field">
+            Последний коэффициент перед матчем
+            <input autoFocus inputMode="decimal" autoComplete="off" value={closing} onChange={(event) => setClosing(event.target.value)} />
+          </label>
+          <p className="bets-hint">
+            Тот же исход у того же букмекера перед самым началом. На прибыль и убыток это не влияет.
+            {last !== null && " Чтобы убрать значение, очистите поле и сохраните."}
+          </p>
+          {error && <p className="bets-error" role="alert">Введите коэффициент больше 1, например 1,85.</p>}
+          <div className="bets-actions">
+            <button type="submit" disabled={pending}>Сохранить коэффициент</button>
             <button type="button" className="bets-quiet" onClick={() => setPanel(null)}>Отмена</button>
           </div>
         </form>

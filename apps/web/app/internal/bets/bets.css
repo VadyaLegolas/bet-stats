@@ -54,6 +54,8 @@
 .bets-summary dt { color: var(--color-muted); font-size: 0.875rem; }
 .bets-summary dd { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+.bets-summary dd.bets-hint { font-size: 0.875rem; font-weight: 400; }
+
 .bets-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 @media (min-width: 900px) { .bets-workspace { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); } }
 

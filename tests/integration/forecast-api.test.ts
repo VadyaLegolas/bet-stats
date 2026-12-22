@@ -190,7 +190,7 @@ describe("forecast API orchestration", () => {
     expect(published[0]).toMatchObject({ receipt: { evidenceBuildIds: ["away-build", "home-build"] } });
   });
 
-  it("issues dixon-coles by default and reproduces v1 probabilities when history is empty", async () => {
+  it("issues the tuned version by default; untuned dixon-coles reproduces v1 probabilities when history is empty", async () => {
     const { generateForecast } = await import("../../apps/api/src/modules/forecasts/forecasts.service.js");
     const windowFrom = "2024-01-01T00:00:00.000Z";
     const repository = {
@@ -201,7 +201,9 @@ describe("forecast API orchestration", () => {
       findDixonColesParameters: async () => ({ rho: 0, provenance: { rho: 0, convention: "tau-1x2-v1" as const, method: "insufficient-sample-zero" as const, windowFrom, windowTo: validRequest.cutoff, sampleSize: 0, tauMin: 1 } }),
       publish: async (draft: unknown) => draft,
     };
-    const dc = await generateForecast(validRequest, repository) as Record<string, any>;
+    const issued = await generateForecast(validRequest, repository) as Record<string, any>;
+    expect(issued).toMatchObject({ modelVersion: "dixon-coles-ensemble-v2", configVersion: "forecast-config-v3" });
+    const dc = await generateForecast(validRequest, repository, { modelVersion: "dixon-coles-ensemble-v1", configHash: forecastConfigHashFor("dixon-coles-ensemble-v1") }) as Record<string, any>;
     const v1 = await generateForecast(validRequest, repository, v1Selection) as Record<string, any>;
 
     expect(dc.modelVersion).toBe("dixon-coles-ensemble-v1");

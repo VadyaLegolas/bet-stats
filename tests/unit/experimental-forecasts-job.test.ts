@@ -5,6 +5,7 @@ import { startConfiguredRuntimes, type WorkerRuntimeStarters } from "../../worke
 
 const databaseUrl = "postgresql://user:x@127.0.0.1:5432/db";
 const intervalMs = 1_000;
+const on = { settings: async () => ({ enabled: true, intervalMs }), pollMs: intervalMs };
 
 describe("experimental forecasts job", () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -13,7 +14,7 @@ describe("experimental forecasts job", () => {
   it("runs once at start and again after the interval", async () => {
     const run = vi.fn(async () => {});
     const log = vi.fn();
-    const job = startExperimentalForecasts({ databaseUrl, intervalMs, run, log });
+    const job = startExperimentalForecasts({ databaseUrl, ...on, run, log });
     await vi.advanceTimersByTimeAsync(0);
     expect(run).toHaveBeenCalledTimes(1);
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ databaseUrl }));
@@ -23,9 +24,29 @@ describe("experimental forecasts job", () => {
     job.close();
   });
 
+  it("follows the settings while running: off stops the calculations, on starts one at once", async () => {
+    const run = vi.fn(async () => {});
+    let settings = { enabled: false, intervalMs: 5_000 };
+    const job = startExperimentalForecasts({ databaseUrl, settings: async () => settings, pollMs: 1_000, run, log: () => {} });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(run).not.toHaveBeenCalled();
+    settings = { enabled: true, intervalMs: 5_000 };
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    settings = { enabled: false, intervalMs: 5_000 };
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    settings = { enabled: true, intervalMs: 5_000 };
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(run).toHaveBeenCalledTimes(3);
+    job.close();
+  });
+
   it("never overlaps runs", async () => {
     const run = vi.fn(() => new Promise<void>(() => {}));
-    const job = startExperimentalForecasts({ databaseUrl, intervalMs, run, log: () => {} });
+    const job = startExperimentalForecasts({ databaseUrl, ...on, run, log: () => {} });
     await vi.advanceTimersByTimeAsync(intervalMs * 3);
     expect(run).toHaveBeenCalledTimes(1);
     job.close();
@@ -34,7 +55,7 @@ describe("experimental forecasts job", () => {
   it("keeps running after a failure and logs only a code", async () => {
     const run = vi.fn(async () => { throw Object.assign(new Error("failed postgresql://u:secret@h/db"), { stderr: "STRENGTH_UNKNOWN_TEAM: x postgresql://u:secret@h/db" }); });
     const log = vi.fn();
-    const job = startExperimentalForecasts({ databaseUrl, intervalMs, run, log });
+    const job = startExperimentalForecasts({ databaseUrl, ...on, run, log });
     await vi.advanceTimersByTimeAsync(0);
     expect(log.mock.calls).toEqual([[{ event: "strength.forecasts.failed", code: "STRENGTH_UNKNOWN_TEAM" }]]);
     await vi.advanceTimersByTimeAsync(intervalMs);
@@ -44,7 +65,7 @@ describe("experimental forecasts job", () => {
 
   it("names the command that downloads a missing history", async () => {
     const log = vi.fn();
-    const job = startExperimentalForecasts({ databaseUrl, intervalMs, run: async () => { throw { stderr: "Error: ENOENT: no such file, open '/repo/.cache/openfootball/x'" }; }, log });
+    const job = startExperimentalForecasts({ databaseUrl, ...on, run: async () => { throw { stderr: "Error: ENOENT: no such file, open '/repo/.cache/openfootball/x'" }; }, log });
     await vi.advanceTimersByTimeAsync(0);
     expect(log).toHaveBeenCalledWith({ event: "strength.forecasts.failed", code: "STRENGTH_HISTORY_MISSING", hint: "pnpm model:strength fetch" });
     job.close();
@@ -55,7 +76,7 @@ describe("experimental forecasts job", () => {
     let finish: () => void = () => {};
     const run = vi.fn((args: { signal: AbortSignal }) => { signal = args.signal; return new Promise<void>((resolve) => { finish = resolve; }); });
     const log = vi.fn();
-    const job = startExperimentalForecasts({ databaseUrl, intervalMs, run, log });
+    const job = startExperimentalForecasts({ databaseUrl, ...on, run, log });
     await vi.advanceTimersByTimeAsync(0);
     job.close();
     expect(signal?.aborted).toBe(true);
@@ -94,17 +115,11 @@ describe("experimental forecasts in the worker composition", () => {
     experimentalForecasts: vi.fn(() => ({ close: vi.fn() })),
   }) satisfies WorkerRuntimeStarters;
 
-  it("is not started unless enabled", () => {
+  it("watches the settings with only a database, whatever the environment says", () => {
     const fake = starters();
-    startConfiguredRuntimes({ config: { DATABASE_URL: databaseUrl }, env: {}, starters: fake });
-    expect(fake.experimentalForecasts).not.toHaveBeenCalled();
-  });
-
-  it("needs only the database", () => {
-    const fake = starters();
-    const started = startConfiguredRuntimes({ config: { DATABASE_URL: databaseUrl }, env: { STRENGTH_FORECASTS_ENABLED: "true" }, starters: fake });
-    expect(started.names).toEqual(["experimentalForecasts"]);
-    expect(fake.experimentalForecasts).toHaveBeenCalledWith({ databaseUrl, intervalMs: 21_600_000 });
+    const env = { STRENGTH_FORECASTS_INTERVAL_HOURS: "0" };
+    expect(startConfiguredRuntimes({ config: { DATABASE_URL: databaseUrl }, env, starters: fake }).names).toEqual(["experimentalForecasts"]);
+    expect(fake.experimentalForecasts).toHaveBeenCalledWith({ databaseUrl, env });
   });
 
   it("is not started without a database", () => {
@@ -113,21 +128,7 @@ describe("experimental forecasts in the worker composition", () => {
     expect(fake.experimentalForecasts).not.toHaveBeenCalled();
   });
 
-  it("ignores a bad interval while the feature is off", () => {
-    const fake = starters();
-    startConfiguredRuntimes({ config: { DATABASE_URL: databaseUrl, REDIS_URL: "redis://127.0.0.1:6379" }, env: { STRENGTH_FORECASTS_INTERVAL_HOURS: "0" }, starters: fake });
-    expect(fake.backup).toHaveBeenCalledTimes(1);
-    expect(fake.calibration).toHaveBeenCalledTimes(1);
-    expect(fake.experimentalForecasts).not.toHaveBeenCalled();
-  });
-
-  it("leaves the other runtimes running and logs a code when the interval is invalid", () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const fake = starters();
-    startConfiguredRuntimes({ config: { DATABASE_URL: databaseUrl, REDIS_URL: "redis://127.0.0.1:6379" }, env: { STRENGTH_FORECASTS_ENABLED: "true", STRENGTH_FORECASTS_INTERVAL_HOURS: "48" }, starters: fake });
-    expect(fake.calibration).toHaveBeenCalledTimes(1);
-    expect(fake.experimentalForecasts).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(JSON.stringify({ event: "strength.forecasts.failed", code: "STRENGTH_FORECASTS_INTERVAL_INVALID" }));
-    log.mockRestore();
+  it("logs the code of an invalid interval", () => {
+    expect(forecastFailureCode(new Error("STRENGTH_FORECASTS_INTERVAL_INVALID"))).toBe("STRENGTH_FORECASTS_INTERVAL_INVALID");
   });
 });

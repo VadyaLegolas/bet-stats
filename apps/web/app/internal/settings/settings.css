@@ -1,0 +1,36 @@
+/* «Настройки»: спокойный список строк, название слева и выбор справа. Токены общие с сайтом. */
+
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); max-width: 60rem; margin-inline: auto; }
+.settings h1, .settings h2, .settings p, .settings dl, .settings dd { margin: 0; }
+.settings h2 { font-size: 1.25rem; font-weight: 600; }
+.settings > section { display: grid; gap: var(--space-4); padding: var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-panel); background: var(--color-surface); }
+.settings-message:empty { display: none; }
+.settings-hint { display: block; color: var(--color-muted); font-size: 0.875rem; font-weight: 400; }
+.settings-name, .settings-row label, .settings-models legend { color: var(--color-text); font-size: 1rem; font-weight: 600; }
+
+.settings-row { display: grid; gap: var(--space-3); padding-block-start: var(--space-4); border-block-start: 1px solid var(--color-border); }
+.settings h2 + .settings-row { padding-block-start: 0; border-block-start: 0; }
+.settings-control { display: grid; gap: var(--space-1); }
+.settings-control select { width: 100%; }
+@media (min-width: 768px) { .settings-row { grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; } }
+
+.settings-origin { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--color-muted); font-size: 0.875rem; }
+.settings-origin button { min-height: 32px; padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent-text); font-size: inherit; text-decoration: underline; }
+.settings-origin button:hover:not(:disabled) { background: var(--color-surface-hover); }
+
+.settings-models { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings-models legend { padding: 0; }
+.settings-model { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); color: var(--color-text); cursor: pointer; }
+.settings-model:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.settings-model:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.settings-model input { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--color-accent-fill); }
+.settings-accuracy { grid-column: 2; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+@media (min-width: 768px) { .settings-model { grid-template-columns: auto minmax(0, 1fr) auto; } .settings-accuracy { grid-column: auto; } }
+
+.settings-segments { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.settings-segments button { padding-inline: var(--space-3); font-size: 0.875rem; border-color: var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); }
+.settings-segments button:hover:not(:disabled) { border-color: var(--color-accent); background: var(--color-surface-hover); }
+.settings-segments button[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent-text); }
+
+.settings-keys > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-block: var(--space-3); border-block-start: 1px solid var(--color-border); }
+.settings-keys dt { font-weight: 600; }

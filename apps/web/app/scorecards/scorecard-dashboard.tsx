@@ -129,9 +129,8 @@ function NoVigClvCell({ reading, timeZone }: { reading: NoVigClvView | undefined
   return <><strong>{percent}</strong><br /><small>{`${reading.policyVersion} · закрытие ${formatInstant(reading.closingObservedAt, timeZone)} ${timeZone} · источник ${reading.source}`}</small></>;
 }
 
-export function ScorecardDashboard({ scorecard, candidates, cursor }: { scorecard: ScorecardViewModel; candidates: CandidatePage; cursor?: string }) {
+export function ScorecardDashboard({ scorecard, candidates, cursor, timeZone = "Europe/Warsaw" }: { scorecard: ScorecardViewModel; candidates: CandidatePage; cursor?: string; timeZone?: string }) {
   const identityQuery = canonicalScorecardQuery(scorecard.cohortIdentity);
-  const timeZone = process.env.DISPLAY_TIME_ZONE ?? "UTC";
   const healthTitle = scorecard.health.state === "AVAILABLE" ? "Подтверждённые доказательства" : scorecard.health.state === "LIMITED" ? "Ограниченные доказательства" : "Доказательства недоступны";
   return <section>
     <h1>Ведомость результатов прогнозов</h1>

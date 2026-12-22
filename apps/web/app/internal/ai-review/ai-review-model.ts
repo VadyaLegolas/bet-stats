@@ -6,12 +6,12 @@ const DIVERGENCE = 0.05;
 export const percentText = (value: number): string => `${Math.round(value * 100)} %`;
 export const edgeText = (value: number): string => `${value > 0 ? "+" : ""}${Math.round(value * 100)} %`;
 
-export const todayWarsaw = (offsetDays = 0, now: Date = new Date()): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" })
+export const todayIn = (timeZone: string, offsetDays = 0, now: Date = new Date()): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
     .format(new Date(now.getTime() + offsetDays * 86_400_000));
 
-export const kickoffText = (iso: string): string =>
-  new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Warsaw", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+export const kickoffText = (iso: string, timeZone: string): string =>
+  new Intl.DateTimeFormat("ru-RU", { timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
 export function experimentalText(candidate: ReviewCandidate): string {
   const value = candidate.experimentalProbability;

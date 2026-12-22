@@ -55,6 +55,7 @@ export * from "./calibration/index.js";
 export * from "./privacy/retention.js";
 export * from "./experimental-forecast.js";
 export * from "./bets/index.js";
+export * from "./settings/index.js";
 export * from "./ai-review/index.js";
 export * from "./ai-review/check.js";
 export * from "./ai-review/factors.js";

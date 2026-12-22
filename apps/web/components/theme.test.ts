@@ -46,6 +46,24 @@ describe("theme state", () => {
     withWindow("sepia", false, () => expect(resolveTheme()).toBe("light"));
   });
 
+  it("lets the cookie shared with the operator gateway win over localStorage", () => {
+    const scope = globalThis as { document?: unknown };
+    const stamped = (cookie: string, stored: string | null, systemDark: boolean) => {
+      let attribute = "";
+      const matchMedia = () => ({ matches: systemDark });
+      const document = { cookie, documentElement: { setAttribute: (_: string, value: string) => { attribute = value; } } };
+      new Function("document", "localStorage", "window", "matchMedia", THEME_BOOTSTRAP_SCRIPT)(document, { getItem: () => stored }, { matchMedia }, matchMedia);
+      scope.document = document;
+      withWindow(stored, systemDark, () => expect(resolveTheme(), "the script and the page must agree").toBe(attribute));
+      delete scope.document;
+      return attribute;
+    };
+    expect(stamped("a=1; matchday-theme=dark", "light", false)).toBe("dark");
+    expect(stamped("matchday-theme=system; b=2", "light", true)).toBe("dark");
+    expect(stamped("matchday-theme=sepia", "dark", false)).toBe("dark");
+    expect(stamped("", null, false)).toBe("light");
+  });
+
   it("bootstraps data-theme in <head> before paint with the same decision order", () => {
     const script = THEME_BOOTSTRAP_SCRIPT;
     expect(script).toContain(JSON.stringify(THEME_STORAGE_KEY));

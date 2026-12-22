@@ -29,10 +29,9 @@ const providerTones: Record<ProviderState["state"], string> = {
   CIRCUIT_DENIED: "tone-danger",
 };
 
-export function ProviderStateNotice({ state, compact = false }: { state: ProviderState; compact?: boolean }) {
+export function ProviderStateNotice({ state, compact = false, timeZone = "Europe/Warsaw" }: { state: ProviderState; compact?: boolean; timeZone?: string }) {
   const blocking = ["UNAVAILABLE", "LIMITED", "UNSUPPORTED"].includes(state.state);
   const tone = providerTones[state.state] ?? providerTones.PENDING;
-  const timeZone = process.env.DISPLAY_TIME_ZONE ?? "UTC";
 
   if (compact) {
     return (

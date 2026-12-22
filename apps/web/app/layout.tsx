@@ -7,8 +7,11 @@ import { QuotaCounter } from "../components/quota-counter";
 import { BrandIcon } from "../components/brand-icon";
 import { ReleaseNavigation } from "../components/release-navigation";
 import { ThemeToggle } from "../components/theme-toggle";
+import { SettingsLink } from "../components/settings-link";
+import { SiteTimeZoneProvider } from "../components/site-time-zone";
 import { ThemeBootstrapScript } from "../components/theme-bootstrap";
 import { GatewayHomeRedirect } from "../components/gateway-home-redirect";
+import { displayTimeZone } from "../src/display-time-zone";
 
 import { inter, interCyrillic, spaceGrotesk } from "./fonts";
 import "./globals.css";
@@ -33,7 +36,8 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   // Stamped by the operator gateway only for loopback WEB_ORIGIN; null on a
   // direct :3000 request (async headers() from Next 16).
-  const homeOrigin = (await headers()).get("x-operator-gateway-origin");
+  const [requestHeaders, timeZone] = await Promise.all([headers(), displayTimeZone()]);
+  const homeOrigin = requestHeaders.get("x-operator-gateway-origin");
   return (
     /* data-theme="light" is the server default; ThemeBootstrapScript restamps
        it from localStorage/system preference while the HTML parses (before the
@@ -54,11 +58,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <QuotaCounter />
               <ReleaseNavigation homeOrigin={homeOrigin} />
               <ThemeToggle />
+              <SettingsLink />
             </div>
           </div>
         </header>
         <GatewayHomeRedirect homeOrigin={homeOrigin} />
-        <main id="main-content" className="release-frame release-main" tabIndex={-1}>{children}</main>
+        <main id="main-content" className="release-frame release-main" tabIndex={-1}><SiteTimeZoneProvider timeZone={timeZone}>{children}</SiteTimeZoneProvider></main>
         <footer className="release-footer">
           <div className="release-frame release-footer-inner">
             <div className="release-disclosure">

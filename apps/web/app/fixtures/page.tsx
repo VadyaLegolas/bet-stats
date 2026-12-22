@@ -8,6 +8,7 @@ import { DataStateNotice, type FixtureDataState } from "../../components/data-st
 import { ProviderStateNotice, type ProviderState } from "../../components/provider-state-notice";
 import { ProbBar, PROB_OUTCOME_LABELS } from "../../components/prob-bar";
 import { statusLabel, isLiveStatus } from "./status-labels";
+import { displayTimeZone } from "../../src/display-time-zone";
 export type Fixture ={ id: string; competition: { id: string; name: string; season: string }; teams: { home: { id: string; name: string }; away: { id: string; name: string } }; kickoff: string; status: string; dataState: FixtureDataState; providerState: ProviderState; forecast?: { kind?: string; cutoff?: string; probabilities?: { home?: unknown; draw?: unknown; away?: unknown } } | null };
 type Result = { items: readonly Fixture[]; range: { from: string; to: string } }; type Search = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
@@ -162,7 +163,7 @@ async function load(search: Search): Promise<Result> {
 
 export default async function FixturesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
-  const timeZone = process.env.DISPLAY_TIME_ZONE ?? "UTC";
+  const timeZone = await displayTimeZone();
   const [leagues, autoSync] = await Promise.all([loadLeagues(), Promise.resolve(process.env.FIXTURES_AUTO_SYNC === "true")]);
   // Свежая отметка на каждый вызов: guard API отклоняет решения старше часа.
   const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:3001";

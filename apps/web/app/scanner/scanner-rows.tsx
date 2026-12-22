@@ -44,7 +44,7 @@ function Fact({ label, children, sub }: { label: string; children: ReactNode; su
   );
 }
 
-export function ScannerRow({ item }: { item: ScannerItem }) {
+export function ScannerRow({ item, timeZone }: { item: ScannerItem; timeZone?: string | undefined }) {
   const marketLabel = oddsMarketLabel(item.market);
   const selectionLabel = selectionLabelFor(item.market, item.selection);
   const fixtureHref = `/fixtures/${encodeURIComponent(item.fixtureId)}`;
@@ -76,7 +76,7 @@ export function ScannerRow({ item }: { item: ScannerItem }) {
               <span className="market-sub">{sourceLine(item.oddsSource)}</span>
               <span className="market-sub">
                 {ODDS_ENTERED_PREFIX}
-                <time dateTime={item.oddsSubmittedAt}>{formatCapturedWarsaw(item.oddsSubmittedAt)}</time>, {formatAge(item.oddsAgeSeconds)}
+                <time dateTime={item.oddsSubmittedAt}>{formatCapturedWarsaw(item.oddsSubmittedAt, timeZone)}</time>, {formatAge(item.oddsAgeSeconds)}
               </span>
             </>
           }
@@ -155,7 +155,7 @@ function groupByFixture(items: readonly ScannerItem[]): readonly (readonly Scann
   return groups;
 }
 
-function MatchGroups({ items }: { items: readonly ScannerItem[] }) {
+function MatchGroups({ items, timeZone }: { items: readonly ScannerItem[]; timeZone?: string | undefined }) {
   return (
     <ol className="scanner-groups">
       {groupByFixture(items).map((group) => {
@@ -168,11 +168,11 @@ function MatchGroups({ items }: { items: readonly ScannerItem[] }) {
               </h3>
               <p className="scanner-match-meta">
                 {`${first.competition} · `}
-                <time dateTime={first.kickoffAt}>{formatKickoffWarsaw(first.kickoffAt)}</time>
+                <time dateTime={first.kickoffAt}>{formatKickoffWarsaw(first.kickoffAt, timeZone)}</time>
               </p>
             </div>
             <ul className="scanner-rows">
-              {group.map((item) => <ScannerRow item={item} key={item.receiptId} />)}
+              {group.map((item) => <ScannerRow item={item} timeZone={timeZone} key={item.receiptId} />)}
             </ul>
           </li>
         );
@@ -181,7 +181,7 @@ function MatchGroups({ items }: { items: readonly ScannerItem[] }) {
   );
 }
 
-export function ScannerAvailable({ data }: { data: ScannerPayload }) {
+export function ScannerAvailable({ data, timeZone }: { data: ScannerPayload; timeZone?: string | undefined }) {
   // Stable filters on freshness: placement changes, order and values do not.
   const mainItems = data.items.filter((item) => item.freshness !== "STALE");
   const staleItems = data.items.filter((item) => item.freshness === "STALE");
@@ -193,14 +193,14 @@ export function ScannerAvailable({ data }: { data: ScannerPayload }) {
         <h2 id="scanner-list-heading">{LIST_HEADING}</h2>
         <p className="market-legend">
           {summaryCountsText(data.items.length, matchCount)}
-          <time dateTime={data.generatedAt}>{formatCapturedWarsaw(data.generatedAt)}</time>.
+          <time dateTime={data.generatedAt}>{formatCapturedWarsaw(data.generatedAt, timeZone)}</time>.
         </p>
         {data.truncated ? (
           <p className="note-strip">
             <StateChip tone="warning">{TRUNCATION_CHIP}</StateChip> {truncationText(data.items.length, data.totalCandidates, data.limit)}
           </p>
         ) : null}
-        {mainItems.length > 0 ? <MatchGroups items={mainItems} /> : <p>{ALL_STALE_LINE}</p>}
+        {mainItems.length > 0 ? <MatchGroups timeZone={timeZone} items={mainItems} /> : <p>{ALL_STALE_LINE}</p>}
       </section>
       {staleItems.length > 0 ? (
         <section aria-labelledby="scanner-stale-heading">
@@ -208,7 +208,7 @@ export function ScannerAvailable({ data }: { data: ScannerPayload }) {
           <p>{staleLead(data.freshnessPolicy.agingMaxHours)}</p>
           <details className="scanner-stale" open={mainItems.length === 0}>
             <summary>{staleSummary(staleItems.length)}</summary>
-            <MatchGroups items={staleItems} />
+            <MatchGroups timeZone={timeZone} items={staleItems} />
           </details>
         </section>
       ) : null}

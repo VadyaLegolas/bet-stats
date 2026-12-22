@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { Inject, Injectable, NotFoundException, Optional, type OnModuleDestroy } from "@nestjs/common";
-import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
+import { createPrismaClient, isExperimentalModelSwitchedOff, type PrismaClient } from "@bet-stats/database";
 import type { ExperimentalForecastView, ExperimentalListItem, ExperimentalListView } from "@bet-stats/domain";
 
 /**
@@ -102,15 +102,17 @@ function fileFixtureIds(fileText: string, now: number): string[] {
   return parseReport(fileText, now)?.rows.flatMap((row) => typeof row.fixtureId === "string" ? [row.fixtureId] : []) ?? [];
 }
 
+type ExperimentalDatabase = Pick<PrismaClient, "fixture"> & Partial<Pick<PrismaClient, "operatorSetting">>;
+
 export interface ExperimentalForecastOptions {
-  database?: Pick<PrismaClient, "fixture"> | null;
+  database?: ExperimentalDatabase | null;
   filePath?: string;
   now?: () => Date;
 }
 
 @Injectable()
 export class ExperimentalForecastService implements OnModuleDestroy {
-  private readonly database: Pick<PrismaClient, "fixture"> | null;
+  private readonly database: ExperimentalDatabase | null;
   private readonly owned: PrismaClient | null;
   private readonly filePath: string;
   private readonly now: () => Date;
@@ -122,16 +124,23 @@ export class ExperimentalForecastService implements OnModuleDestroy {
     this.now = options.now ?? (() => new Date());
   }
 
+  /** Switched off on the settings page: an older file on disk must not keep showing numbers. */
+  private async switchedOff(): Promise<boolean> {
+    const operatorSetting = this.database?.operatorSetting;
+    return operatorSetting ? isExperimentalModelSwitchedOff({ operatorSetting }) : false;
+  }
+
   async get(fixtureId: string): Promise<ExperimentalForecastView> {
     const fixture = await this.database?.fixture.findUnique({ where: { id: fixtureId }, select: { id: true, kickoffUtc: true, status: true } });
     if (!fixture) throw new NotFoundException({ code: "FIXTURE_NOT_FOUND" });
+    if (await this.switchedOff()) return { state: "UNAVAILABLE" };
     // Missing or unreadable is the same to the reader: there is no forecast to show.
     const fileText = await readFile(this.filePath, "utf8").catch(() => null);
     return resolveExperimentalForecast({ fixture, fileText, now: this.now() });
   }
 
   async list(): Promise<ExperimentalListView> {
-    if (!this.database) return { state: "UNAVAILABLE" };
+    if (!this.database || await this.switchedOff()) return { state: "UNAVAILABLE" };
     const fileText = await readFile(this.filePath, "utf8").catch(() => null);
     const now = this.now();
     const ids = fileText === null ? [] : fileFixtureIds(fileText, now.getTime());

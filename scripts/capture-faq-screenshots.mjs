@@ -22,7 +22,7 @@ const GATEWAY = process.env.FAQ_CAPTURE_GATEWAY ?? "http://127.0.0.1:8080";
 const OPERATIONS_QUERY = "?page=1&pageSize=25&windowHours=24";
 // Pages that list the operator's own records. They are captured only when FAQ_CAPTURE_DEMO=1 says the stack runs on
 // a disposable database with demo records, so no real bet, trade or saved review is ever published.
-const PRIVATE = new Set(["journal.png", "ai-review.png", "bets.png", "scanner.png"]);
+const PRIVATE = new Set(["journal.png", "ai-review.png", "bets.png", "scanner.png", "settings.png"]);
 const MIN_BYTES = 10 * 1024;
 
 // The list opens on the next 48 hours, which is often empty between rounds: the picture shows the next week.
@@ -45,6 +45,7 @@ const SHOTS = [
   { name: "journal.png", url: "/internal/journal", wait: "Скачать журнал", fullPage: true, operator: true },
   { name: "ai-review.png", url: "/internal/ai-review", wait: "Проверить результаты", fullPage: true, operator: true, width: 1280, check: "Проверить результаты" },
   { name: "bets.png", url: "/internal/bets", wait: "h1", fullPage: true, operator: true, width: 1280 },
+  { name: "settings.png", url: "/internal/settings", wait: "Ключи и доступы", fullPage: true, operator: true, width: 1280 },
 ];
 
 // .env is loaded here (never printed) for the operator name and password of the gateway.

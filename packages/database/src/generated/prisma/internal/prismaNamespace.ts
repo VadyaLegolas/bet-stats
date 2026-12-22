@@ -457,6 +457,7 @@ export const ModelName = {
   Calibrator: 'Calibrator',
   CalibratorEvent: 'CalibratorEvent',
   Bet: 'Bet',
+  OperatorSetting: 'OperatorSetting',
   AiReview: 'AiReview'
 } as const
 
@@ -473,7 +474,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "league" | "season" | "providerCapability" | "providerRequestReservation" | "team" | "player" | "fixture" | "backtestPlan" | "backtestWindow" | "backtestEvaluation" | "sourceObservation" | "standingSnapshot" | "standingSnapshotRow" | "replayPlan" | "replayPreview" | "syncRun" | "replayDelivery" | "syncAttempt" | "providerCircuitState" | "providerRouteReceipt" | "providerRouteAttempt" | "enrichmentDecisionReceipt" | "providerQuotaObservation" | "providerThrottleReservation" | "evidenceBuild" | "evidenceComponent" | "lineupObservation" | "forecastSnapshot" | "forecastMarket" | "manualOddsSnapshot" | "retentionSubject" | "retentionConsent" | "retainedOddsHistory" | "retainedViewHistory" | "retentionPurgeAudit" | "backupRun" | "backupVerificationReceipt" | "manualOddsSelection" | "valueReceipt" | "paperTrade" | "resultVersion" | "settlementReceipt" | "forecastScore" | "closingOddsObservation" | "valueSettlement" | "leagueExternalRef" | "seasonExternalRef" | "teamExternalRef" | "playerExternalRef" | "fixtureExternalRef" | "fixtureProvenance" | "reconciliationCase" | "reconciliationCandidate" | "reconciliationDecision" | "opsAlert" | "opsAlertTransition" | "opsAlertDelivery" | "calibrator" | "calibratorEvent" | "bet" | "aiReview"
+    modelProps: "league" | "season" | "providerCapability" | "providerRequestReservation" | "team" | "player" | "fixture" | "backtestPlan" | "backtestWindow" | "backtestEvaluation" | "sourceObservation" | "standingSnapshot" | "standingSnapshotRow" | "replayPlan" | "replayPreview" | "syncRun" | "replayDelivery" | "syncAttempt" | "providerCircuitState" | "providerRouteReceipt" | "providerRouteAttempt" | "enrichmentDecisionReceipt" | "providerQuotaObservation" | "providerThrottleReservation" | "evidenceBuild" | "evidenceComponent" | "lineupObservation" | "forecastSnapshot" | "forecastMarket" | "manualOddsSnapshot" | "retentionSubject" | "retentionConsent" | "retainedOddsHistory" | "retainedViewHistory" | "retentionPurgeAudit" | "backupRun" | "backupVerificationReceipt" | "manualOddsSelection" | "valueReceipt" | "paperTrade" | "resultVersion" | "settlementReceipt" | "forecastScore" | "closingOddsObservation" | "valueSettlement" | "leagueExternalRef" | "seasonExternalRef" | "teamExternalRef" | "playerExternalRef" | "fixtureExternalRef" | "fixtureProvenance" | "reconciliationCase" | "reconciliationCandidate" | "reconciliationDecision" | "opsAlert" | "opsAlertTransition" | "opsAlertDelivery" | "calibrator" | "calibratorEvent" | "bet" | "operatorSetting" | "aiReview"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -4917,6 +4918,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    OperatorSetting: {
+      payload: Prisma.$OperatorSettingPayload<ExtArgs>
+      fields: Prisma.OperatorSettingFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.OperatorSettingFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.OperatorSettingFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload>
+        }
+        findFirst: {
+          args: Prisma.OperatorSettingFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.OperatorSettingFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload>
+        }
+        findMany: {
+          args: Prisma.OperatorSettingFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload>[]
+        }
+        create: {
+          args: Prisma.OperatorSettingCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload>
+        }
+        createMany: {
+          args: Prisma.OperatorSettingCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.OperatorSettingCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload>[]
+        }
+        delete: {
+          args: Prisma.OperatorSettingDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload>
+        }
+        update: {
+          args: Prisma.OperatorSettingUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload>
+        }
+        deleteMany: {
+          args: Prisma.OperatorSettingDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.OperatorSettingUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.OperatorSettingUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload>[]
+        }
+        upsert: {
+          args: Prisma.OperatorSettingUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OperatorSettingPayload>
+        }
+        aggregate: {
+          args: Prisma.OperatorSettingAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateOperatorSetting>
+        }
+        groupBy: {
+          args: Prisma.OperatorSettingGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.OperatorSettingGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.OperatorSettingCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.OperatorSettingCountAggregateOutputType> | number
+        }
+      }
+    }
     AiReview: {
       payload: Prisma.$AiReviewPayload<ExtArgs>
       fields: Prisma.AiReviewFieldRefs
@@ -6020,6 +6095,15 @@ export const BetScalarFieldEnum = {
 export type BetScalarFieldEnum = (typeof BetScalarFieldEnum)[keyof typeof BetScalarFieldEnum]
 
 
+export const OperatorSettingScalarFieldEnum = {
+  key: 'key',
+  value: 'value',
+  updatedAt: 'updatedAt'
+} as const
+
+export type OperatorSettingScalarFieldEnum = (typeof OperatorSettingScalarFieldEnum)[keyof typeof OperatorSettingScalarFieldEnum]
+
+
 export const AiReviewScalarFieldEnum = {
   id: 'id',
   periodFrom: 'periodFrom',
@@ -6628,6 +6712,7 @@ export type GlobalOmitConfig = {
   calibrator?: Prisma.CalibratorOmit
   calibratorEvent?: Prisma.CalibratorEventOmit
   bet?: Prisma.BetOmit
+  operatorSetting?: Prisma.OperatorSettingOmit
   aiReview?: Prisma.AiReviewOmit
 }
 

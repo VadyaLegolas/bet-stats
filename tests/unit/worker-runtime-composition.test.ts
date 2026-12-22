@@ -23,7 +23,7 @@ describe("worker runtime composition", () => {
   it("runs backups, alerting and calibration without provider keys", () => {
     const { starters } = fakeStarters();
     const started = startConfiguredRuntimes({ config: connections, env: {}, starters });
-    expect(started.names).toEqual(["backup", "alerts", "calibration"]);
+    expect(started.names).toEqual(["backup", "alerts", "calibration", "experimentalForecasts"]);
     expect(starters.replay).not.toHaveBeenCalled();
   });
 
@@ -36,22 +36,22 @@ describe("worker runtime composition", () => {
   it("adds data sync once both provider keys are present", () => {
     const { starters } = fakeStarters();
     const started = startConfiguredRuntimes({ config: { ...connections, ...keys }, env: {}, starters });
-    expect(started.names).toEqual(["replay", "backup", "alerts", "calibration"]);
+    expect(started.names).toEqual(["replay", "backup", "alerts", "calibration", "experimentalForecasts"]);
   });
 
-  it.each(["DATABASE_URL", "REDIS_URL"] as const)("starts nothing without %s", (missing) => {
+  it.each([["DATABASE_URL", []], ["REDIS_URL", ["experimentalForecasts"]]] as const)("starts nothing that needs the missing %s", (missing, names) => {
     const { starters } = fakeStarters();
     const started = startConfiguredRuntimes({ config: { ...connections, ...keys, [missing]: undefined }, env: {}, starters });
-    expect(started.names).toEqual([]);
-    for (const starter of Object.values(starters)) expect(starter).not.toHaveBeenCalled();
+    expect(started.names).toEqual(names);
+    for (const starter of [starters.replay, starters.backup, starters.alerts, starters.calibration]) expect(starter).not.toHaveBeenCalled();
   });
 
   it("omits a disabled runtime and closes every started one", () => {
     const { starters, close } = fakeStarters();
     const started = startConfiguredRuntimes({ config: connections, env: {}, starters: { ...starters, backup: () => undefined } });
-    expect(started.names).toEqual(["alerts", "calibration"]);
+    expect(started.names).toEqual(["alerts", "calibration", "experimentalForecasts"]);
     started.close();
-    expect(close).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledTimes(3);
   });
 
   it("passes the queue prefix to alerting and calibration", () => {

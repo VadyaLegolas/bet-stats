@@ -16,6 +16,10 @@
       "types": "./src/bets/index.ts",
       "default": "./dist/bets/index.js"
     },
+    "./settings": {
+      "types": "./src/settings/index.ts",
+      "default": "./dist/settings/index.js"
+    },
     "./strength": {
       "types": "./src/strength/index.ts",
       "default": "./dist/strength/index.js"

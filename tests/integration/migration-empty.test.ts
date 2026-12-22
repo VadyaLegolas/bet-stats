@@ -245,7 +245,7 @@ describe("Prisma migration from an empty PostgreSQL 18 database", () => {
     expect(scoreCheck).toContain("BTTS");
     expect(scoreCheck).not.toContain("ASIAN_HANDICAP");
     const migrations = readdirSync(resolve(databaseRoot, "prisma/migrations"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-    expect(migrations.at(-1)).toBe("20261222_bet_closing_odds");
+    expect(migrations.at(-1)).toBe("20261222_operator_setting");
     expect(sql(`SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL;`)).toEqual([String(migrations.length)]);
   });
 

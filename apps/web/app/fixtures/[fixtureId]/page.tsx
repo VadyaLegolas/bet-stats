@@ -8,6 +8,7 @@ import { ProviderStateNotice, type ProviderState } from "../../../components/pro
 import { loadExtendedMarkets } from "./extended-markets-loader";
 import { ForecastWorkbench } from "./forecast-workbench";
 import { BackLink, MatchHero } from "./match-hero";
+import { displayTimeZone } from "../../../src/display-time-zone";
 
 type Fixture = { id: string; competition: { id: string; name: string; season: string }; teams: { home: { id: string; name: string }; away: { id: string; name: string } }; kickoff: string; status: string; dataState: FixtureDataState; providerState: ProviderState };
 const API_ORIGIN = process.env.API_ORIGIN ?? "http://127.0.0.1:3001";
@@ -27,7 +28,7 @@ export default async function Detail({ params, searchParams }: { params: Promise
   const extendedMarkets = await loadExtendedMarkets({ apiOrigin: API_ORIGIN, fixtureId: fixture.id, forecastIds: forecasts.map(({ id }) => id), headers: eligibilityHeaders() });
   const experimental = await loadExperimentalForecast({ apiOrigin: API_ORIGIN, fixtureId: fixture.id, headers: eligibilityHeaders() });
   const books = await loadBooks(fixture.id);
-  const timeZone = process.env.DISPLAY_TIME_ZONE ?? "UTC";
+  const timeZone = await displayTimeZone();
   const evidenceHref = (teamId: string) => `/teams/${encodeURIComponent(teamId)}/evidence?asOf=${encodeURIComponent(fixture!.kickoff)}&fixtureId=${encodeURIComponent(fixture!.id)}`;
-  return <article className="page-column page-column--wrap match-page"><BackLink href={back} /><MatchHero fixture={fixture} timeZone={timeZone} evidenceHref={evidenceHref} /><ProviderStateNotice state={fixture.providerState}/><DataStateNotice data={fixture.dataState}/><RiskDisclosure /><EstimatesSection fixtureId={fixture.id} forecast={forecasts[0]} experimental={experimental} books={books} timeZone={timeZone} /><ForecastWorkbench fixtureId={fixture.id} forecasts={forecasts} timeZone={timeZone} extendedMarkets={extendedMarkets} /><ExperimentalForecastSection view={experimental} timeZone={timeZone} /></article>;
+  return <article className="page-column page-column--wrap match-page"><BackLink href={back} /><MatchHero fixture={fixture} timeZone={timeZone} evidenceHref={evidenceHref} /><ProviderStateNotice state={fixture.providerState} timeZone={timeZone}/><DataStateNotice data={fixture.dataState} timeZone={timeZone}/><RiskDisclosure /><EstimatesSection fixtureId={fixture.id} forecast={forecasts[0]} experimental={experimental} books={books} timeZone={timeZone} /><ForecastWorkbench fixtureId={fixture.id} forecasts={forecasts} timeZone={timeZone} extendedMarkets={extendedMarkets} /><ExperimentalForecastSection view={experimental} timeZone={timeZone} /></article>;
 }

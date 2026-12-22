@@ -27,9 +27,10 @@ import { MediaModule } from "./modules/media/media.module.js";
 import { OperationsModule } from "./modules/operations/operations.module.js";
 import { PrivacyModule } from "./modules/privacy/privacy.module.js";
 import { JournalModule } from "./modules/journal/journal.module.js";
+import { SettingsModule } from "./modules/settings/settings.module.js";
 
 @Module({
-  imports: [AiReviewModule, BetsModule, ClosingOddsModule, EvaluationModule, ExperimentalForecastModule, ForecastsModule, JournalModule, MediaModule, OddsModule, OperationsModule, PrivacyModule, ProvidersModule, ValueModule],
+  imports: [AiReviewModule, BetsModule, ClosingOddsModule, EvaluationModule, ExperimentalForecastModule, ForecastsModule, JournalModule, MediaModule, OddsModule, OperationsModule, PrivacyModule, ProvidersModule, SettingsModule, ValueModule],
   controllers: [EligibilityController, EvidenceController, FixturesController, FixturesInternalController, HealthController, ReconciliationController, ReplayController],
   providers: [EligibilityGuard, EvidenceService, FixturesService, FixturesSyncService, OperatorGuard, ReconciliationService, ReplayService, ResultsSyncService],
 })

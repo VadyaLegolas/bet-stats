@@ -81,11 +81,18 @@ describe("experimental forecast service", () => {
     return path;
   };
   /** Anything but reading one fixture throws, so a write cannot go unnoticed. */
-  const readOnlyDatabase = (found: unknown) => {
+  const readOnlyDatabase = (found: unknown, stored: { value: string } | null = null) => {
     const only = <T extends object>(target: T) => new Proxy(target, { get(object, key) { if (!(key in object)) throw new Error(`UNEXPECTED_DATABASE_ACCESS ${String(key)}`); return object[key as keyof T]; } });
-    return only({ fixture: only({ findUnique: async () => found }) });
+    return only({ fixture: only({ findUnique: async () => found }), operatorSetting: only({ findUnique: async () => stored }) });
   };
   const service = (found: unknown, content: string | null) => new ExperimentalForecastService({ database: readOnlyDatabase(found) as never, filePath: pathTo(content), now: () => now });
+
+  it("shows no numbers after the operator switched the model off, even with a fresh file", async () => {
+    const off = (value: string) => new ExperimentalForecastService({ database: readOnlyDatabase(fixture, { value }) as never, filePath: pathTo(file()), now: () => now });
+    await expect(off("false").get("fixture-1")).resolves.toEqual({ state: "UNAVAILABLE" });
+    await expect(off("false").list()).resolves.toEqual({ state: "UNAVAILABLE" });
+    await expect(off("true").get("fixture-1")).resolves.toMatchObject({ state: "AVAILABLE" });
+  });
 
   it("reads one fixture and the file", async () => {
     await expect(service(fixture, file()).get("fixture-1")).resolves.toMatchObject({ state: "AVAILABLE" });

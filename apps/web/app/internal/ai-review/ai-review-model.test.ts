@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ReviewCandidate, ReviewItem } from "@bet-stats/domain/ai-review";
 
-import { checkSummary, experimentalText, isDoubtful, ranked, scoreText, todayWarsaw, verdictText } from "./ai-review-model";
+import { checkSummary, experimentalText, isDoubtful, ranked, scoreText, todayIn, verdictText } from "./ai-review-model";
 
 const candidate = (key: string, patch: Partial<ReviewCandidate> = {}): ReviewCandidate => ({
   key, kind: "VALUE", fixtureId: key, kickoffAt: "2026-12-16T19:00:00.000Z", competition: "Serie A", home: "А", away: "Б",
@@ -46,6 +46,6 @@ describe("ai review model", () => {
   });
 
   it("counts days in Warsaw", () => {
-    expect(todayWarsaw(1, new Date("2026-12-12T23:30:00Z"))).toBe("2026-12-14");
+    expect(todayIn("Europe/Warsaw", 1, new Date("2026-12-12T23:30:00Z"))).toBe("2026-12-14");
   });
 });

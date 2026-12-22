@@ -17,8 +17,8 @@ export const STATUS_LABELS: Readonly<Record<BetStatus, string>> = {
 };
 
 /** «Сегодня» в часовом поясе сайта, YYYY-MM-DD. */
-export const todayWarsaw = (now: Date = new Date()): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+export const todayIn = (timeZone: string, now: Date = new Date()): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 
 export function filterByPeriod(bets: readonly BetRecord[], period: Period, today: string): readonly BetRecord[] {
   if (period === "all") return bets;

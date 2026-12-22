@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { SUSPICIOUS_EDGE_TEXT } from "../../components/suspicious-edge";
+import { useSiteTimeZone } from "../../components/site-time-zone";
 import { formatKickoffWarsaw } from "../../components/time-format";
 import { QUICK_MARKETS, readRow, saveRow, type RowFields } from "./quick-odds-model";
 
@@ -10,6 +11,7 @@ export type QuickMatch = Readonly<{ id: string; home: string; away: string; comp
 type Status = Readonly<{ tone: "info" | "warning"; text: string }>;
 
 export function QuickOddsForm({ matches }: { matches: readonly QuickMatch[] }) {
+  const timeZone = useSiteTimeZone();
   const [sourceLabel, setSourceLabel] = useState("");
   const [rows, setRows] = useState<Readonly<Record<string, RowFields>>>({});
   const [statuses, setStatuses] = useState<Readonly<Record<string, Status>>>({});
@@ -48,7 +50,7 @@ export function QuickOddsForm({ matches }: { matches: readonly QuickMatch[] }) {
         return (
           <fieldset key={match.id} disabled={pending}>
             <legend>{match.home} — {match.away}</legend>
-            <p className="market-sub">{match.competition} · {formatKickoffWarsaw(match.kickoff)}</p>
+            <p className="market-sub">{match.competition} · {formatKickoffWarsaw(match.kickoff, timeZone)}</p>
             {QUICK_MARKETS.map(({ market, label, fields }) => (
               <p key={market} className="cluster">
                 <span className="market-sub">{label}</span>

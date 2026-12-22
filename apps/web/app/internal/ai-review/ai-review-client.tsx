@@ -6,9 +6,10 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AI_REVIEW_MAX_DAYS, type ReviewCandidate, type ReviewCheck, type ReviewItem, type ReviewListResponse, type ReviewScore } from "@bet-stats/domain/ai-review";
 
 import { oddsMarketLabel, selectionLabelFor } from "../../../components/enum-labels";
+import { useSiteTimeZone } from "../../../components/site-time-zone";
 import {
   checkReview, checkSummary, deleteReview, edgeText, errorText, experimentalText, goalsText, isDoubtful, kickoffText, loadModels, loadReviews, loadScore,
-  percentText, ranked, scoreText, startReview, todayWarsaw, verdictText, type FreeModelOption, type RankedCandidate,
+  percentText, ranked, scoreText, startReview, todayIn, verdictText, type FreeModelOption, type RankedCandidate,
 } from "./ai-review-model";
 
 const MODEL_KEY = "ai-review-model";
@@ -22,11 +23,12 @@ interface CardActions {
 
 function Variant({ entry, checks, busy, onDelete }: { entry: RankedCandidate } & CardActions) {
   const { candidate, why, risks } = entry;
+  const timeZone = useSiteTimeZone();
   const check = checks?.[candidate.key];
   return (
     <li className="ai-card" data-kind={candidate.kind}>
       <div className="ai-card-head">
-        <p>{kickoffText(candidate.kickoffAt)}, {candidate.competition}</p>
+        <p>{kickoffText(candidate.kickoffAt, timeZone)}, {candidate.competition}</p>
         <h3><Link href={`/fixtures/${candidate.fixtureId}`}>{candidate.home} – {candidate.away}</Link></h3>
         <p className="ai-pick">{oddsMarketLabel(candidate.market)}: {selectionLabelFor(candidate.market, candidate.selection)}</p>
       </div>
@@ -73,11 +75,12 @@ function Result({ review, ...actions }: { review: ReviewItem } & CardActions) {
   );
 }
 
-const reviewTitle = (review: ReviewItem) => `${kickoffText(review.createdAt)}: матчи с ${review.from} по ${review.to}`;
+const reviewTitle = (review: ReviewItem, timeZone: string) => `${kickoffText(review.createdAt, timeZone)}: матчи с ${review.from} по ${review.to}`;
 
 export function AiReviewClient() {
-  const [from, setFrom] = useState(() => todayWarsaw());
-  const [to, setTo] = useState(() => todayWarsaw(6));
+  const timeZone = useSiteTimeZone();
+  const [from, setFrom] = useState(() => todayIn(timeZone));
+  const [to, setTo] = useState(() => todayIn(timeZone, 6));
   const [models, setModels] = useState<readonly FreeModelOption[] | null>(null);
   const [model, setModel] = useState("");
   const [list, setList] = useState<ReviewListResponse | null>(null);
@@ -170,7 +173,7 @@ export function AiReviewClient() {
         </label>
         <label className="field">
           Матчи с
-          <input type="date" required value={from} min={todayWarsaw()} onChange={(event) => setFrom(event.target.value)} />
+          <input type="date" required value={from} min={todayIn(timeZone)} onChange={(event) => setFrom(event.target.value)} />
         </label>
         <label className="field">
           по (не больше {AI_REVIEW_MAX_DAYS} дней)
@@ -189,14 +192,14 @@ export function AiReviewClient() {
             <label className="field">
               Сохранённые разборы
               <select value={selected.id} onChange={(event) => setSelectedId(event.target.value)}>
-                {list!.reviews.map((review) => <option key={review.id} value={review.id}>{reviewTitle(review)}</option>)}
+                {list!.reviews.map((review) => <option key={review.id} value={review.id}>{reviewTitle(review, timeZone)}</option>)}
               </select>
             </label>
             <div className="ai-actions">
               <button type="button" disabled={busy || selected.status !== "DONE"} onClick={() => void check(selected.id)}>Проверить результаты</button>
               <button
                 type="button" className="btn-secondary" disabled={busy}
-                onClick={() => void remove(selected.id, `Удалить разбор «${reviewTitle(selected)}» со всеми прогнозами? Вернуть его будет нельзя.`)}
+                onClick={() => void remove(selected.id, `Удалить разбор «${reviewTitle(selected, timeZone)}» со всеми прогнозами? Вернуть его будет нельзя.`)}
               >
                 Удалить разбор
               </button>

@@ -4,9 +4,10 @@
  * (D-01, D-06), а предпросмотр берётся из ответа чтения и ничего здесь не пересчитывается (U-07).
  */
 import type { JournalCommand, JournalReceiptOption, JournalRequestedReceipt, JournalStakeMode, JournalStakePreview } from "@bet-stats/domain";
-import type { FormEvent, Ref } from "react";
+import type { FormEvent, Ref, ReactNode } from "react";
 
 import { forecastKindLabel, oddsMarketLabel, selectionLabelFor } from "../../../components/enum-labels";
+import { useSiteTimeZone } from "../../../components/site-time-zone";
 import { formatKickoffWarsaw } from "../../../components/time-format";
 import { JournalChoice as Choice } from "./journal-choice";
 import { JOURNAL_COPY, flatPreviewText, journalRefusalText, kellyPreviewText, type JournalMutationMessage } from "./journal-labels";
@@ -93,7 +94,12 @@ function groupByFixture(receipts: readonly JournalReceiptOption[]): readonly (re
 
 const pickLabel = (receipt: JournalReceiptOption): string => `${oddsMarketLabel(receipt.market)} · ${selectionLabelFor(receipt.market, receipt.selection)}`;
 
+function MatchOptions({ match, children }: { match: JournalReceiptOption; children: ReactNode }) {
+  return <optgroup label={`${formatKickoffWarsaw(match.kickoffAt, useSiteTimeZone())} · ${match.homeTeam} — ${match.awayTeam}`}>{children}</optgroup>;
+}
+
 function ReceiptFacts({ receipt }: { receipt: JournalReceiptOption }) {
+  const timeZone = useSiteTimeZone();
   const fixtureHref = `/fixtures/${encodeURIComponent(receipt.fixtureId)}`;
   return (
     <>
@@ -104,7 +110,7 @@ function ReceiptFacts({ receipt }: { receipt: JournalReceiptOption }) {
         </div>
         <div>
           <dt>{JOURNAL_COPY.factKickoff}</dt>
-          <dd><time dateTime={receipt.kickoffAt}>{formatKickoffWarsaw(receipt.kickoffAt)}</time></dd>
+          <dd><time dateTime={receipt.kickoffAt}>{formatKickoffWarsaw(receipt.kickoffAt, timeZone)}</time></dd>
         </div>
         <div>
           <dt>{JOURNAL_COPY.factPick}</dt>
@@ -220,11 +226,11 @@ export function JournalEntryForm({
             <select ref={selectRef} value={receipt?.receiptId ?? ""} disabled={pending} onChange={(event) => onSelect(event.target.value)}>
               <option value="">{JOURNAL_COPY.receiptPlaceholder}</option>
               {groupByFixture(receipts).map((group) => (
-                <optgroup key={group[0]!.receiptId} label={`${formatKickoffWarsaw(group[0]!.kickoffAt)} · ${group[0]!.homeTeam} — ${group[0]!.awayTeam}`}>
+                <MatchOptions key={group[0]!.receiptId} match={group[0]!}>
                   {group.map((entry) => (
                     <option key={entry.receiptId} value={entry.receiptId}>{`${pickLabel(entry)} · ${JOURNAL_COPY.oddsOption} ${entry.decimalOdds}`}</option>
                   ))}
-                </optgroup>
+                </MatchOptions>
               ))}
             </select>
           </label>

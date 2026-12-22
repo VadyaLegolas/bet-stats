@@ -360,6 +360,12 @@ export type CalibratorEvent = Prisma.CalibratorEventModel
  */
 export type Bet = Prisma.BetModel
 /**
+ * Model OperatorSetting
+ * Values the operator chose on the settings page; a missing row means `.env` or the default. Never holds a secret;
+ * only apps/api/src/modules/settings writes it.
+ */
+export type OperatorSetting = Prisma.OperatorSettingModel
+/**
  * Model AiReview
  * Saved «ИИ-разбор»: the candidates the server chose and the text of a free language model. Experimental-model numbers
  * are never stored here; only apps/api/src/modules/ai-review reads or writes it.

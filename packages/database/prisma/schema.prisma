@@ -1300,6 +1300,14 @@ model Bet {
   @@index([placedOn, createdAt])
 }
 
+/// Values the operator chose on the settings page; a missing row means `.env` or the default. Never holds a secret;
+/// only apps/api/src/modules/settings writes it.
+model OperatorSetting {
+  key       String   @id @db.VarChar(64)
+  value     String   @db.VarChar(64)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
 enum AiReviewStatus {
   PENDING
   DONE

@@ -2,8 +2,8 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { readAlertsConfig, readBackupConfig, readServerConfig, readTelegramConfig, resolveForecastModelSelection, DEFAULT_BACKUP_DRILL_INTERVAL_HOURS, type AlertConfig, type BackupConfig, type TelegramConfig } from "@bet-stats/config";
-import { createPrismaBacktestReceiptRepository, createPrismaClient, createPrismaForecastRepository, createProviderRoutingRepository, createReplayProviderPolicyRepository, createSettlementPipelineService, DEFAULT_REPLAY_PROVIDER_POLICIES, fitLeagueDixonColesParameters, type PrismaClient } from "@bet-stats/database";
-import { ForecastOrchestrator } from "@bet-stats/domain";
+import { createPrismaBacktestReceiptRepository, createPrismaClient, createPrismaForecastRepository, createProviderRoutingRepository, createReplayProviderPolicyRepository, createSettlementPipelineService, DEFAULT_REPLAY_PROVIDER_POLICIES, fitLeagueDixonColesParameters, readSettingsEnv, type PrismaClient } from "@bet-stats/database";
+import { ForecastOrchestrator, displayTimeZone } from "@bet-stats/domain";
 import { ApiFootballClient, FootballDataOrgClient, type FixtureProvider, type ResultProvider, type StandingsProvider } from "@bet-stats/football-data";
 import { runReplayFixtureJob } from "./jobs/fixtures.js";
 import { runReplayResultJob } from "./jobs/results.js";
@@ -64,9 +64,10 @@ export function startReplayWorker(input: { databaseUrl: string; redisUrl: string
   } });
   const settlementWorker = createSettlementWorker({ redisUrl: input.redisUrl, ...(input.prefix ? { prefix: input.prefix } : {}), execute: createSettlementJobHandler({ service: settlementService }) });
   const forecastRepository = createPrismaForecastRepository(database);
-  const forecastSelection = resolveForecastModelSelection(process.env);
+  // Read for every publication: the operator may choose another model on the site. Issued forecasts keep their version.
+  const forecastSelection = async () => resolveForecastModelSelection(await readSettingsEnv(database, process.env));
   const enrichmentQueueHandle = createEnrichmentQueue({ redisUrl: input.redisUrl, ...(input.prefix ? { prefix: input.prefix } : {}) });
-  const issueLineupForecastBase = async ({ fixtureId, cutoff }: { fixtureId: string; cutoff: string }) => (await new ForecastOrchestrator().run({ fixtureId, asOf: cutoff, kind: "LINEUP_CONFIRMED", modelVersion: forecastSelection.modelVersion, configHash: forecastSelection.configHash, initiator: { type: "production", correlationId: `enrichment:${fixtureId}:${cutoff}` } }, forecastRepository)).id;
+  const issueLineupForecastBase = async ({ fixtureId, cutoff }: { fixtureId: string; cutoff: string }) => (await new ForecastOrchestrator().run({ fixtureId, asOf: cutoff, kind: "LINEUP_CONFIRMED", ...await forecastSelection(), initiator: { type: "production", correlationId: `enrichment:${fixtureId}:${cutoff}` } }, forecastRepository)).id;
   const issueLineupForecast = input.forecastSweep
     ? async ({ fixtureId, cutoff }: { fixtureId: string; cutoff: string }) => {
         const fixture = await database.fixture.findUnique({ where: { id: fixtureId }, select: { homeTeamId: true, awayTeamId: true } });
@@ -86,11 +87,10 @@ export function startReplayWorker(input: { databaseUrl: string; redisUrl: string
   let forecastSweepInterval: NodeJS.Timeout | undefined;
   let forecastSweepInFlight = false;
   if (input.forecastSweep) {
-    const sweepDeps = { database, forecastRepository, modelVersion: forecastSelection.modelVersion, configHash: forecastSelection.configHash };
     const tick = () => {
       if (forecastSweepInFlight) return;
       forecastSweepInFlight = true;
-      void runForecastPublicationSweep(sweepDeps)
+      void forecastSelection().then((selection) => runForecastPublicationSweep({ database, forecastRepository, ...selection }))
         .catch((error) => console.error(JSON.stringify({ event: "forecast.sweep.tick_failed", error: error instanceof Error ? error.message : "UNKNOWN" })))
         .finally(() => { forecastSweepInFlight = false; });
     };
@@ -107,7 +107,7 @@ export function startReplayWorker(input: { databaseUrl: string; redisUrl: string
  * backups honestly unconfigured (D-04). Both ticks are armed only on the
  * enabled path — no timers exist when backups are off.
  */
-export function startBackupRuntime(input: { databaseUrl: string; redisUrl: string; prefix?: string; backupConfig: BackupConfig; log?: (event: Readonly<Record<string, unknown>>) => void }) {
+export function startBackupRuntime(input: { databaseUrl: string; redisUrl: string; prefix?: string; backupConfig: BackupConfig; env?: NodeJS.ProcessEnv; log?: (event: Readonly<Record<string, unknown>>) => void }) {
   const log = input.log ?? ((event: Readonly<Record<string, unknown>>) => console.info(JSON.stringify(event)));
   const config = input.backupConfig;
   if (!config.enabled || !config.dir) {
@@ -115,12 +115,17 @@ export function startBackupRuntime(input: { databaseUrl: string; redisUrl: strin
     return undefined;
   }
   const database = createPrismaClient(input.databaseUrl);
+  // The site may change how many copies are kept and how often they are checked; folders and passwords stay in `.env`.
+  const currentConfig = async (): Promise<BackupConfig> => {
+    const { retentionCount, drillIntervalHours } = input.env ? readBackupConfig(await readSettingsEnv(database, input.env)) : config;
+    return { ...config, retentionCount, drillIntervalHours };
+  };
   const queue = createBackupQueue({ redisUrl: input.redisUrl, ...(input.prefix ? { prefix: input.prefix } : {}) });
   const worker = createBackupWorker({
     redisUrl: input.redisUrl,
     ...(input.prefix ? { prefix: input.prefix } : {}),
-    execute: (data) => runBackup({ config, database, databaseUrl: input.databaseUrl, trigger: data.trigger, logger: log }),
-    executeDrill: () => runBackupDrill({ config, database, logger: log }),
+    execute: async (data) => runBackup({ config: await currentConfig(), database, databaseUrl: input.databaseUrl, trigger: data.trigger, logger: log }),
+    executeDrill: async () => runBackupDrill({ config: await currentConfig(), database, logger: log }),
   });
   const scheduler = scheduleBackupTick({
     database,
@@ -131,7 +136,7 @@ export function startBackupRuntime(input: { databaseUrl: string; redisUrl: strin
   const drillScheduler = scheduleDrillTick({
     database,
     enqueue: queue.enqueueDrill,
-    intervalMs: drillIntervalHours * 3_600_000,
+    intervalMs: async () => ((await currentConfig()).drillIntervalHours ?? DEFAULT_BACKUP_DRILL_INTERVAL_HOURS) * 3_600_000,
     onError: (error) => log({ event: "backup.drill_tick_failed", error: error instanceof Error ? error.message : "UNKNOWN" }),
   });
   log({ event: "backup.armed", queue: backupQueue(input.prefix), intervalHours: 24, drillIntervalHours, dir: config.dir });
@@ -269,6 +274,8 @@ export function startCalibrationRuntime(input: {
 export function startTelegramRuntime(input: { databaseUrl: string; redisUrl: string; prefix?: string; telegramConfig: TelegramConfig; timeZone: string; env?: NodeJS.ProcessEnv }) {
   const database = createPrismaClient(input.databaseUrl);
   const redis = new Redis(input.redisUrl, { maxRetriesPerRequest: null });
+  // Refreshed with every tick, so a zone chosen on the site reaches the bot within a minute.
+  let timeZone = input.timeZone;
   const key = (value: string) => `${input.prefix ?? "bet-stats"}:telegram:sent:${value}`;
   const store = {
     claim: async (value: string) => (await redis.set(key(value), "1", "EX", 7 * 86_400, "NX")) === "OK",
@@ -277,7 +284,8 @@ export function startTelegramRuntime(input: { databaseUrl: string; redisUrl: str
   const scheduler = scheduleTelegramTick({
     intervalMs: 60_000,
     run: async () => {
-      const sent = await notifyCandidates({ candidates: await loadTelegramCandidates(database, new Date()), store, send: (text) => sendTelegramMessage(input.telegramConfig, text), timeZone: input.timeZone });
+      timeZone = displayTimeZone(await readSettingsEnv(database, input.env ?? {}));
+      const sent = await notifyCandidates({ candidates: await loadTelegramCandidates(database, new Date()), store, send: (text) => sendTelegramMessage(input.telegramConfig, text), timeZone });
       if (sent > 0) console.info(JSON.stringify({ event: "telegram.candidates_sent", count: sent }));
     },
     onError: (error) => console.error(JSON.stringify({ event: "telegram.tick_failed", error: error instanceof Error ? error.message : "UNKNOWN" })),
@@ -286,7 +294,7 @@ export function startTelegramRuntime(input: { databaseUrl: string; redisUrl: str
   const api = createSiteApi(input.env ?? {});
   const matches = () => loadUpcomingMatches(database, new Date());
   const actions = createActions({
-    api, ...createSiteWriter(input.env ?? {}), timeZone: input.timeZone,
+    api, ...createSiteWriter(input.env ?? {}), get timeZone() { return timeZone; },
     matchTitle: async (fixtureId) => {
       const match = (await matches()).find((entry) => entry.fixtureId === fixtureId);
       return match ? `${match.homeTeam} — ${match.awayTeam}` : null;
@@ -295,12 +303,24 @@ export function startTelegramRuntime(input: { databaseUrl: string; redisUrl: str
   void pollTelegram({
     sendDocument: (name, content) => sendTelegramDocument(input.telegramConfig, name, content),
     call: (method, body) => callTelegram(input.telegramConfig, method, body, fetch, controller.signal),
-    context: { chatId: input.telegramConfig.chatId, matches, timeZone: input.timeZone, api, actions },
+    context: { chatId: input.telegramConfig.chatId, matches, get timeZone() { return timeZone; }, api, actions },
     signal: controller.signal,
     onError: (error) => console.error(JSON.stringify({ event: "telegram.poll_failed", error: error instanceof Error ? error.message : "UNKNOWN" })),
   });
   console.info(JSON.stringify({ event: "telegram.armed" }));
   return { async close() { controller.abort(); scheduler.close(); redis.disconnect(); await database.$disconnect(); } };
+}
+
+/** The experimental model is switched on and off on the site, so its runtime owns a connection only for the settings. */
+export function startExperimentalForecastsRuntime(input: { databaseUrl: string; env: NodeJS.ProcessEnv }) {
+  const database = createPrismaClient(input.databaseUrl);
+  const settings = async () => {
+    const env = await readSettingsEnv(database, input.env);
+    // A bad interval in `.env` matters only while the model is on.
+    return env.STRENGTH_FORECASTS_ENABLED === "true" ? readExperimentalForecastsConfig(env) : { enabled: false, intervalMs: 0 };
+  };
+  const job = startExperimentalForecasts({ databaseUrl: input.databaseUrl, settings });
+  return { async close() { job.close(); await database.$disconnect(); } };
 }
 
 type RuntimeHandle = Readonly<{ close(): unknown }> | undefined;
@@ -310,11 +330,11 @@ export interface WorkerRuntimeStarters {
   backup(input: Parameters<typeof startBackupRuntime>[0]): RuntimeHandle;
   alerts(input: Parameters<typeof startAlertingRuntime>[0]): RuntimeHandle;
   calibration(input: Parameters<typeof startCalibrationRuntime>[0]): RuntimeHandle;
-  experimentalForecasts(input: Parameters<typeof startExperimentalForecasts>[0]): RuntimeHandle;
+  experimentalForecasts(input: Parameters<typeof startExperimentalForecastsRuntime>[0]): RuntimeHandle;
   telegram(input: Parameters<typeof startTelegramRuntime>[0]): RuntimeHandle;
 }
 
-const PRODUCTION_STARTERS: WorkerRuntimeStarters = { replay: startReplayWorker, backup: startBackupRuntime, alerts: startAlertingRuntime, calibration: startCalibrationRuntime, experimentalForecasts: startExperimentalForecasts, telegram: startTelegramRuntime };
+const PRODUCTION_STARTERS: WorkerRuntimeStarters = { replay: startReplayWorker, backup: startBackupRuntime, alerts: startAlertingRuntime, calibration: startCalibrationRuntime, experimentalForecasts: startExperimentalForecastsRuntime, telegram: startTelegramRuntime };
 
 /**
  * Starts every runtime the configuration allows. Backups, alerting and calibration read only the database and Redis, so a
@@ -333,20 +353,14 @@ export function startConfiguredRuntimes(input: {
     const prefix = input.env.QUEUE_PREFIX?.trim();
     const shared = { databaseUrl, redisUrl, ...(prefix ? { prefix } : {}) };
     if (footballDataApiToken && apiFootballApiKey) add("replay", starters.replay({ databaseUrl, redisUrl, footballDataApiToken, apiFootballApiKey, forecastSweep: { intervalMs: 60_000 } }));
-    add("backup", starters.backup({ databaseUrl, redisUrl, backupConfig: readBackupConfig(input.env) }));
+    add("backup", starters.backup({ databaseUrl, redisUrl, backupConfig: readBackupConfig(input.env), env: input.env }));
     add("alerts", starters.alerts({ ...shared, alertsConfig: readAlertsConfig(input.env) }));
     add("calibration", starters.calibration(shared));
     const telegramConfig = readTelegramConfig(input.env);
-    if (telegramConfig) add("telegram", starters.telegram({ ...shared, telegramConfig, timeZone: input.env.DISPLAY_TIME_ZONE?.trim() || "Europe/Warsaw", env: input.env }));
+    if (telegramConfig) add("telegram", starters.telegram({ ...shared, telegramConfig, timeZone: displayTimeZone(input.env), env: input.env }));
   }
-  if (databaseUrl && input.env.STRENGTH_FORECASTS_ENABLED === "true") {
-    // An experimental extra must never stop backups or leave the runtimes above half started.
-    try {
-      add("experimentalForecasts", starters.experimentalForecasts({ databaseUrl, intervalMs: readExperimentalForecastsConfig(input.env).intervalMs }));
-    } catch {
-      console.error(JSON.stringify({ event: "strength.forecasts.failed", code: "STRENGTH_FORECASTS_INTERVAL_INVALID" }));
-    }
-  }
+  // Always watching, calculating only while switched on; its failures are logged and never reach the runtimes above.
+  if (databaseUrl) add("experimentalForecasts", starters.experimentalForecasts({ databaseUrl, env: input.env }));
   return { names: started.map(([name]) => name), close: () => { for (const [, handle] of started) void handle.close(); } };
 }
 

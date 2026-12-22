@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { displayTimeZone } from "../../../../../src/display-time-zone";
 
 export async function GET(request: NextRequest, context: { params: Promise<{ teamId: string }> }) {
   const { teamId } = await context.params;
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tea
   if (response.ok && contentType.includes("json")) {
     try {
       const parsed: unknown = JSON.parse(text);
-      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) body = JSON.stringify({ displayTimeZone: process.env.DISPLAY_TIME_ZONE ?? "UTC", ...parsed });
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) body = JSON.stringify({ displayTimeZone: await displayTimeZone(), ...parsed });
     } catch {
       // Not the JSON we expected — pass the upstream bytes through untouched.
     }

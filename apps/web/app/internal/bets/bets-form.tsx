@@ -4,7 +4,8 @@ import { useRef, useState, type FormEvent } from "react";
 
 import { BET_SELECTION_MAX, parseMoney, parseOdds, type BetRecord } from "@bet-stats/domain/bets";
 
-import { expectedPayout, formatMoney, todayWarsaw } from "./bets-model";
+import { useSiteTimeZone } from "../../../components/site-time-zone";
+import { expectedPayout, formatMoney, todayIn } from "./bets-model";
 
 type BetFormProps = Readonly<{
   /** Ставка, которую исправляют; без неё это новая запись. */
@@ -15,7 +16,8 @@ type BetFormProps = Readonly<{
 }>;
 
 export function BetForm({ bet, pending, onSave, onCancel }: BetFormProps) {
-  const [placedOn, setPlacedOn] = useState(bet?.placedOn ?? todayWarsaw);
+  const timeZone = useSiteTimeZone();
+  const [placedOn, setPlacedOn] = useState(() => bet?.placedOn ?? todayIn(timeZone));
   const [selection, setSelection] = useState(bet?.selection ?? "");
   const [odds, setOdds] = useState(bet ? bet.odds.replace(/0$/, "").replace(".", ",") : "");
   const [stake, setStake] = useState(bet ? bet.stake.replace(".", ",") : "");

@@ -233,7 +233,7 @@ describe("calibration runtime", () => {
 
   it("is wired into the worker composition behind the database and Redis check and closed with the other runtimes", () => {
     const close = vi.fn();
-    const starters = { replay: () => undefined, backup: () => undefined, alerts: () => undefined, calibration: vi.fn(() => ({ close })) };
+    const starters = { replay: () => undefined, backup: () => undefined, alerts: () => undefined, calibration: vi.fn(() => ({ close })), experimentalForecasts: () => undefined };
     startConfiguredRuntimes({ config: { DATABASE_URL: "postgresql://localhost/db" }, env: {}, starters });
     expect(starters.calibration).not.toHaveBeenCalled();
     startConfiguredRuntimes({ config: { DATABASE_URL: "postgresql://localhost/db", REDIS_URL: "redis://localhost" }, env: {}, starters }).close();

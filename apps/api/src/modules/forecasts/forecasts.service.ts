@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException, type OnModuleDestroy } from "@nestjs/common";
-import { createPrismaClient, createPrismaForecastRepository, readCalibrationState, type ForecastPublicationRepository, type PrismaClient } from "@bet-stats/database";
+import { createPrismaClient, createPrismaForecastRepository, readCalibrationState, readSettingsEnv, type ForecastPublicationRepository, type PrismaClient } from "@bet-stats/database";
 import {
   ForecastOrchestrator,
   buildExtendedMarketsView,
@@ -59,14 +59,12 @@ export type ExtendedMarketsResponse = ExtendedMarketsView;
 export class ForecastsService implements OnModuleDestroy {
   private readonly client: PrismaClient | null;
   private readonly repository: ForecastPublicationRepository | null;
-  private readonly selection: ReturnType<typeof resolveForecastModelSelection>;
   /** Read-time calibration (Phase 12). Replaceable only as a test seam; production uses the database reader. */
   calibration: CalibrationEnrichmentDeps;
 
   constructor() {
     this.client = process.env.DATABASE_URL ? createPrismaClient(process.env.DATABASE_URL) : null;
     this.repository = this.client ? createPrismaForecastRepository(this.client) : null;
-    this.selection = resolveForecastModelSelection(process.env);
     const client = this.client;
     // The cache TTL (CALIBRATION_STATE_CACHE_TTL_MS, default 60 s, max 300 s, 0 = off) bounds how long a promotion or rollback stays unseen.
     this.calibration = {
@@ -86,7 +84,10 @@ export class ForecastsService implements OnModuleDestroy {
   }
 
   async generate(input: unknown): Promise<CalibratedForecastResponseDto> {
-    const [forecast] = await attachMarketCalibration([await generateForecast(input, this.db(), this.selection)], this.calibration);
+    const repository = this.db();
+    // Read per request: the operator may choose another model while the API runs. Issued forecasts keep their version.
+    const selection = resolveForecastModelSelection(this.client ? await readSettingsEnv(this.client, process.env) : process.env);
+    const [forecast] = await attachMarketCalibration([await generateForecast(input, repository, selection)], this.calibration);
     return forecast!;
   }
   async list(fixtureId: string): Promise<readonly CalibratedForecastResponseDto[]> {

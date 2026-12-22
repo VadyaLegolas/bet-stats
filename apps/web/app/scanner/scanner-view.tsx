@@ -94,7 +94,7 @@ function ScannerUnavailable() {
 }
 
 /** `data` is the parsed payload, or null when the read failed or the payload was not recognised (fail closed). */
-export function ScannerView({ data }: { data: ScannerPayload | null }) {
+export function ScannerView({ data, timeZone }: { data: ScannerPayload | null; timeZone?: string | undefined }) {
   return (
     <div className="page-stack">
       <header className="page-head">
@@ -107,7 +107,7 @@ export function ScannerView({ data }: { data: ScannerPayload | null }) {
         <>
           <p className="note-strip">{SCANNER_ORDERING_NOTICE}</p>
           <HowToRead data={data} />
-          {data.state === "AVAILABLE" ? <ScannerAvailable data={data} /> : <ScannerEmpty data={data} />}
+          {data.state === "AVAILABLE" ? <ScannerAvailable data={data} timeZone={timeZone} /> : <ScannerEmpty data={data} />}
         </>
       )}
     </div>

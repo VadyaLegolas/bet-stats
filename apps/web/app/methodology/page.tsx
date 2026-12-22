@@ -5,15 +5,16 @@ import type { ReactNode } from "react";
 import { RiskDisclosure } from "../../components/risk-disclosure";
 import { formatInstant } from "../../components/time-format";
 import { SCANNER_METHODOLOGY_LIMITATION } from "../scanner/scanner-labels";
+import { displayTimeZone } from "../../src/display-time-zone";
 
 
 function TechnicalDetails({ id, children }: { id: string; children: ReactNode }) {
   return <details id={id} className="well"><summary>Технические подробности</summary>{children}</details>;
 }
 
-export default function MethodologyPage() {
+export default async function MethodologyPage() {
   const card = MODEL_CARD;
-  const timeZone = process.env.DISPLAY_TIME_ZONE ?? "UTC";
+  const timeZone = await displayTimeZone();
   const minimums = card.forecast.minimumSamples;
   return <article className="page-column">
     <h1>Как работают прогнозы</h1>

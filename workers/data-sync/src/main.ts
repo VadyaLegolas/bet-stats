@@ -299,6 +299,7 @@ export function startTelegramRuntime(input: { databaseUrl: string; redisUrl: str
   const matches = () => loadUpcomingMatches(database, new Date());
   const actions = createActions({
     api, ...createSiteWriter(input.env ?? {}), get timeZone() { return timeZone; },
+    upcoming: matches,
     matchTitle: async (fixtureId) => {
       const match = (await matches()).find((entry) => entry.fixtureId === fixtureId);
       return match ? `${match.homeTeam} — ${match.awayTeam}` : null;

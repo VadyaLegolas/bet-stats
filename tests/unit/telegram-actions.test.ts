@@ -18,7 +18,7 @@ const now = new Date("2027-01-01T12:00:00.000Z");
 function setup() {
   const write = vi.fn<SiteWrite>(async (path) => ({ ok: true, code: "", body: path === "/value-receipts" ? { outcome: "NO_VALUE", edge: "0.01" } : {} }));
   const download = vi.fn(async () => new Uint8Array([1, 2]));
-  const actions = createActions({ api: async (path) => answers[path] ?? null, write, download, matchTitle: async (id) => id === "fx1" ? "Arsenal — Chelsea" : null, timeZone: "Europe/Warsaw", now: () => now });
+  const actions = createActions({ api: async (path) => answers[path] ?? null, write, download, upcoming: async () => [], matchTitle: async (id) => id === "fx1" ? "Arsenal — Chelsea" : null, timeZone: "Europe/Warsaw", now: () => now });
   const press = async (data: string) => (await actions.handle({ data, text: "" }))!;
   const type = async (text: string) => (await actions.handle({ text }))!;
   return { actions, write, download, press, type };

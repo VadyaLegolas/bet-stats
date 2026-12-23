@@ -22,7 +22,7 @@ const answers: Record<string, unknown> = {
 
 function setup() {
   const write = vi.fn<SiteWrite>(async () => ({ ok: true, code: "", body: {} }));
-  const actions = createActions({ api: async (path) => answers[path] ?? null, write, download: async () => null, matchTitle: async () => null, timeZone: "Europe/Warsaw", now: () => new Date("2027-01-01T12:00:00.000Z") });
+  const actions = createActions({ api: async (path) => answers[path] ?? null, write, download: async () => null, upcoming: async () => [], matchTitle: async () => null, timeZone: "Europe/Warsaw", now: () => new Date("2027-01-01T12:00:00.000Z") });
   const press = async (data: string) => (await actions.handle({ data, text: "" }))!;
   return { write, press };
 }

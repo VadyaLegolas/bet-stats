@@ -73,7 +73,7 @@ const SCREENSHOTS: Record<ShotId, { src: string; width: number; height: number; 
   scanner: {
     src: "/images/faq/scanner.png",
     width: 1280,
-    height: 2229,
+    height: 2057,
     alt: "Сканер value с двумя кандидатами на демонстрационных коэффициентах, у первого предупреждение о слишком большом расхождении с букмекером: матч, рынок 1X2, преимущество, ожидаемое value, коэффициент букмекера, вероятность модели и ссылки на матч и квитанцию.",
   },
   experimental: {

@@ -28,6 +28,7 @@ describe("market estimate", () => {
     expect(markup.indexOf("Основная модель")).toBeLessThan(markup.indexOf("Экспериментальная"));
     expect(markup.indexOf("Экспериментальная")).toBeLessThan(markup.indexOf("Букмекер без маржи"));
     expect(markup).toContain("<td>50%</td>");
+    expect(markup).toContain(`role="region" aria-label="Три оценки рядом — таблица" tabindex="0"`);
   });
 });
 

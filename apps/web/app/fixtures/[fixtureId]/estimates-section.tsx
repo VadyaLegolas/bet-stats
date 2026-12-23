@@ -38,7 +38,7 @@ export function EstimatesSection({ fixtureId, forecast, experimental, books, tim
   return (
     <section aria-labelledby="estimates-heading" className="panel panel--wrap">
       <h2 id="estimates-heading">Три оценки рядом</h2>
-      <div className="evidence-table-scroll">
+      <div className="evidence-table-scroll" role="region" aria-label="Три оценки рядом — таблица" tabIndex={0}>
         <table>
           <thead><tr><th scope="col">Оценка</th>{COLUMNS.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
           <tbody>{rows.map(([label, values]) => <tr key={label}><th scope="row">{label}</th>{values.map((value, index) => <td key={COLUMNS[index]}>{percent(value)}</td>)}</tr>)}</tbody>

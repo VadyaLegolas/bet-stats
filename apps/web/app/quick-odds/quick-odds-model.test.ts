@@ -74,6 +74,7 @@ describe("loadSts", () => {
     expect(await answer({ items: [] }, 200)).toEqual({ items: [] });
     expect(await answer({ code: "NOT_CONFIGURED" }, 503)).toEqual({ error: expect.stringContaining("PROPLINE_API_KEY") });
     expect(await answer({ message: "Not found" }, 404)).toEqual({ error: expect.stringContaining("Не удалось") });
+    expect(await answer({ message: "Cannot POST /internal/sts-odds", statusCode: 404 }, 404)).toEqual({ error: expect.stringContaining("Перезапустите") });
     expect(await loadSts((async () => { throw new Error("offline"); }) as typeof fetch)).toEqual({ error: expect.stringContaining("Не удалось") });
   });
 });

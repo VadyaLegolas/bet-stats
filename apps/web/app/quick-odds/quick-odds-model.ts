@@ -75,6 +75,7 @@ export const STS_SOURCE = "STS";
 export type StsItem = Readonly<{ fixtureId: string; status: "FOUND" | "NOT_FOUND" | "FAILED"; odds: RowFields }>;
 
 const STS_FAILED = "Не удалось загрузить коэффициенты STS. Попробуйте ещё раз.";
+const STS_OLD_API = "Работающее приложение ещё не знает эту кнопку. Перезапустите его: stop-app.bat, затем start-app.bat.";
 const STS_ERRORS: Readonly<Record<string, string>> = {
   NOT_CONFIGURED: "Не задан ключ PropLine: впишите PROPLINE_API_KEY в файл .env и перезапустите приложение.",
   KEY_REJECTED: "PropLine не принял ключ: проверьте PROPLINE_API_KEY в файле .env.",
@@ -86,8 +87,10 @@ const STS_ERRORS: Readonly<Record<string, string>> = {
 export async function loadSts(fetchImpl: typeof fetch): Promise<Readonly<{ items: readonly StsItem[] }> | Readonly<{ error: string }>> {
   try {
     const response = await fetchImpl("/internal-api/fixtures/sts-odds", { method: "POST", cache: "no-store" });
-    const payload = await response.json() as { items?: readonly StsItem[]; code?: string };
+    const payload = await response.json() as { items?: readonly StsItem[]; code?: string; message?: string };
     if (response.ok && Array.isArray(payload.items)) return { items: payload.items };
+    // The API runs from its last start, so after an update it has no such address until a restart.
+    if (response.status === 404 && payload.message?.startsWith("Cannot POST")) return { error: STS_OLD_API };
     return { error: STS_ERRORS[payload.code ?? ""] ?? STS_FAILED };
   } catch {
     return { error: STS_FAILED };

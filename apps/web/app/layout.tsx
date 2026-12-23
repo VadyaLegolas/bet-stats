@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { BackToTop } from "../components/back-to-top";
 import { QuotaCounter } from "../components/quota-counter";
 import { BrandIcon } from "../components/brand-icon";
+import { copyrightYears } from "../components/copyright-years";
 import { ReleaseNavigation } from "../components/release-navigation";
 import { ThemeToggle } from "../components/theme-toggle";
 import { SettingsLink } from "../components/settings-link";
@@ -73,7 +74,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 Только футбольные данные и аналитическая информация. Исходы остаются неопределёнными. Если ставки законны там, где вы находитесь, помните о риске финансовых потерь.
               </p>
             </div>
-            <p className="release-copyright">© Матчдей</p>
+            <p className="release-copyright">© {copyrightYears(new Date())} Матчдей</p>
           </div>
         </footer>
         <BackToTop />

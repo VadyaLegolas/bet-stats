@@ -74,7 +74,7 @@ function MonthsChart({ months }: { months: BetStats["months"] }) {
       <figcaption>
         <h2>По месяцам</h2>
       </figcaption>
-      <ol className="bets-months">
+      <ol className="bets-months" aria-label="Итоги по месяцам" tabIndex={0}>
         {recent.map((month) => {
           const value = Number(month.net);
           const height = (Math.abs(value) / span) * 100;

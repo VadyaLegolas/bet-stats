@@ -89,7 +89,12 @@ test.describe("fixture-to-cutoff team evidence contract", () => {
     await missing("D-18 chronological trace and D-20 reproduction receipt", async () => {
       await expect(page.getByRole("heading", { name: "Трассировка подходящих матчей" })).toBeVisible();
       await expect(page.getByText("past-1", { exact: true })).toBeVisible();
-      await expect(page.getByText(/Квитанция воспроизведения.*form-v1.*1 входное значение/)).toBeVisible();
+      const receiptSummary = page.getByText(/Квитанция воспроизведения.*form-v1.*1 входное значение/);
+      await expect(receiptSummary).toBeVisible();
+      await receiptSummary.click();
+      const receipt = page.getByRole("region", { name: "Данные квитанции воспроизведения" });
+      await receipt.focus();
+      await expect(receipt).toBeFocused();
     });
   });
 

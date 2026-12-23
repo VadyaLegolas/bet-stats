@@ -406,6 +406,41 @@ for (const scenario of ["available-edge-descending", "available-edge-ascending"]
   });
 }
 
+for (const width of [360, 768, 1280]) {
+  test(`the large-disagreement warning spans the whole row at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openScanner(page);
+    const row = page.locator("#receipt-stub-receipt-3");
+    const warning = row.getByText("Модель расходится с букмекером на 10 процентных пунктов или больше.");
+    await expect(warning).toBeVisible();
+    const [rowBox, warningBox] = [(await row.boundingBox())!, (await warning.boundingBox())!];
+    expect(Math.abs(warningBox.x - rowBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(warningBox.width - rowBox.width)).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`back to top (${reducedMotion}): hidden at the start, returns to the top and keeps the keyboard focus`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 360, height: 700 });
+    await openScanner(page);
+    const button = page.getByRole("button", { name: "Наверх" });
+    await expect(button).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(button).toBeVisible();
+    const box = (await button.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
+    expect(360 - (box.x + box.width)).toBeLessThanOrEqual(40);
+    expect(700 - (box.y + box.height)).toBeLessThanOrEqual(40);
+    expect(await violations(page)).toEqual([]);
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(button).toHaveCount(0);
+    await expect(page.locator("#main-content")).toBeFocused();
+  });
+}
+
 test("a source label that looks like a script is inert text", async ({ page }) => {
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.dismiss(); });

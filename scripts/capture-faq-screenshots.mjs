@@ -120,7 +120,7 @@ async function main() {
     for (const shot of shots) {
       const file = path.join(OUT_DIR, shot.name);
       console.log(`shot ${shot.name} <- ${shot.url}`);
-      if (shot.oddsFill) {
+      if (shot.oddsFill && page.url() !== "about:blank") {
         // The earlier workbench shot wrote an empty local draft; clear storage so the
         // odds form screenshots as a first-time visitor sees it (no restore banner).
         await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
@@ -136,12 +136,12 @@ async function main() {
       }
       await removeDevOverlay(page);
       const options = shot.fullPage ? { fullPage: true } : {};
-      if (shot.oddsFill) {
+      if (shot.oddsFill && page.url() !== "about:blank") {
         const section = page.locator("section:has(> h3#odds-heading)").first();
         try {
           // Neutralize sticky/fixed chrome so it cannot be stitched over the captured section.
           await page.addStyleTag({
-            content: "header, nav { position: static !important; }",
+            content: "header, nav { position: static !important; } .back-to-top { display: none !important; }",
           });
           await section.scrollIntoViewIfNeeded({ timeout: 5000 });
           await page.waitForTimeout(500);
@@ -150,10 +150,10 @@ async function main() {
           await page.screenshot({ path: file, ...options });
         }
       } else if (shot.section) {
-        await page.addStyleTag({ content: "header, nav { position: static !important; }" });
+        await page.addStyleTag({ content: "header, nav { position: static !important; } .back-to-top { display: none !important; }" });
         await page.locator("details", { has: page.locator("summary", { hasText: shot.section }) }).last().screenshot({ path: file });
       } else if (shot.region) {
-        await page.addStyleTag({ content: "header, nav { position: static !important; }" });
+        await page.addStyleTag({ content: "header, nav { position: static !important; } .back-to-top { display: none !important; }" });
         await page.locator(`section[aria-labelledby="${shot.region}"]`).screenshot({ path: file });
       } else if (shot.quickFill) {
         // FILL ONLY, as with the match page form. The list is long, so only its first matches are in the picture.
@@ -162,7 +162,7 @@ async function main() {
         await panel.locator("#quick-source").fill("Букмекер (пример)");
         const inputs = panel.locator("fieldset").first().locator("input");
         for (const [index, value] of ["2.1", "3.4", "3.2"].entries()) await inputs.nth(index).fill(value);
-        await page.addStyleTag({ content: "header, nav { position: static !important; }" });
+        await page.addStyleTag({ content: "header, nav { position: static !important; } .back-to-top { display: none !important; }" });
         const box = await panel.boundingBox();
         const top = box.y + (await page.evaluate(() => window.scrollY));
         await page.screenshot({ path: file, fullPage: true, clip: { x: box.x, y: top, width: box.width, height: Math.min(box.height, 900) } });

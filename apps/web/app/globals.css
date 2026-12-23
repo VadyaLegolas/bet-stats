@@ -547,7 +547,9 @@ tbody th { color: var(--color-text); font-weight: 600; font-size: 1rem; vertical
   padding: var(--space-4) var(--space-6);
   min-width: 0;
 }
-.evidence-card h4, .evidence-card p { margin-block: 0 var(--space-2); }
+.evidence-card h3, .evidence-card h4, .evidence-card p { margin-block: 0 var(--space-2); }
+/* Карточка выглядит одинаково при любом уровне заголовка. */
+.evidence-card h3 { font: inherit; font-weight: bold; }
 .evidence-card dl > div { display: grid; grid-template-columns: minmax(7rem, 0.7fr) minmax(0, 1.3fr); gap: var(--space-2); }
 .evidence-card dd { margin: 0; overflow-wrap: anywhere; }
 .evidence-denominator { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--color-accent); }

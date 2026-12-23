@@ -451,3 +451,45 @@ test("a source label that looks like a script is inert text", async ({ page }) =
   expect(await page.evaluate(() => "__scannerStubInjected" in window)).toBe(false);
   expect(dialogs).toEqual([]);
 });
+
+for (const width of [360, 1280]) {
+  test(`the STS button fills empty markets and saves nothing at ${width} px`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await useScenario(request, "sts-odds");
+    const saves: string[] = [];
+    page.on("request", (sent) => { if (/\/internal-api\/fixtures\/[^/]+\/(odds|value)$/.test(sent.url())) saves.push(sent.url()); });
+    await openScanner(page);
+    await page.getByText("Быстрый ввод коэффициентов", { exact: true }).click();
+    const match = (name: string) => page.getByRole("group", { name });
+    const source = page.getByLabel("Букмекер или источник");
+    const button = page.getByRole("button", { name: "Загрузить коэффициенты STS" });
+    const villa = match("Aston Villa FC — Leeds United FC");
+    const everton = match("Everton FC — Sunderland AFC");
+    const hull = match("Hull City AFC — Liverpool FC");
+
+    await source.fill("Другой");
+    await button.click();
+    await expect(page.getByText("В поле источника указан «Другой».", { exact: false })).toBeVisible();
+    await expect(villa.getByLabel("П1")).toHaveValue("");
+
+    await source.fill("");
+    await everton.getByLabel("П1").fill("1.99");
+    await button.click();
+    // The first press also waits for `next dev` to compile the route.
+    await expect(page.getByText("Заполнено матчей: 1 из 3.", { exact: false })).toBeVisible({ timeout: 60_000 });
+    await expect(source).toHaveValue("STS");
+    for (const [label, value] of [["П1", "2.25"], ["Ничья", "3.25"], ["П2", "3.20"], ["Больше", "1.90"], ["Меньше", "1.90"], ["Да", "1.72"], ["Нет", "2.10"]] as const) {
+      await expect(villa.getByLabel(label)).toHaveValue(value);
+    }
+    await expect(everton.getByLabel("П1")).toHaveValue("1.99");
+    await expect(everton.getByLabel("П2")).toHaveValue("");
+    await expect(everton.getByRole("status")).toHaveText("Введённые вами коэффициенты не изменены. Не для всех рынков есть свежая цена STS.");
+    await expect(hull.getByRole("status")).toHaveText("У STS не нашлось свежих коэффициентов на этот матч.");
+    expect(saves).toEqual([]);
+
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(1);
+    expect(await violations(page)).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath(`sts-${width}.png`), fullPage: true });
+  });
+}

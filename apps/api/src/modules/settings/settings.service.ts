@@ -41,6 +41,7 @@ export class SettingsService implements OnModuleDestroy {
           footballData: present("FOOTBALL_DATA_API_TOKEN"),
           apiFootball: present("API_FOOTBALL_API_KEY"),
           openRouter: present("OPENROUTER_API_KEY"),
+          propLine: present("PROPLINE_API_KEY"),
           telegram: readTelegramConfig(process.env) !== undefined,
         },
         backupsConfigured: backups.enabled && Boolean(backups.dir),

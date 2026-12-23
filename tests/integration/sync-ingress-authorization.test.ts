@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { NextRequest } from "../../apps/web/node_modules/next/server.js";
 import { POST as postResultsSync } from "../../apps/web/app/internal-api/fixtures/results-sync/route.js";
+import { POST as postStsOdds } from "../../apps/web/app/internal-api/fixtures/sts-odds/route.js";
 import { POST as postFixturesSync } from "../../apps/web/app/internal-api/fixtures/sync/route.js";
 
 // Real gateway process -> real web proxy handlers -> stub API. Every request the stub API receives with the operator
@@ -15,6 +16,7 @@ const serverPath = resolve(import.meta.dirname, "../../infra/operator-gateway/se
 const routes = new Map([
   ["/internal-api/fixtures/sync", postFixturesSync],
   ["/internal-api/fixtures/results-sync", postResultsSync],
+  ["/internal-api/fixtures/sts-odds", postStsOdds],
 ]);
 const authorization = `Basic ${Buffer.from("operator:test-password").toString("base64")}`;
 const syncRuns: string[] = [];

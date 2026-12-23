@@ -49,6 +49,7 @@ export default defineConfig({
       env: {
         NEXT_DIST_DIR: ".next-scanner",
         API_ORIGIN: STUB_ORIGIN,
+        OPERATOR_CREDENTIAL: "scanner-stub-credential",
         ELIGIBILITY_REGION: "PL",
         ELIGIBILITY_AGE_ACKNOWLEDGED: "true",
         ELIGIBILITY_CHECKED_AT: new Date().toISOString(),

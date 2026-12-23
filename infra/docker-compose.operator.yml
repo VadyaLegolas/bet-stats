@@ -69,6 +69,8 @@ services:
       FOOTBALL_DATA_API_TOKEN: ${FOOTBALL_DATA_API_TOKEN}
       # Optional: an empty value means no API-Football data.
       API_FOOTBALL_API_KEY: ${API_FOOTBALL_API_KEY:-}
+      # Optional: an empty value means the STS odds button answers that no key is set.
+      PROPLINE_API_KEY: ${PROPLINE_API_KEY:-}
       ELIGIBILITY_ALLOWED_REGIONS: ${ELIGIBILITY_ALLOWED_REGIONS:-}
       REDIS_URL: redis://redis:6379
       OPERATOR_CREDENTIAL: ${OPERATOR_CREDENTIAL}

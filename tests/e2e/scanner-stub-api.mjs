@@ -7,6 +7,8 @@
 //   GET  /__health                    -> 200
 //   POST /__scenario {"name": "..."}  -> switches the active scenario (400 for an unknown name)
 //   GET  /value/scanner               -> the active scenario
+//   GET  /fixtures                    -> three coming matches, only in the "sts-odds" scenario
+//   POST /internal/sts-odds           -> STS prices for two of them, only with the operator credential
 import { createServer } from "node:http";
 
 const PORT = Number(process.env.SCANNER_STUB_PORT ?? 3251);
@@ -120,12 +122,22 @@ const SCENARIOS = {
     status: 200,
     body: response({ items: ITEMS.slice(0, 4), truncated: true, totalCandidates: 250, checkedCount: 250, outcomeCounts: { VALUE_CANDIDATE: 250 } }),
   },
+  "sts-odds": { status: 200, body: response({ items: [] }) },
   unavailable: { status: 503, body: { code: "SCANNER_READ_FAILED" } },
   // AVAILABLE with no item contradicts the contract: the page must fail closed.
   "invalid-shape": { status: 200, body: { ...response({ items: [] }), state: "AVAILABLE" } },
 };
 
 let active = "available";
+
+const comingMatch = (id, home, away) => ({
+  id, status: "SCHEDULED", kickoff: new Date(Date.now() + 86_400_000).toISOString(), competition: { name: "Премьер-лига" }, teams: { home: { name: home }, away: { name: away } }, forecast: {},
+});
+const STS_ITEMS = [
+  { fixtureId: "sts-1", status: "FOUND", odds: { HOME: "2.25", DRAW: "3.25", AWAY: "3.20", OVER_2_5: "1.90", UNDER_2_5: "1.90", YES: "1.72", NO: "2.10" } },
+  { fixtureId: "sts-2", status: "FOUND", odds: { HOME: "1.85", DRAW: "3.30", AWAY: "4.50" } },
+  { fixtureId: "sts-3", status: "NOT_FOUND", odds: {} },
+];
 
 function send(reply, status, body) {
   reply.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -136,6 +148,12 @@ createServer((request, reply) => {
   const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
   if (request.method === "GET" && path === "/__health") return send(reply, 200, { ok: true });
   if (request.method === "GET" && path === "/value/scanner") return send(reply, SCENARIOS[active].status, SCENARIOS[active].body);
+  if (active === "sts-odds" && request.method === "GET" && path === "/fixtures") {
+    return send(reply, 200, { items: [comingMatch("sts-1", "Aston Villa FC", "Leeds United FC"), comingMatch("sts-2", "Everton FC", "Sunderland AFC"), comingMatch("sts-3", "Hull City AFC", "Liverpool FC")] });
+  }
+  if (active === "sts-odds" && request.method === "POST" && path === "/internal/sts-odds") {
+    return request.headers["x-operator-credential"] === "scanner-stub-credential" ? send(reply, 200, { items: STS_ITEMS }) : send(reply, 404, { message: "Not found" });
+  }
   if (request.method === "POST" && path === "/__scenario") {
     let raw = "";
     request.setEncoding("utf8");

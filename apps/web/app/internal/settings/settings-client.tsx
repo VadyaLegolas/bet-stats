@@ -88,6 +88,7 @@ const KEY_ROWS = [
   ["footballData", "football-data.org", "расписание и результаты"],
   ["apiFootball", "API-Football", "дополнительные данные, необязательно"],
   ["openRouter", "OpenRouter", "ИИ-разбор"],
+  ["propLine", "PropLine", "коэффициенты STS в сканере, необязательно"],
   ["telegram", "Telegram-бот", "сообщения и команды"],
 ] as const;
 

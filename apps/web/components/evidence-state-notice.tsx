@@ -14,7 +14,7 @@ export function EvidenceStateNotice({ state, freshness, limitationReason }: Evid
     return <p role="alert">Исторические доказательства не удалось загрузить для этой точки отсчёта. Более новые данные не подставлялись. Попробуйте снова.</p>;
   }
   return (
-    <div aria-label="Статус доказательств">
+    <div role="group" aria-label="Статус доказательств">
       {freshness === "STALE" && <p>Исторические доказательства неактуальны для этой точки отсчёта. Времена источников остаются видимыми ниже.</p>}
       {limitationReason && <p>{evidenceLimitationLabel(limitationReason)}</p>}
     </div>

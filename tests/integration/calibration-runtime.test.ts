@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPrismaClient, type PrismaClient } from "@bet-stats/database";
 import { forecastConfigHashFor } from "@bet-stats/domain";
 
-import { calibrationJobId, calibrationQueue } from "../../workers/data-sync/src/jobs/calibration.js";
+import { calibrationIdentities, calibrationJobId, calibrationQueue } from "../../workers/data-sync/src/jobs/calibration.js";
 import { startCalibrationRuntime } from "../../workers/data-sync/src/main.js";
 import { migrateDeploy, startPostgres, type TestPostgres } from "../helpers/calibration-db.js";
 import { MS_DAY, seedMatches } from "../helpers/calibration-job-seed.js";
@@ -101,6 +101,10 @@ describe("startCalibrationRuntime without injected dependencies", () => {
       };
       const dcJob = await waitFor(() => finished(dcJobId), "the Dixon-Coles job to complete");
       const v1Job = await waitFor(() => finished(v1JobId), "the Poisson job to complete");
+      // The tick queues every model version: wait for the rest too, or the last one may still be running when the log is counted.
+      for (const identity of calibrationIdentities()) {
+        await waitFor(() => finished(calibrationJobId({ ...identity, asOf })), `the ${identity.modelVersion} job to complete`);
+      }
 
       // The callback passed the right identity: both pairs were accepted, the DC one fitted and promoted all three markets.
       const dcReceipt = dcJob.returnvalue as { identity: { modelVersion: string; configHash: string }; markets: Record<string, { actions: Array<{ type: string }>; data: { state: string } }> };

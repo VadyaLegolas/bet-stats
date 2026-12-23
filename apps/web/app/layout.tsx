@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 
+import { BackToTop } from "../components/back-to-top";
 import { QuotaCounter } from "../components/quota-counter";
 import { BrandIcon } from "../components/brand-icon";
 import { ReleaseNavigation } from "../components/release-navigation";
@@ -75,6 +76,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <p className="release-copyright">© Матчдей</p>
           </div>
         </footer>
+        <BackToTop />
       </body>
     </html>
   );

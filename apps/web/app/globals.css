@@ -444,6 +444,28 @@ tbody th { color: var(--color-text); font-weight: 600; font-size: 1rem; vertical
 :root[data-theme="dark"] .theme-toggle-icons .theme-icon-sun { opacity: 0; transform: scale(0.6) rotate(40deg); }
 :root[data-theme="dark"] .theme-toggle-icons .theme-icon-moon { opacity: 1; transform: none; }
 
+/* Кнопка «Наверх»: ниже шапки (50) и всплывающих сообщений (200). */
+.back-to-top {
+  position: fixed;
+  inset-block-end: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  inset-inline-end: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  color: var(--color-accent);
+}
+.back-to-top:hover:not(:disabled) { background: var(--color-accent-soft); border-color: var(--color-accent); }
+@media print { .back-to-top { display: none; } }
+
 .release-main {
   min-height: 70vh;
   padding-block: var(--space-12) var(--space-16);

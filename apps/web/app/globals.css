@@ -1831,6 +1831,7 @@ tbody th { color: var(--color-text); font-weight: 600; font-size: 1rem; vertical
 .scanner-facts dd { margin: 0; font-size: 16px; font-weight: 400; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .scanner-facts dd.scanner-key { font-family: var(--font-heading); font-size: 20px; font-weight: 600; line-height: 1.2; }
 .scanner-note { margin: 0; font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--color-text-secondary); }
+.scanner-row > .state-notice { margin-block: 0; }
 .scanner-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; }
 .scanner-links a { display: inline-flex; align-items: center; min-height: 44px; }
 .scanner-detail > dl { margin-block-start: var(--space-3); }
@@ -1862,7 +1863,7 @@ details.scanner-stale[open] > summary { margin-block-end: var(--space-4); }
 
 @media (min-width: 768px) {
   .scanner-row { grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr); }
-  .scanner-row > .scanner-note, .scanner-row > .scanner-detail, .scanner-row > .scanner-links { grid-column: 1 / -1; }
+  .scanner-row > .scanner-note, .scanner-row > .state-notice, .scanner-row > .scanner-detail, .scanner-row > .scanner-links { grid-column: 1 / -1; }
 }
 
 @media (forced-colors: active) {

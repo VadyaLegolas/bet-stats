@@ -406,6 +406,19 @@ for (const scenario of ["available-edge-descending", "available-edge-ascending"]
   });
 }
 
+for (const width of [360, 768, 1280]) {
+  test(`the large-disagreement warning spans the whole row at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openScanner(page);
+    const row = page.locator("#receipt-stub-receipt-3");
+    const warning = row.getByText("Модель расходится с букмекером на 10 процентных пунктов или больше.");
+    await expect(warning).toBeVisible();
+    const [rowBox, warningBox] = [(await row.boundingBox())!, (await warning.boundingBox())!];
+    expect(Math.abs(warningBox.x - rowBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(warningBox.width - rowBox.width)).toBeLessThanOrEqual(1);
+  });
+}
+
 test("a source label that looks like a script is inert text", async ({ page }) => {
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.dismiss(); });

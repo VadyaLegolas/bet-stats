@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { latestForecastId, readRow, saveRow } from "./quick-odds-model";
+import { fillRow, latestForecastId, loadSts, readRow, saveRow } from "./quick-odds-model";
 
 describe("readRow", () => {
   it("takes only fully filled markets and canonicalizes the odds", () => {
@@ -46,5 +46,34 @@ describe("saveRow", () => {
   it("reports the server code of a refusal", async () => {
     const fetchImpl = async (url: string) => (url.endsWith("/forecasts") ? reply([{ id: "f1", cutoff: "x" }]) : reply({ code: "FIXTURE_STARTED" }, 409));
     expect(await saveRow(fetchImpl as unknown as typeof fetch, "a", "book", books)).toEqual({ ok: false, code: "FIXTURE_STARTED" });
+  });
+});
+
+describe("fillRow", () => {
+  const odds = { HOME: "2.25", DRAW: "3.25", AWAY: "3.20", OVER_2_5: "1.90", UNDER_2_5: "1.90" };
+  it("fills empty markets and leaves an absent one empty", () => {
+    const row = fillRow({}, {}, odds);
+    expect(row).toMatchObject({ filled: 2, kept: 0, fields: { ...odds, YES: "", NO: "" } });
+    expect(readRow(row.fields).books).toHaveLength(2);
+  });
+  it("keeps a market with any typed value whole", () => {
+    expect(fillRow({ HOME: "2.5" }, {}, odds)).toMatchObject({ filled: 1, kept: 1, fields: { HOME: "2.5", OVER_2_5: "1.90" } });
+    expect(fillRow({ HOME: "2.5" }, {}, odds).fields.DRAW).toBeUndefined();
+  });
+  it("refreshes loaded prices, removes withdrawn ones and keeps an edited one", () => {
+    const first = fillRow({}, {}, odds);
+    expect(fillRow(first.fields, first.loaded, { ...odds, HOME: "2.30" }).fields.HOME).toBe("2.30");
+    expect(fillRow(first.fields, first.loaded, {}).fields).toMatchObject({ HOME: "", OVER_2_5: "" });
+    expect(fillRow({ ...first.fields, HOME: "2.40" }, first.loaded, { ...odds, HOME: "2.30" }).fields.HOME).toBe("2.40");
+  });
+});
+
+describe("loadSts", () => {
+  const answer = (body: unknown, status: number) => loadSts((async () => new Response(JSON.stringify(body), { status })) as typeof fetch);
+  it("returns the items or a message for the operator", async () => {
+    expect(await answer({ items: [] }, 200)).toEqual({ items: [] });
+    expect(await answer({ code: "NOT_CONFIGURED" }, 503)).toEqual({ error: expect.stringContaining("PROPLINE_API_KEY") });
+    expect(await answer({ message: "Not found" }, 404)).toEqual({ error: expect.stringContaining("Не удалось") });
+    expect(await loadSts((async () => { throw new Error("offline"); }) as typeof fetch)).toEqual({ error: expect.stringContaining("Не удалось") });
   });
 });

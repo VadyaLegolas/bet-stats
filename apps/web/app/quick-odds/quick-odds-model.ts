@@ -70,3 +70,47 @@ export async function saveRow(fetchImpl: typeof fetch, fixtureId: string, source
     return { ok: false, code: error instanceof Error ? error.message : "REQUEST_FAILED" };
   }
 }
+
+export const STS_SOURCE = "STS";
+export type StsItem = Readonly<{ fixtureId: string; status: "FOUND" | "NOT_FOUND" | "FAILED"; odds: RowFields }>;
+
+const STS_FAILED = "Не удалось загрузить коэффициенты STS. Попробуйте ещё раз.";
+const STS_ERRORS: Readonly<Record<string, string>> = {
+  NOT_CONFIGURED: "Не задан ключ PropLine: впишите PROPLINE_API_KEY в файл .env и перезапустите приложение.",
+  KEY_REJECTED: "PropLine не принял ключ: проверьте PROPLINE_API_KEY в файле .env.",
+  RATE_LIMITED: "Лимит запросов PropLine исчерпан. Попробуйте позже.",
+  BUDGET_EXHAUSTED: "Дневной лимит загрузок исчерпан. Он обновится в 00:00 UTC.",
+};
+
+/** Asks for the STS prices of the coming matches; a failure is a ready message for the operator. */
+export async function loadSts(fetchImpl: typeof fetch): Promise<Readonly<{ items: readonly StsItem[] }> | Readonly<{ error: string }>> {
+  try {
+    const response = await fetchImpl("/internal-api/fixtures/sts-odds", { method: "POST", cache: "no-store" });
+    const payload = await response.json() as { items?: readonly StsItem[]; code?: string };
+    if (response.ok && Array.isArray(payload.items)) return { items: payload.items };
+    return { error: STS_ERRORS[payload.code ?? ""] ?? STS_FAILED };
+  } catch {
+    return { error: STS_FAILED };
+  }
+}
+
+/** Fills whole markets only. A market the operator typed into is kept; one still holding the last loaded prices is refreshed. */
+export function fillRow(fields: RowFields, lastLoaded: RowFields, odds: RowFields): Readonly<{ fields: RowFields; loaded: RowFields; filled: number; kept: number }> {
+  const next: Record<string, string> = { ...fields };
+  const loaded: Record<string, string> = {};
+  let filled = 0;
+  let kept = 0;
+  for (const { fields: selections } of QUICK_MARKETS) {
+    const names = selections.map(([selection]) => selection);
+    const untouched = names.every((name) => !fields[name]?.trim()) || names.every((name) => fields[name] === lastLoaded[name]);
+    const offered = names.every((name) => odds[name]);
+    if (!untouched) {
+      if (offered) kept += 1;
+      continue;
+    }
+    // A price that is no longer offered must not stay in the form as if it were current.
+    for (const name of names) next[name] = loaded[name] = offered ? odds[name]! : "";
+    if (offered) filled += 1;
+  }
+  return { fields: next, loaded, filled, kept };
+}

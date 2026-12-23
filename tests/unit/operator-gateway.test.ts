@@ -31,6 +31,7 @@ describe("operator gateway security", () => {
     "/internal-api/fixtures/sync",
     "/internal-api/fixtures/sync/",
     "/internal-api/fixtures/results-sync",
+    "/internal-api/fixtures/sts-odds",
     "/internal/reconciliation",
     "/internal-api/reconciliation",
     "/internal-api/reconciliation/case-1/approve",

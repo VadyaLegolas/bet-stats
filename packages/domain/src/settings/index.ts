@@ -25,7 +25,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 export type SettingsResponse = Readonly<{
   settings: readonly SettingView[];
   /** Presence only: a key itself never leaves the server. */
-  keys: Readonly<{ footballData: boolean; apiFootball: boolean; openRouter: boolean; telegram: boolean }>;
+  keys: Readonly<{ footballData: boolean; apiFootball: boolean; openRouter: boolean; propLine: boolean; telegram: boolean }>;
   backupsConfigured: boolean;
   /** False while the past seasons of the experimental model have not been downloaded. */
   strengthHistoryReady: boolean;

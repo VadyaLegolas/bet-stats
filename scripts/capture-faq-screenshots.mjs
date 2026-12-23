@@ -19,6 +19,13 @@ const TEAM_ID = process.env.FAQ_CAPTURE_TEAM ?? "cmv9oe2yk0021sogjbith744v";
 const EVIDENCE_AS_OF = process.env.FAQ_CAPTURE_AS_OF ?? "2026-12-14T19:45:00.000Z";
 // Operator pages (operations, journal, AI review, bets) are opened through the operator gateway with Basic auth.
 const GATEWAY = process.env.FAQ_CAPTURE_GATEWAY ?? "http://127.0.0.1:8080";
+// Read by the odds form shot only, for the ids of the coming matches.
+const API = process.env.FAQ_CAPTURE_API ?? "http://127.0.0.1:3001";
+const DEMO_ODDS = [
+  { HOME: "2.10", DRAW: "3.40", AWAY: "3.20", OVER_2_5: "1.80", UNDER_2_5: "2.00", YES: "1.70", NO: "2.10" },
+  { HOME: "2.50", DRAW: "3.30", AWAY: "2.70", OVER_2_5: "1.90", UNDER_2_5: "1.90" },
+  { HOME: "1.60", DRAW: "4.00", AWAY: "5.00", OVER_2_5: "1.70", UNDER_2_5: "2.10", YES: "1.80", NO: "1.95" },
+];
 const OPERATIONS_QUERY = "?page=1&pageSize=25&windowHours=24";
 // Pages that list the operator's own records. They are captured only when FAQ_CAPTURE_DEMO=1 says the stack runs on
 // a disposable database with demo records, so no real bet, trade or saved review is ever published.
@@ -159,9 +166,14 @@ async function main() {
         // FILL ONLY, as with the match page form. The list is long, so only its first matches are in the picture.
         const panel = page.locator("details", { has: page.getByText("Быстрый ввод коэффициентов") });
         await panel.locator("summary").first().click();
-        await panel.locator("#quick-source").fill("Букмекер (пример)");
-        const inputs = panel.locator("fieldset").first().locator("input");
-        for (const [index, value] of ["2.1", "3.4", "3.2"].entries()) await inputs.nth(index).fill(value);
+        // The load button is pressed against made-up prices: no key, no PropLine request, no real STS price in the picture.
+        await page.route("**/internal-api/fixtures/sts-odds", async (route) => {
+          const list = await fetch(`${API}/fixtures?from=${new Date().toISOString()}&to=${new Date(Date.now() + 8 * 86_400_000).toISOString()}`);
+          const { items } = await list.json();
+          await route.fulfill({ json: { items: items.map(({ id }, index) => ({ fixtureId: id, status: "FOUND", odds: DEMO_ODDS[index % DEMO_ODDS.length] })) } });
+        });
+        await panel.getByRole("button", { name: "Загрузить коэффициенты STS" }).click();
+        await panel.getByText(/Заполнено матчей: [1-9]/).waitFor();
         await page.addStyleTag({ content: "header, nav { position: static !important; } .back-to-top { display: none !important; }" });
         const box = await panel.boundingBox();
         const top = box.y + (await page.evaluate(() => window.scrollY));

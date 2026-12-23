@@ -54,7 +54,11 @@ test("validates evidence, records approve, manual link, create and correction ac
 });
 
 test("preserves input and focuses reload on optimistic conflict", async ({ page }) => {
-  await page.route("**/internal-api/reconciliation**", (route) => route.request().method() === "GET" ? route.fulfill({ json: { items: [reviewCase], nextCursor: null } }) : route.fulfill({ status: 409, json: { message: "Review case changed" } }));
+  await page.route("**/internal-api/reconciliation**", (route) => {
+    if (route.request().url().endsWith("/suggestions")) return route.fallback();
+    if (route.request().method() === "GET") return route.fulfill({ json: { items: [reviewCase], nextCursor: null } });
+    return route.fulfill({ status: 409, json: { message: "Review case changed" } });
+  });
   await page.goto("/internal/reconciliation");
   await page.getByLabel("Заметка о доказательствах").fill("Reviewed against current source");
   await page.getByLabel("ID канонической сущности вручную").fill("team-manual");
@@ -66,7 +70,10 @@ test("preserves input and focuses reload on optimistic conflict", async ({ page 
 
 test("contains large escaped evidence and remains operable at mobile and desktop widths", async ({ page }) => {
   const largeCase = { ...reviewCase, provider: `<script>${"provider-text-".repeat(100)}</script>`, incomingSnapshot: { payload: `<img onerror=alert(1)>${"x".repeat(10_000)}` } };
-  await page.route("**/internal-api/reconciliation**", (route) => route.fulfill({ json: { items: [largeCase], nextCursor: null } }));
+  await page.route("**/internal-api/reconciliation**", (route) => {
+    if (route.request().url().endsWith("/suggestions")) return route.fallback();
+    return route.fulfill({ json: { items: [largeCase], nextCursor: null } });
+  });
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });

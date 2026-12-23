@@ -37,6 +37,8 @@ describe("scorecard dashboard", () => {
   it("renders human-readable Russian copy instead of raw calibration enum codes", () => {
     const markup = renderToStaticMarkup(createElement(ScorecardDashboard, { scorecard: model, candidates: { items: [{ id: "v-1", selection: "Хозяева", decimalOdds: "2.10", outcome: "UNAVAILABLE", stakeUnits: "1", profitUnits: "0", clv: { status: "UNAVAILABLE", reason: "CLOSING_OBSERVATION_MISSING", value: null } }], nextCursor: null, pageTotals: { count: 1, stakeUnits: "1", profitUnits: "0" } } }));
     expect(markup).toContain("Наблюдаемое выше прогноза");
+    expect(markup).toContain("<h3>Диапазон вероятностей 0.0–0.1</h3>");
+    expect(markup).not.toContain("<h4");
     expect(markup).toContain(`role="region" aria-label="Реестр кандидатов — таблица" tabindex="0"`);
     expect(markup).toContain("выборка когорты меньше минимума");
     expect(markup).toContain("нет наблюдения коэффициента закрытия");

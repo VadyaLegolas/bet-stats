@@ -21,6 +21,8 @@ type ResponsiveEvidenceProps<Row> = Readonly<{
   action?: (row: Row) => ReactNode;
   /** Необязательная отметка текущей строки (главная линия): aria-current и data-current на строке и карточке, details карточки открыт. Без пропа разметка не меняется. */
   rowCurrent?: (row: Row) => boolean;
+  /** Уровень заголовка карточки: на один ниже заголовка раздела, в котором стоит таблица. */
+  headingLevel?: 3 | 4;
 }>;
 
 export function ResponsiveEvidence<Row>({
@@ -37,7 +39,9 @@ export function ResponsiveEvidence<Row>({
   freshness,
   action,
   rowCurrent,
+  headingLevel = 4,
 }: ResponsiveEvidenceProps<Row>) {
+  const CardHeading = `h${headingLevel}` as const;
   const currentAttributes = (row: Row) => (rowCurrent?.(row) ? ({ "aria-current": "true", "data-current": "true" } as const) : {});
   return (
     <div className="responsive-evidence" data-evidence-projection={projectionId}>
@@ -56,7 +60,7 @@ export function ResponsiveEvidence<Row>({
           const warningNode = warning?.(row);
           return (
           <article className="evidence-card" key={rowKey(row)} {...currentAttributes(row)}>
-            <h4>{conclusion(row)}</h4>
+            <CardHeading>{conclusion(row)}</CardHeading>
             <p className="evidence-denominator">{denominator(row)}</p>
             {warningNode != null && warningNode !== false && <p>{warningNode}</p>}
             {freshness && <p>{freshness(row)}</p>}

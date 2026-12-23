@@ -22,7 +22,7 @@ export function ForecastWhy({ receipt }: { receipt: unknown }) {
   return <details className="well" open>
     <summary>Почему такой прогноз</summary>
     <p>Модель начинает со средних голов хозяев и гостей и меняет их по факторам. Плюс увеличивает ожидаемые голы команды, минус уменьшает.</p>
-    <div className="scroll-x">
+    <div className="scroll-x" role="region" aria-label="Почему такой прогноз — таблица факторов" tabIndex={0}>
       <table className="market-table">
         <thead><tr><th scope="col">Фактор</th><th scope="col">Хозяева</th><th scope="col">Гости</th></tr></thead>
         <tbody>{FACTORS.map(([key, label]) => <tr key={key}><th scope="row">{label}</th><td>{signed(home.components[key]?.applied ?? 0)}</td><td>{signed(away.components[key]?.applied ?? 0)}</td></tr>)}</tbody>

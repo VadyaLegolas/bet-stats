@@ -35,12 +35,13 @@ const DAY_MS = 86_400_000;
 const WARNING = "Это оценка модели, а не совет и не гарантия. Букмекерские коэффициенты на прошлых сезонах были точнее.";
 const DAY_BUTTONS = [[{ text: "Все матчи: 1 день", callback_data: "d:1" }, { text: "3 дня", callback_data: "d:3" }, { text: "7 дней", callback_data: "d:7" }]];
 
-/** Telegram refuses a message over 4096 characters; the cut falls between blocks. */
-export function splitMessage(text: string, limit = 4000): string[] {
+/** Telegram refuses a message over 4096 characters; the cut falls between blocks, or between lines of a longer block. */
+export function splitMessage(text: string, limit = 4000, separator = "\n\n"): string[] {
   const parts: string[] = [];
-  for (const block of text.split("\n\n")) {
+  for (const block of text.split(separator)) {
     const last = parts.at(-1);
-    if (last !== undefined && last.length + block.length + 2 <= limit) parts[parts.length - 1] = `${last}\n\n${block}`;
+    if (last !== undefined && last.length + block.length + separator.length <= limit) parts[parts.length - 1] = `${last}${separator}${block}`;
+    else if (block.length > limit && separator === "\n\n") parts.push(...splitMessage(block, limit, "\n"));
     else parts.push(block.slice(0, limit));
   }
   return parts;
@@ -152,7 +153,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate, context: BotC
   const acted = await actions?.handle({ ...(data === undefined ? {} : { data }), text: update.message?.text?.trim() ?? "" });
   if (acted) return acted;
   const writes = (reply: TelegramReply, ...more: { text: string; callback_data: string }[][]): TelegramReply => actions ? { ...reply, keyboard: [...more, ...reply.keyboard ?? []] } : reply;
-  if (data === "m:scanner") return scannerSection(api, context.timeZone);
+  if (data === "m:scanner") return writes(await scannerSection(api, context.timeZone), [{ text: "📥 Коэффициенты STS", callback_data: "sts" }]);
   if (data === "m:results") return resultsSection(api, context.now?.() ?? new Date());
   if (data === "m:method") return methodologySection();
   if (data === "m:faq") return faqSection();
@@ -175,7 +176,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate, context: BotC
     const match = matches.find((entry) => entry.fixtureId === data.slice(2));
     if (!match) return { text: "Этот матч уже начался или убран из расписания.", keyboard: [[MENU_BUTTON]] };
     const page = forecastOf(match, context.timeZone);
-    return writes({ text: `${page}\n\n${await experimentalBlock(api, match.fixtureId)}\n\n${marketBlock(match, context.timeZone)}\n\n${await matchExtras(api, match.fixtureId, context.timeZone)}`, keyboard: [[{ text: "⬅️ Матчи", callback_data: "m:list" }, MENU_BUTTON]] }, [{ text: "✏️ Ввести коэффициенты", callback_data: `o:${match.fixtureId}` }]);
+    return writes({ text: `${page}\n\n${await experimentalBlock(api, match.fixtureId)}\n\n${marketBlock(match, context.timeZone)}\n\n${await matchExtras(api, match.fixtureId, context.timeZone)}`, keyboard: [[{ text: "⬅️ Матчи", callback_data: "m:list" }, MENU_BUTTON]] }, [{ text: "✏️ Ввести коэффициенты", callback_data: `o:${match.fixtureId}` }, { text: "📥 Цены STS", callback_data: `sts:${match.fixtureId}` }]);
   }
   if (asked !== null) return digest(Math.min(Math.max(asked, 1), MAX_DAYS), matches, context.timeZone, now, await experimentalLines(api));
   /** The forecast of a team's nearest match with the experimental one under it. */
@@ -245,9 +246,12 @@ export async function pollTelegram(input: { call: TelegramCall; context: BotCont
     for (const update of updates) {
       offset = update.update_id + 1;
       try {
+        // Answered first: Telegram refuses a late answer, and saving many matches takes longer than it waits.
+        if (update.callback_query && String(update.callback_query.message?.chat.id) === input.context.chatId) {
+          await input.call("answerCallbackQuery", { callback_query_id: update.callback_query.id }).catch(input.onError);
+        }
         const reply = await handleTelegramUpdate(update, input.context);
         if (!reply) continue;
-        if (update.callback_query) await input.call("answerCallbackQuery", { callback_query_id: update.callback_query.id });
         if (reply.document) {
           await input.sendDocument?.(reply.document.name, reply.document.content);
           continue;

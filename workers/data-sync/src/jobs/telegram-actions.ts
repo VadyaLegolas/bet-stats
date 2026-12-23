@@ -4,9 +4,10 @@ import { randomBytes, randomUUID } from "node:crypto";
 
 import { canonicalizeDecimalOdds, parseBetCommand, parseOdds, type BetRecord } from "@bet-stats/domain";
 
-import type { TelegramReply } from "./telegram-bot.js";
+import type { TelegramReply, UpcomingMatch } from "./telegram-bot.js";
 import { createOperator } from "./telegram-operator.js";
 import { marketName, MENU_BUTTON, operatorHeaders, selectionName, type SiteApi } from "./telegram-sections.js";
+import { createStsLoader, type BookValue, type SavedBook } from "./telegram-sts.js";
 
 export interface WriteResult { readonly ok: boolean; readonly body: unknown; readonly code: string }
 /** A write to one API path, POST unless said otherwise; never throws. */
@@ -73,6 +74,7 @@ export interface Actions {
 export interface ActionDeps {
   readonly api: SiteApi; readonly write: SiteWrite; readonly download: SiteDownload;
   readonly matchTitle: (fixtureId: string) => Promise<string | null>;
+  readonly upcoming: () => Promise<readonly UpcomingMatch[]>;
   readonly timeZone: string; readonly now?: () => Date;
 }
 
@@ -86,6 +88,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   KELLY_NOT_POSITIVE: "доля Келли не больше нуля",
   ODDS_SUBMITTED_NOT_BEFORE_KICKOFF: "матч уже начался",
   NO_CONNECTION: "приложение не отвечает",
+  FORECAST_UNAVAILABLE: "прогноз матча недоступен",
 };
 
 const failed = (what: string, code: string) => reply(`Не получилось: ${what} (${REFUSALS[code] ?? code}).`);
@@ -96,28 +99,37 @@ export function createActions(deps: ActionDeps): Actions {
   // One prepared write at a time. Its token makes an older confirm button, or a second press, do nothing.
   let pending: { token: string; until: number; run: () => Promise<TelegramReply> } | null = null;
 
-  const confirm = (summary: string, run: () => Promise<TelegramReply>): TelegramReply => {
+  const confirm = (summary: string, run: () => Promise<TelegramReply>, label = "✅ Подтвердить"): TelegramReply => {
     const token = randomBytes(4).toString("hex");
     pending = { token, until: now().getTime() + EXPIRES_MS, run };
     draft = null;
-    return { text: summary, keyboard: [[button("✅ Подтвердить", `ok:${token}`), button("✖️ Отмена", "no")]] };
+    return { text: summary, keyboard: [[button(label, `ok:${token}`), button("✖️ Отмена", "no")]] };
   };
 
-  async function saveOdds(fixtureId: string, market: Market, sourceLabel: string, odds: readonly string[], oddsSnapshotId: string): Promise<TelegramReply> {
+  /** Stores one market and compares every selection with the latest forecast. */
+  async function saveBook(fixtureId: string, market: Market, sourceLabel: string, odds: readonly string[], oddsSnapshotId: string = randomUUID()): Promise<SavedBook> {
     const forecasts = await deps.api(`/fixtures/${encodeURIComponent(fixtureId)}/forecasts`) as { id: string; cutoff: string }[] | null;
     const forecast = [...forecasts ?? []].sort((left, right) => right.cutoff.localeCompare(left.cutoff))[0];
-    if (!forecast) return failed("прогноз матча недоступен, коэффициенты не сохранены", "FORECAST_UNAVAILABLE");
+    if (!forecast) return { ok: false, code: "FORECAST_UNAVAILABLE" };
     const selections = BOOKS[market].map((selection, index) => ({ selection, decimalOdds: odds[index]! }));
     const saved = await deps.write(`/fixtures/${encodeURIComponent(fixtureId)}/odds`, { oddsSnapshotId, market, sourceLabel, capturedAt: now().toISOString(), selections });
-    if (!saved.ok) return failed("коэффициенты не сохранены", saved.code);
-    const lines: string[] = [];
+    if (!saved.ok) return { ok: false, code: saved.code };
+    const values: BookValue[] = [];
     for (const { selection } of selections) {
       const value = await deps.write("/value-receipts", { fixtureId, forecastSnapshotId: forecast.id, oddsSnapshotId, market, selection });
       const body = value.body as { outcome?: string; edge?: string | null } | null;
-      const verdict = !value.ok ? `расчёт не получился (${value.code})` : body?.outcome === "VALUE_CANDIDATE" ? "кандидат value" : body?.outcome === "NO_VALUE" ? "не кандидат" : "мало данных";
-      const edge = body?.edge ? `, перевес ${(Number(body.edge) * 100).toFixed(1)} п.п.` : "";
-      lines.push(`${selectionName(selection)}: ${verdict}${edge}`);
+      values.push({ selection: selectionName(selection), ok: value.ok, code: value.code, outcome: body?.outcome, edge: body?.edge ?? null });
     }
+    return { ok: true, values };
+  }
+
+  async function saveOdds(fixtureId: string, market: Market, sourceLabel: string, odds: readonly string[], oddsSnapshotId: string): Promise<TelegramReply> {
+    const saved = await saveBook(fixtureId, market, sourceLabel, odds, oddsSnapshotId);
+    if (!saved.ok) return failed("коэффициенты не сохранены", saved.code);
+    const lines = saved.values.map((value) => {
+      const verdict = !value.ok ? `расчёт не получился (${value.code})` : value.outcome === "VALUE_CANDIDATE" ? "кандидат value" : value.outcome === "NO_VALUE" ? "не кандидат" : "мало данных";
+      return `${value.selection}: ${verdict}${value.edge ? `, перевес ${(Number(value.edge) * 100).toFixed(1)} п.п.` : ""}`;
+    });
     return reply(["Коэффициенты сохранены.", ...lines, "", "Кандидат — это расхождение модели с ценой, а не совет."].join("\n"), [button("⬅️ Матч", `g:${fixtureId}`)]);
   }
 
@@ -186,6 +198,14 @@ export function createActions(deps: ActionDeps): Actions {
 
   const operator = createOperator({ api: deps.api, write: deps.write, get timeZone() { return deps.timeZone; }, now, confirm });
 
+  const loadSts = createStsLoader({
+    write: deps.write, get timeZone() { return deps.timeZone; }, upcoming: deps.upcoming, confirm,
+    saveBook: async (...book) => {
+      const saved = await saveBook(...book);
+      return saved.ok ? saved : { ok: false, code: REFUSALS[saved.code] ?? saved.code };
+    },
+  });
+
   async function press(data: string): Promise<TelegramReply | null> {
     const [kind, first = "", second = ""] = data.split(":");
     if (kind === "no") {
@@ -212,6 +232,7 @@ export function createActions(deps: ActionDeps): Actions {
       draft = { kind: "odds", fixtureId: first, title, market: second as Market };
       return reply(`${title}\nПришлите одним сообщением букмекера и коэффициенты (${BOOKS[second as Market].map(selectionName).join(" / ")}), например: bet365 ${BOOKS[second as Market].length === 3 ? "2.45 3.50 3.10" : "1.90 1.90"}`, [button("✖️ Отмена", "no")]);
     }
+    if (kind === "sts") return loadSts(first || undefined);
     if (kind === "badd") {
       draft = { kind: "bet", id: randomUUID(), action: "create" };
       return reply("Пришлите: коэффициент сумма описание, например: 2.45 50 Aston Villa победа. Дату можно поставить первой: 2026-12-20.", [button("✖️ Отмена", "no")]);

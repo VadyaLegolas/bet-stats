@@ -24,6 +24,10 @@ test("renders escaped evidence and keeps review absent from public navigation", 
   await page.goto("/internal/reconciliation");
   await expect(page.getByRole("heading", { name: "Очередь проверки неоднозначных случаев" })).toBeVisible();
   await expect(page.getByText("provider <script>alert(1)</script>")).toBeVisible();
+  await page.getByText("Исходный снимок поставщика").click();
+  const snapshot = page.getByRole("region", { name: "Исходный снимок поставщика — случай external-1" });
+  await snapshot.focus();
+  await expect(snapshot).toBeFocused();
   expect(await page.locator("script").allTextContents()).not.toContain("alert(1)");
   await page.goto("/");
   await expect(page.getByRole("navigation")).not.toContainText("Review");

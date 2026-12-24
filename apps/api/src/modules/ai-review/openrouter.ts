@@ -14,8 +14,8 @@ export interface FreeModel {
 export type ChatMessage = Readonly<{ role: "system" | "user"; content: string }>;
 
 export class OpenRouterError extends Error {
-  constructor(readonly code: "MODELS_UNAVAILABLE" | "RATE_LIMITED" | "KEY_REJECTED" | "MODEL_FAILED" | "TIMEOUT") {
-    super(code);
+  constructor(readonly code: "MODELS_UNAVAILABLE" | "RATE_LIMITED" | "KEY_REJECTED" | "MODEL_FAILED" | "TIMEOUT" | "NETWORK_ERROR" | "PROVIDER_UNAVAILABLE" | "MODEL_UNAVAILABLE" | "EMPTY_RESPONSE", readonly status?: number) {
+    super(status === undefined ? code : `${code} (HTTP ${status})`);
   }
 }
 
@@ -45,7 +45,7 @@ export async function fetchFreeModels(fetchImpl: typeof fetch): Promise<readonly
 
 export async function completeChat(input: { fetchImpl: typeof fetch; apiKey: string; model: string; messages: readonly ChatMessage[] }): Promise<string> {
   let response: Response;
-  let body: { choices?: readonly { message?: { content?: unknown } }[]; error?: { code?: unknown } };
+  let body: { choices?: readonly { message?: { content?: unknown } }[]; error?: { code?: unknown } } | null;
   try {
     response = await input.fetchImpl(`${BASE_URL}/chat/completions`, {
       method: "POST",
@@ -56,13 +56,16 @@ export async function completeChat(input: { fetchImpl: typeof fetch; apiKey: str
     });
     body = (await response.json().catch(() => ({}))) as typeof body;
   } catch (error) {
-    throw new OpenRouterError(error instanceof Error && error.name === "TimeoutError" ? "TIMEOUT" : "MODEL_FAILED");
+    throw new OpenRouterError(error instanceof Error && error.name === "TimeoutError" ? "TIMEOUT" : "NETWORK_ERROR");
   }
   // OpenRouter also reports provider failures as 200 with an `error` object.
-  const status = typeof body.error?.code === "number" ? body.error.code : response.status;
-  if (status === 429) throw new OpenRouterError("RATE_LIMITED");
-  if (status === 401 || status === 403) throw new OpenRouterError("KEY_REJECTED");
-  const content = body.choices?.[0]?.message?.content;
-  if (!response.ok || typeof content !== "string" || content === "") throw new OpenRouterError("MODEL_FAILED");
+  const status = typeof body?.error?.code === "number" ? body.error.code : response.status;
+  if (status === 429) throw new OpenRouterError("RATE_LIMITED", status);
+  if (status === 401 || status === 403) throw new OpenRouterError("KEY_REJECTED", status);
+  if (status === 402 || status === 404) throw new OpenRouterError("MODEL_UNAVAILABLE", status);
+  if (status >= 500) throw new OpenRouterError("PROVIDER_UNAVAILABLE", status);
+  if (!response.ok || body?.error) throw new OpenRouterError("MODEL_FAILED", status);
+  const content = body?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || content.trim() === "") throw new OpenRouterError("EMPTY_RESPONSE", status);
   return content;
 }

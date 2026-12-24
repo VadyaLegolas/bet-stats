@@ -524,6 +524,9 @@ None yet.
 | 261205-in9 | Record the journal read without the eligibility gate as an accepted exception | 2026-12-05 | — | [261205-in9-journal-gate-exception](./quick/261205-in9-journal-gate-exception/) |
 | 261220-vt4 | CSV export, suspicious-edge warning, forecast explanation, quick odds entry | 2026-12-20 | branch feat/value-tools | [261220-vt4-value-tools](./quick/261220-vt4-value-tools/) |
 | 261220-vp2 | value-policy-v2: forecasts of the default model (forecast-config-v2) can yield VALUE_CANDIDATE again | 2026-12-20 | branch claude/nice-bartik-d12d5a | [261220-vp2-value-policy-v2](./quick/261220-vp2-value-policy-v2/) |
+| 261224-ohf | Improve OpenRouter review failure diagnostics | 2026-12-24 | — | [261224-ohf-improve-openrouter-review-failure-diagno](./quick/261224-ohf-improve-openrouter-review-failure-diagno/) |
+| 261224-or8 | Fix empty OpenRouter review responses | 2026-12-24 | — | [261224-or8-fix-empty-openrouter-review-responses](./quick/261224-or8-fix-empty-openrouter-review-responses/) |
+| 261224-pnb | Handle slow OpenRouter review responses | 2026-12-24 | — | [261224-pnb-handle-slow-openrouter-review-responses](./quick/261224-pnb-handle-slow-openrouter-review-responses/) |
 
 ### Roadmap Evolution
 

@@ -62,7 +62,7 @@ function Group({ review, kind, title, note, ...actions }: { review: ReviewItem; 
 }
 
 function Result({ review, ...actions }: { review: ReviewItem } & CardActions) {
-  if (review.status === "PENDING") return <p className="ai-panel" role="status">Модель готовит разбор. Обычно это занимает до пары минут, страница обновится сама.</p>;
+  if (review.status === "PENDING") return <p className="ai-panel" role="status">Модель готовит разбор. Бесплатные модели могут отвечать до 10 минут. Страница обновится сама.</p>;
   if (review.status === "FAILED") return <p className="state-notice tone-warning" role="alert">{errorText(review.errorCode)}</p>;
   return (
     <>
@@ -159,7 +159,7 @@ export function AiReviewClient() {
   return (
     <div className="ai">
       <h1>ИИ-разбор</h1>
-      <p className="ai-muted">Бесплатная модель просматривает расчёты за выбранные дни и объясняет варианты. Ваша история ставок ей не отправляется.</p>
+      <p className="ai-muted">Бесплатная модель просматривает расчёты за выбранные дни и объясняет варианты. Ваша история ставок ей не отправляется. Для большого разбора потребуется до четырёх запросов к модели, возможен один повтор каждого запроса.</p>
 
       {list && !list.configured && <p className="state-notice tone-warning">{errorText("NOT_CONFIGURED")}</p>}
 

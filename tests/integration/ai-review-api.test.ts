@@ -95,7 +95,7 @@ describe("AI review on PostgreSQL", () => {
 
   it.each([
     ["a rate limit", () => json({ error: { code: 429 } }, 429), "RATE_LIMITED"],
-    ["an error inside a 200", () => json({ error: { code: 502 } }), "MODEL_FAILED"],
+    ["an error inside a 200", () => json({ error: { code: 502 } }), "PROVIDER_UNAVAILABLE"],
     ["prose instead of JSON", () => json({ choices: [{ message: { content: "не знаю" } }] }), "BAD_ANSWER"],
   ])("records %s", async (_name, response, errorCode) => {
     chat = response;

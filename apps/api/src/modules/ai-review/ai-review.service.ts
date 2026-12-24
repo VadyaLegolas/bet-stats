@@ -19,7 +19,7 @@ const EXPERIMENT_FILE = resolve(import.meta.dirname, "../../../../..", ".cache/s
 const DAY_MS = 86_400_000;
 const MODELS_TTL_MS = 10 * 60_000;
 /** A request still PENDING after this long lost its process: the model call itself is capped well below. */
-const PENDING_LIMIT_MS = 7 * 60_000;
+const PENDING_LIMIT_MS = 12 * 60_000;
 const HISTORY_LIMIT = 20;
 const REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -62,7 +62,7 @@ function Group({ review, kind, title, note, ...actions }: { review: ReviewItem; 
 }
 
 function Result({ review, ...actions }: { review: ReviewItem } & CardActions) {
-  if (review.status === "PENDING") return <p className="ai-panel" role="status">Модель готовит разбор. Обычно это занимает до пары минут, страница обновится сама.</p>;
+  if (review.status === "PENDING") return <p className="ai-panel" role="status">Модель готовит разбор. Бесплатные модели могут отвечать до 10 минут. Страница обновится сама.</p>;
   if (review.status === "FAILED") return <p className="state-notice tone-warning" role="alert">{errorText(review.errorCode)}</p>;
   return (
     <>

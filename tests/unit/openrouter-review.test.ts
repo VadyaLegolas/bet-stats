@@ -39,6 +39,43 @@ describe("OpenRouter review responses", () => {
     await expect(run(async () => response)).rejects.toMatchObject({ code: "TIMEOUT" });
   });
 
+  it("assembles streamed text across network boundaries and ignores reasoning", async () => {
+    const encoder = new TextEncoder();
+    const wire = ': OPENROUTER PROCESSING\r\n\r\ndata: {"choices":[{"delta":{"reasoning":"hidden","content":"Привет "}}]}\r\n\r\ndata: {"choices":[{"delta":{"content":"мир"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n';
+    const bytes = encoder.encode(wire);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let index = 0; index < bytes.length; index += 3) controller.enqueue(bytes.slice(index, index + 3));
+        controller.close();
+      },
+    });
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      expect(JSON.parse(String(init?.body)).stream).toBe(true);
+      return new Response(stream, { headers: { "content-type": "text/event-stream" } });
+    };
+    await expect(run(fetchImpl)).resolves.toBe("Привет мир");
+  });
+
+  it("classifies errors arriving after streaming starts", async () => {
+    const fetchImpl: typeof fetch = async () => new Response(
+      'data: {"choices":[{"delta":{"content":"partial"}}]}\n\ndata: {"error":{"code":429}}\n\n',
+      { headers: { "content-type": "text/event-stream" } },
+    );
+    await expect(run(fetchImpl)).rejects.toMatchObject({ code: "RATE_LIMITED", status: 429 });
+  });
+
+  it("retries a stream cut off before its terminal event", async () => {
+    let calls = 0;
+    const fetchImpl: typeof fetch = async () => {
+      calls += 1;
+      const data = calls === 1 ? 'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n'
+        : 'data: {"choices":[{"delta":{"content":"complete"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n';
+      return new Response(data, { headers: { "content-type": "text/event-stream" } });
+    };
+    await expect(run(fetchImpl)).resolves.toBe("complete");
+    expect(calls).toBe(2);
+  });
+
   it("returns only the final text and restricts routing to free endpoints", async () => {
     const fetchImpl: typeof fetch = async (_url, init) => {
       const request = JSON.parse(String(init?.body)) as { provider: { max_price: unknown } };

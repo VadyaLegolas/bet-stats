@@ -7,18 +7,19 @@ import {
 } from "@nestjs/common";
 import { createPrismaClient, isExperimentalModelSwitchedOff, readSettingsEnv, type PrismaClient } from "@bet-stats/database";
 import {
-  buildReviewMessages, checkPrediction, completeReviewAnswer, displayTimeZone, experimentalProbability, parseReviewAnswer, parseReviewRequest, readReviewWhy, scoreReviews, selectReviewCandidates,
+  buildReviewMessages, checkPrediction, completeReviewAnswer, displayTimeZone, experimentalProbability, parseReviewRequest, readReviewWhy, scoreReviews, selectReviewCandidates,
   type ReviewAnswer, type ReviewCandidate, type ReviewCheckResponse, type ReviewExperimental, type ReviewFixture, type ReviewListResponse, type ReviewReceipt, type ReviewScore,
 } from "@bet-stats/domain";
 
 import { resolveExperimentalForecast } from "../experimental-forecast/experimental-forecast.service.js";
 import { OpenRouterError, completeChat, fetchFreeModels, type FreeModel } from "./openrouter.js";
+import { reviewBatches } from "./review-batches.js";
 
 const EXPERIMENT_FILE = resolve(import.meta.dirname, "../../../../..", ".cache/strength-forecasts/latest.json");
 const DAY_MS = 86_400_000;
 const MODELS_TTL_MS = 10 * 60_000;
 /** A request still PENDING after this long lost its process: the model call itself is capped well below. */
-const PENDING_LIMIT_MS = 5 * 60_000;
+const PENDING_LIMIT_MS = 7 * 60_000;
 const HISTORY_LIMIT = 20;
 const REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -110,7 +111,8 @@ export class AiReviewService implements OnModuleDestroy {
     const apiKey = this.apiKey;
     if (!apiKey) throw new ServiceUnavailableException({ code: "NOT_CONFIGURED" });
     const { models } = await this.freeModels();
-    if (!models.some((model) => model.id === request.model)) throw new UnprocessableEntityException({ code: "MODEL_NOT_FREE" });
+    const selectedModel = models.find((model) => model.id === request.model);
+    if (!selectedModel) throw new UnprocessableEntityException({ code: "MODEL_NOT_FREE" });
     // One review at a time: the free allowance is small.
     if (this.starting) throw new ConflictException({ code: "BUSY" });
     this.starting = true;
@@ -127,7 +129,7 @@ export class AiReviewService implements OnModuleDestroy {
         },
       });
       // Free models answer slowly and the gateway waits 10 s: the answer is stored later and the page polls for it.
-      void this.answer(row.id, apiKey, request.model, candidates);
+      void this.answer(row.id, apiKey, selectedModel, candidates);
     } catch (error) {
       throw error instanceof HttpException ? error : this.unavailable(error);
     } finally {
@@ -214,10 +216,10 @@ export class AiReviewService implements OnModuleDestroy {
     return row;
   }
 
-  private async answer(id: string, apiKey: string, model: string, candidates: readonly ReviewCandidate[]): Promise<void> {
+  private async answer(id: string, apiKey: string, model: FreeModel, candidates: readonly ReviewCandidate[]): Promise<void> {
     try {
-      const content = await completeChat({ fetchImpl: this.fetchImpl, apiKey, model, messages: buildReviewMessages(candidates) });
-      const parsed = parseReviewAnswer(content, candidates);
+      const parsed = await reviewBatches(candidates, (batch) => completeChat({ fetchImpl: this.fetchImpl, apiKey, model: model.id,
+        ...(model.maxCompletionTokens === undefined ? {} : { maxCompletionTokens: model.maxCompletionTokens }), messages: buildReviewMessages(batch) }));
       await this.prisma.aiReview.update({
         where: { id },
         data: parsed ? { status: "DONE", answer: completeReviewAnswer(parsed, candidates) as never } : { status: "FAILED", errorCode: "BAD_ANSWER" },

@@ -33,6 +33,12 @@ describe("OpenRouter review responses", () => {
       .rejects.toMatchObject({ code: "TIMEOUT" });
   });
 
+  it("preserves timeouts while reading the response body", async () => {
+    const response = json({});
+    Object.defineProperty(response, "json", { value: async () => { throw new DOMException("timeout", "TimeoutError"); } });
+    await expect(run(async () => response)).rejects.toMatchObject({ code: "TIMEOUT" });
+  });
+
   it("returns only the final text and restricts routing to free endpoints", async () => {
     const fetchImpl: typeof fetch = async (_url, init) => {
       const request = JSON.parse(String(init?.body)) as { provider: { max_price: unknown } };
@@ -40,5 +46,53 @@ describe("OpenRouter review responses", () => {
       return json({ choices: [{ message: { content: "answer", reasoning: "internal" } }] });
     };
     await expect(run(fetchImpl)).resolves.toBe("answer");
+  });
+
+  it("retries empty or truncated output once with a larger budget", async () => {
+    for (const first of [
+      { choices: [{ message: { content: null } }] },
+      { choices: [{ finish_reason: "length", message: { content: "partial" } }] },
+    ]) {
+      const requests: { max_tokens: number; reasoning?: { effort: string }; provider: unknown }[] = [];
+      const fetchImpl: typeof fetch = async (_url, init) => {
+        requests.push(JSON.parse(String(init?.body)));
+        return requests.length === 1 ? json(first) : json({ choices: [{ message: { content: "complete" } }] });
+      };
+      await expect(run(fetchImpl)).resolves.toBe("complete");
+      expect(requests.map((request) => request.reasoning?.effort)).toEqual(["low", "minimal"]);
+      expect(requests[1]!.max_tokens).toBeGreaterThan(requests[0]!.max_tokens);
+      expect(requests[1]!.provider).toEqual({ max_price: { prompt: 0, completion: 0 } });
+    }
+  });
+
+  it("retries without reasoning controls when the provider rejects them", async () => {
+    const requests: { reasoning?: unknown }[] = [];
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      requests.push(JSON.parse(String(init?.body)));
+      return requests.length === 1
+        ? json({ error: { code: 400, message: "Reasoning effort is not supported" } }, 400)
+        : json({ choices: [{ message: { content: "complete" } }] });
+    };
+    await expect(run(fetchImpl)).resolves.toBe("complete");
+    expect(requests[1]!.reasoning).toBeUndefined();
+  });
+
+  it("does not retry indefinitely when the model keeps truncating", async () => {
+    let calls = 0;
+    await expect(run(async () => {
+      calls += 1;
+      return json({ choices: [{ finish_reason: "length", message: { content: null } }] });
+    })).rejects.toMatchObject({ code: "OUTPUT_TRUNCATED" });
+    expect(calls).toBe(2);
+  });
+
+  it("respects the model's completion limit on both attempts", async () => {
+    const budgets: number[] = [];
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      budgets.push((JSON.parse(String(init?.body)) as { max_tokens: number }).max_tokens);
+      return budgets.length === 1 ? json({ choices: [] }) : json({ choices: [{ message: { content: "ok" } }] });
+    };
+    await expect(completeChat({ fetchImpl, apiKey: "secret", model: "test/model:free", messages: [], maxCompletionTokens: 4096 })).resolves.toBe("ok");
+    expect(budgets).toEqual([4096, 4096]);
   });
 });

@@ -37,6 +37,16 @@ const PRESETS: readonly Preset[] = [
 
 export type FilterSyncState = { pending: boolean; message?: string; error?: boolean };
 
+type SyncDateRange = { dateFrom: string; dateTo: string };
+
+/** Один выбранный день загружается целиком, обратный диапазон упорядочивается. */
+export const syncDateRange = (from: string, to: string): SyncDateRange | undefined => {
+  if (!from && !to) return undefined;
+  const first = from || to;
+  const last = to || from;
+  return first <= last ? { dateFrom: first, dateTo: last } : { dateFrom: last, dateTo: first };
+};
+
 type SyncResult = { league: string; status: string; fixtures: number; results?: number; reason?: string };
 
 const plural = (count: number, one: string, few: string, many: string): string => {
@@ -57,6 +67,7 @@ const formatSyncResults = (results: readonly SyncResult[]): string =>
   }).join(" · ");
 
 const describeSyncFailure = (status: number, reason: string | undefined): string => {
+  if (status === 400) return "Проверьте даты. Период загрузки не должен превышать 400 дней.";
   if (status === 503 && reason === "DETERMINISTIC_MODE") return "Синхронизация недоступна в демонстрационном режиме без базы данных.";
   if (status === 503 && reason === "DATABASE_NOT_CONFIGURED") return "Синхронизация недоступна: не настроена база данных (DATABASE_URL).";
   if (status === 503 && reason === "PROVIDER_TOKEN_NOT_CONFIGURED") return "Синхронизация недоступна: не настроен токен футбольного провайдера.";
@@ -79,6 +90,7 @@ export const formatResultsSyncResults = (results: readonly SyncResult[]): string
   }).join(" · ");
 
 const describeResultsSyncFailure = (status: number, reason: string | undefined): string => {
+  if (status === 400) return "Проверьте даты. Период загрузки не должен превышать 400 дней.";
   if (status === 503 && reason === "DETERMINISTIC_MODE") return "Загрузка результатов недоступна в демонстрационном режиме без базы данных.";
   if (status === 503 && reason === "DATABASE_NOT_CONFIGURED") return "Загрузка результатов недоступна: не настроена база данных (DATABASE_URL).";
   if (status === 503 && reason === "PROVIDER_TOKEN_NOT_CONFIGURED") return "Загрузка результатов недоступна: не настроен токен футбольного провайдера.";
@@ -90,12 +102,12 @@ type SyncPhaseOutcome = { message: string; error: boolean; synced: boolean };
 
 /** One sync phase as data: fetch + HTTP mapping, no side effects, so the fixtures-only
  * runner (autoSync mount path) and the combined «fixtures + results» runner share it. */
-const requestFixturesPhase = async (league: string, force: boolean): Promise<SyncPhaseOutcome> => {
+const requestFixturesPhase = async (league: string, force: boolean, range?: SyncDateRange): Promise<SyncPhaseOutcome> => {
   try {
     const response = await fetch("/internal-api/fixtures/sync", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...(league ? { competitions: [league] } : {}), force }),
+      body: JSON.stringify({ ...(league ? { competitions: [league] } : {}), force, ...range }),
       cache: "no-store",
     });
     if (!response.ok) {
@@ -114,12 +126,12 @@ const requestFixturesPhase = async (league: string, force: boolean): Promise<Syn
  * combined «Обновить матчи» run) lets a league whose RESULTS observations are younger
  * than MIN_SYNC_INTERVAL_MS report «уже опубликовано недавно» without spending provider
  * requests. */
-const requestResultsPhase = async (league: string, force: boolean): Promise<SyncPhaseOutcome> => {
+const requestResultsPhase = async (league: string, force: boolean, range?: SyncDateRange): Promise<SyncPhaseOutcome> => {
   try {
     const response = await fetch("/internal-api/fixtures/results-sync", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ force, ...(league ? { competitions: [league] } : {}) }),
+      body: JSON.stringify({ force, ...(league ? { competitions: [league] } : {}), ...range }),
       cache: "no-store",
     });
     if (!response.ok) {
@@ -135,9 +147,9 @@ const requestResultsPhase = async (league: string, force: boolean): Promise<Sync
 
 // Exported so the node-environment unit tests can drive the exact handler the
 // «Загрузить результаты» button's onClick delegates to (no DOM library in scope).
-export const runResultsSync = async (league: string, setState: (state: FilterSyncState) => void, refresh: () => void): Promise<void> => {
+export const runResultsSync = async (league: string, setState: (state: FilterSyncState) => void, refresh: () => void, range?: SyncDateRange): Promise<void> => {
   setState({ pending: true });
-  const outcome = await requestResultsPhase(league, true);
+  const outcome = await requestResultsPhase(league, true, range);
   setState({ pending: false, message: outcome.message, error: outcome.error });
   if (outcome.error) return;
   window.dispatchEvent(new CustomEvent("fixtures-quota-refresh"));
@@ -151,9 +163,9 @@ export const runResultsSync = async (league: string, setState: (state: FilterSyn
 // provider requests. One status line reports both phases; the run stops after the
 // fixtures phase only when that request itself is unreachable (same server, same
 // outage — the dedicated results button remains for a retry).
-export const runFixturesAndResultsSync = async (league: string, setState: (state: FilterSyncState) => void, refresh: () => void): Promise<void> => {
+export const runFixturesAndResultsSync = async (league: string, setState: (state: FilterSyncState) => void, refresh: () => void, range?: SyncDateRange): Promise<void> => {
   setState({ pending: true });
-  const fixtures = await requestFixturesPhase(league, true);
+  const fixtures = await requestFixturesPhase(league, true, range);
   if (fixtures.error) {
     setState({ pending: false, message: fixtures.message, error: true });
     return;
@@ -161,7 +173,11 @@ export const runFixturesAndResultsSync = async (league: string, setState: (state
   // Progressive line: the schedule summary stays visible while results are running.
   setState({ pending: true, message: fixtures.message });
   window.dispatchEvent(new CustomEvent("fixtures-quota-refresh"));
-  const results = await requestResultsPhase(league, false);
+  // Свежесть результатов учитывается по лиге целиком. Для другого периода нужна явная загрузка.
+  const today = new Date().toISOString().slice(0, 10);
+  const results = range && range.dateFrom > today
+    ? { message: "Итоги будущих матчей пока недоступны.", error: false, synced: false }
+    : await requestResultsPhase(league, Boolean(range), range ? { ...range, dateTo: range.dateTo > today ? today : range.dateTo } : undefined);
   if (!results.error) window.dispatchEvent(new CustomEvent("fixtures-quota-refresh"));
   setState({ pending: false, message: `${fixtures.message} · ${results.message}`, error: results.error });
   if (fixtures.synced || results.synced) refresh();
@@ -201,7 +217,7 @@ export function DateRangeFilter({ from, to, competition, leagues, autoSync }: { 
   const runSync = async (force: boolean) => {
     setMessageOwner("sync");
     setSyncState({ pending: true });
-    const outcome = await requestFixturesPhase(selectedLeague, force);
+    const outcome = await requestFixturesPhase(selectedLeague, force, syncDateRange(dayFrom, dayTo));
     setSyncState({ pending: false, message: outcome.message, error: outcome.error });
     if (outcome.error) return;
     window.dispatchEvent(new CustomEvent("fixtures-quota-refresh"));
@@ -290,7 +306,7 @@ export function DateRangeFilter({ from, to, competition, leagues, autoSync }: { 
           disabled={syncState.pending || resultsSyncState.pending}
           onClick={() => {
             setMessageOwner("sync");
-            void runFixturesAndResultsSync(selectedLeague, setSyncStateWithToast, () => router.refresh());
+            void runFixturesAndResultsSync(selectedLeague, setSyncStateWithToast, () => router.refresh(), syncDateRange(dayFrom, dayTo));
           }}
         >
           {syncState.pending ? "Обновляю…" : "Обновить матчи"}
@@ -301,7 +317,7 @@ export function DateRangeFilter({ from, to, competition, leagues, autoSync }: { 
           disabled={syncState.pending || resultsSyncState.pending}
           onClick={() => {
             setMessageOwner("results");
-            void runResultsSync(selectedLeague, setResultsSyncStateWithToast, () => router.refresh());
+            void runResultsSync(selectedLeague, setResultsSyncStateWithToast, () => router.refresh(), syncDateRange(dayFrom, dayTo));
           }}
         >
           {resultsSyncState.pending ? "Загружаю результаты…" : "Загрузить результаты"}
@@ -314,7 +330,8 @@ export function DateRangeFilter({ from, to, competition, leagues, autoSync }: { 
       ) : null}
       <p className="filter-hint">
         Даты выбираются календарём и трактуются по UTC: выбранный день «По» включается целиком.
-        Пустые даты означают ближайшие 48 часов. «Обновить матчи» загружает расписание и итоги завершённых матчей.
+        Пустые даты означают ближайшие 48 часов в списке. Обновление без дат использует стандартные периоды провайдера.
+        «Обновить матчи» загружает расписание и итоги завершённых матчей за выбранные даты.
         «Загрузить результаты» публикует итоги принудительно — даже если результаты загружались недавно.
       </p>
       <SyncToastStack toasts={toasts} onDismiss={dismissToast} />

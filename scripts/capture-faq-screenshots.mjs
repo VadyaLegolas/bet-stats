@@ -30,6 +30,7 @@ const OPERATIONS_QUERY = "?page=1&pageSize=25&windowHours=24";
 // Pages that list the operator's own records. They are captured only when FAQ_CAPTURE_DEMO=1 says the stack runs on
 // a disposable database with demo records, so no real bet, trade or saved review is ever published.
 const PRIVATE = new Set(["journal.png", "ai-review.png", "bets.png", "scanner.png", "settings.png"]);
+const SYNTHETIC_AI = process.env.FAQ_CAPTURE_SYNTHETIC_AI === "1";
 const MIN_BYTES = 10 * 1024;
 
 // The list opens on the next 48 hours, which is often empty between rounds: the picture shows the next week.
@@ -104,13 +105,30 @@ async function pngDimensions(file) {
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
 }
 
+// Для снимка ИИ-разбора подставляем вымышленные ответы до первого открытия страницы.
+async function mockAiReview(page) {
+  const candidates = [
+    { key: "demo-1", kind: "VALUE", fixtureId: "demo-1", kickoffAt: "2026-12-20T15:00:00Z", competition: "Премьер-лига", home: "Арсенал", away: "Челси", market: "ONE_X_TWO", selection: "HOME", probability: 0.58, decimalOdds: 2, edge: 0.08, expectedValue: 0.16, marketProbability: 0.5, expectedGoals: { home: 1.8, away: 1.1 }, factors: null, experimentalProbability: 0.56 },
+    { key: "demo-2", kind: "LIKELY", fixtureId: "demo-2", kickoffAt: "2026-12-20T18:00:00Z", competition: "Премьер-лига", home: "Ливерпуль", away: "Эвертон", market: "ONE_X_TWO", selection: "HOME", probability: 0.62, decimalOdds: null, edge: null, expectedValue: null, marketProbability: null, expectedGoals: { home: 2, away: 0.9 }, factors: null, experimentalProbability: 0.6 },
+  ];
+  const review = { id: "demo-review", from: "2026-12-20", to: "2026-12-21", model: "demo/model:free", createdAt: "2026-12-19T12:00:00Z", status: "DONE", errorCode: null, candidates, answer: { summary: "Демонстрационный разбор двух матчей.", picks: [] } };
+  await page.route("**/internal-api/ai-review**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    const json = pathname.endsWith("/models") ? { models: [{ id: "demo/model:free", name: "Демонстрационная модель (free)" }] }
+      : pathname.endsWith("/score") ? { decided: 2, hit: 1, expected: 1.2, pending: 0 }
+      : pathname.endsWith("/check") ? { checks: { "demo-1": { verdict: "HIT", score: "2:1" }, "demo-2": { verdict: "MISS", score: "1:1" } } }
+      : { configured: true, reviews: [review] };
+    await route.fulfill({ json });
+  });
+}
+
 async function main() {
   await loadDotEnv();
   await mkdir(OUT_DIR, { recursive: true });
   const only = process.argv[2];
   const demo = process.env.FAQ_CAPTURE_DEMO === "1";
   const shots = (only ? SHOTS.filter((shot) => shot.name === only || shot.name === `${only}.png`) : SHOTS)
-    .filter((shot) => demo || !PRIVATE.has(shot.name));
+    .filter((shot) => demo || !PRIVATE.has(shot.name) || (SYNTHETIC_AI && shot.name === "ai-review.png"));
   if (only && shots.length === 0) {
     console.log(`unknown shot "${only}"; known: ${SHOTS.map((shot) => shot.name).join(", ")}`);
     process.exit(1);
@@ -121,6 +139,7 @@ async function main() {
     httpCredentials: { username: process.env.OPERATOR_BASIC_USERNAME ?? "", password: process.env.OPERATOR_BASIC_PASSWORD ?? "" },
   });
   const page = await context.newPage();
+  if (SYNTHETIC_AI) await mockAiReview(page);
   let oddsOutcome = "not-attempted";
 
   try {

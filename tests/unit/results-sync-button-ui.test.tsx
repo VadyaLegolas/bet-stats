@@ -15,7 +15,7 @@ vi.mock("../../apps/web/node_modules/next/navigation.js", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: refreshSpy }),
 }));
 
-import { DateRangeFilter, formatResultsSyncResults, runFixturesAndResultsSync, runResultsSync } from "../../apps/web/components/date-range-filter.js";
+import { DateRangeFilter, formatResultsSyncResults, runFixturesAndResultsSync, runResultsSync, syncDateRange } from "../../apps/web/components/date-range-filter.js";
 
 const jsonResponse = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -24,6 +24,42 @@ describe("manual results publication button", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+  });
+
+  it("normalizes partial and reversed date selections", () => {
+    expect(syncDateRange("", "")).toBeUndefined();
+    expect(syncDateRange("2026-12-10", "")).toEqual({ dateFrom: "2026-12-10", dateTo: "2026-12-10" });
+    expect(syncDateRange("", "2026-12-10")).toEqual({ dateFrom: "2026-12-10", dateTo: "2026-12-10" });
+    expect(syncDateRange("2026-12-12", "2026-12-10")).toEqual({ dateFrom: "2026-12-10", dateTo: "2026-12-12" });
+  });
+
+  it("sends the selected period to both sync endpoints", async () => {
+    const fetchSpy = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ results: [{ league: "Лига", status: "synced", fixtures: 2 }] }))
+      .mockResolvedValueOnce(jsonResponse({ results: [{ league: "Лига", status: "synced", fixtures: 2, results: 2 }] }));
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("window", { dispatchEvent: vi.fn() });
+    await runFixturesAndResultsSync("Лига", vi.fn(), vi.fn(), { dateFrom: "2020-12-10", dateTo: "2020-12-12" });
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toEqual({ competitions: ["Лига"], force: true, dateFrom: "2020-12-10", dateTo: "2020-12-12" });
+    expect(JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body))).toEqual({ competitions: ["Лига"], force: true, dateFrom: "2020-12-10", dateTo: "2020-12-12" });
+  });
+
+  it("does not request results for a wholly future period", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(jsonResponse({ results: [{ league: "Лига", status: "synced", fixtures: 2 }] }));
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("window", { dispatchEvent: vi.fn() });
+    const setState = vi.fn();
+    await runFixturesAndResultsSync("Лига", setState, vi.fn(), { dateFrom: "2099-12-10", dateTo: "2099-12-12" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(setState).toHaveBeenLastCalledWith({ pending: false, message: "Лига: загружено 2 матча · Итоги будущих матчей пока недоступны.", error: false });
+  });
+
+  it("sends the selected period for manual results loading", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(jsonResponse({ results: [] }));
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("window", { dispatchEvent: vi.fn() });
+    await runResultsSync("", vi.fn(), vi.fn(), { dateFrom: "2026-12-10", dateTo: "2026-12-12" });
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toEqual({ force: true, dateFrom: "2026-12-10", dateTo: "2026-12-12" });
   });
 
   it("renders both sync buttons and the updated hint", () => {

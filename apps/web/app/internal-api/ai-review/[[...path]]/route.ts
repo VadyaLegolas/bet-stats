@@ -19,6 +19,7 @@ function upstreamPath(method: string, segments: readonly string[]): string | nul
   const [id, action, key] = segments;
   if (!id || !REVIEW_ID.test(id)) return null;
   if (method === "GET" && segments.length === 2 && action === "check") return `/internal/ai-review/${id}/check`;
+  if ((method === "GET" || method === "POST") && segments.length === 2 && action === "results") return `/internal/ai-review/${id}/results`;
   if (method === "DELETE" && segments.length === 1) return `/internal/ai-review/${id}`;
   if (method === "DELETE" && segments.length === 3 && action === "picks" && PICK_KEY.test(key!)) return `/internal/ai-review/${id}/picks/${key}`;
   return null;

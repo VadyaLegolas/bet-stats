@@ -1,4 +1,4 @@
-import type { ReviewCandidate, ReviewCheck, ReviewCheckResponse, ReviewItem, ReviewListResponse, ReviewScore, ReviewVerdict } from "@bet-stats/domain/ai-review";
+import type { ReviewCandidate, ReviewCheck, ReviewCheckResponse, ReviewItem, ReviewListResponse, ReviewResultsLoad, ReviewScore, ReviewVerdict } from "@bet-stats/domain/ai-review";
 
 /** Заметное расхождение второго мнения с расчётом приложения, в долях вероятности. */
 const DIVERGENCE = 0.05;
@@ -130,6 +130,9 @@ export const startReview = (request: { from: string; to: string; model: string }
   call<ReviewListResponse>(`/internal-api/ai-review?${new URLSearchParams(request)}`, { method: "POST" }, (data) => Array.isArray(data.reviews), fetchImpl);
 export const checkReview = (id: string, fetchImpl: typeof fetch = fetch) =>
   call<ReviewCheckResponse>(`/internal-api/ai-review/${id}/check`, {}, (data) => typeof data.checks === "object", fetchImpl);
+export const resultsLoad = (id: string, start: boolean, fetchImpl: typeof fetch = fetch) =>
+  call<ReviewResultsLoad>(`/internal-api/ai-review/${id}/results`, { method: start ? "POST" : "GET" },
+    (data) => ["IDLE", "PENDING", "DONE", "FAILED"].includes(data.state), fetchImpl);
 /** Без `key` удаляется весь разбор, с `key` только один прогноз из него. */
 export const deleteReview = (id: string, key?: string, fetchImpl: typeof fetch = fetch) =>
   call<ReviewListResponse>(`/internal-api/ai-review/${id}${key ? `/picks/${key}` : ""}`, { method: "DELETE" }, (data) => Array.isArray(data.reviews), fetchImpl);

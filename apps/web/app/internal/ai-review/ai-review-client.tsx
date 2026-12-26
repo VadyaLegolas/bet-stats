@@ -159,7 +159,15 @@ export function AiReviewClient() {
 
   return (
     <div className="ai">
-      <h1>ИИ-разбор</h1>
+      <div className="ai-heading">
+        <h1>ИИ-разбор</h1>
+        {selected?.status === "DONE" && (
+          <div className="ai-actions">
+            <button type="button" disabled={busy} onClick={() => void check(selected.id)}>Проверить результаты</button>
+            {checked?.id === selected.id && <span className="ai-muted" role="status">Результаты обновлены.</span>}
+          </div>
+        )}
+      </div>
       <p className="ai-muted">Бесплатная модель просматривает расчёты за выбранные дни и объясняет варианты. Ваша история ставок ей не отправляется. Для большого разбора потребуется до четырёх запросов к модели, возможен один повтор каждого запроса.</p>
 
       {list && !list.configured && <p className="state-notice tone-warning">{errorText("NOT_CONFIGURED")}</p>}
@@ -213,12 +221,6 @@ export function AiReviewClient() {
             checks={checked?.id === selected.id ? checked.checks : null}
             onDelete={(candidate) => void remove(selected.id, `Удалить прогноз «${candidate.home} – ${candidate.away}»? Вернуть его будет нельзя.`, candidate.key)}
           />
-          {selected.status === "DONE" && (
-            <div className="ai-actions">
-              <button type="button" disabled={busy} onClick={() => void check(selected.id)}>Проверить результаты</button>
-              {checked?.id === selected.id && <span className="ai-muted" role="status">Результаты обновлены.</span>}
-            </div>
-          )}
         </>
       )}
     </div>

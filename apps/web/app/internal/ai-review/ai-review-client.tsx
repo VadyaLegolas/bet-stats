@@ -138,6 +138,7 @@ export function AiReviewClient() {
   async function check(id: string) {
     setBusy(true);
     setFailure(null);
+    setChecked(null);
     const outcome = await checkReview(id);
     setBusy(false);
     if (!outcome.ok) return setFailure(errorText(outcome.code));
@@ -212,6 +213,12 @@ export function AiReviewClient() {
             checks={checked?.id === selected.id ? checked.checks : null}
             onDelete={(candidate) => void remove(selected.id, `Удалить прогноз «${candidate.home} – ${candidate.away}»? Вернуть его будет нельзя.`, candidate.key)}
           />
+          {selected.status === "DONE" && (
+            <div className="ai-actions">
+              <button type="button" disabled={busy} onClick={() => void check(selected.id)}>Проверить результаты</button>
+              {checked?.id === selected.id && <span className="ai-muted" role="status">Результаты обновлены.</span>}
+            </div>
+          )}
         </>
       )}
     </div>

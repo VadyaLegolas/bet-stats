@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { AI_REVIEW_MAX_DAYS, type ReviewCandidate, type ReviewCheck, type ReviewItem, type ReviewListResponse, type ReviewScore } from "@bet-stats/domain/ai-review";
+import { AI_REVIEW_MAX_DAYS, type ReviewCandidate, type ReviewCheck, type ReviewItem, type ReviewListResponse, type ReviewResultsLoad, type ReviewScore } from "@bet-stats/domain/ai-review";
 
 import { oddsMarketLabel, selectionLabelFor } from "../../../components/enum-labels";
 import { useSiteTimeZone } from "../../../components/site-time-zone";
 import {
   checkReview, checkSummary, deleteReview, edgeText, errorText, experimentalText, goalsText, isDoubtful, kickoffText, loadModels, loadReviews, loadScore,
-  percentText, ranked, scoreText, startReview, todayIn, verdictText, type FreeModelOption, type RankedCandidate,
+  percentText, ranked, resultsLoad, scoreText, startReview, todayIn, verdictText, type FreeModelOption, type RankedCandidate,
 } from "./ai-review-model";
 
 const MODEL_KEY = "ai-review-model";
@@ -77,6 +77,25 @@ function Result({ review, ...actions }: { review: ReviewItem } & CardActions) {
 
 const reviewTitle = (review: ReviewItem, timeZone: string) => `${kickoffText(review.createdAt, timeZone)}: матчи с ${review.from} по ${review.to}`;
 
+function resultsNotice(status: ReviewResultsLoad): string | null {
+  if (status.state === "PENDING") return "Загружаем результаты матчей…";
+  if (status.state === "FAILED") {
+    const reasons: Readonly<Record<string, string>> = {
+      DETERMINISTIC_MODE: "Поставщик данных работает в тестовом режиме.",
+      PROVIDER_TOKEN_NOT_CONFIGURED: "Не настроен ключ поставщика данных.",
+      REDIS_NOT_CONFIGURED: "Не настроено подключение Redis.",
+      DATABASE_NOT_CONFIGURED: "Не настроено подключение базы данных.",
+    };
+    return `Не удалось загрузить результаты. ${reasons[status.reason] ?? "Повторите попытку позже."}`;
+  }
+  if (status.state !== "DONE") return null;
+  if (status.reason === "NO_STARTED_MATCHES") return "Матчи этого разбора ещё не начались.";
+  const updated = status.results.reduce((sum, entry) => sum + (entry.results ?? 0), 0);
+  const unavailable = status.results.filter((entry) => entry.status === "failed" || entry.status === "denied").length;
+  const budget = status.results.some((entry) => entry.reason === "ALLOWANCE_EXHAUSTED");
+  return `Загрузка завершена. Новых версий результатов: ${updated}.${unavailable ? ` Не удалось обновить лиг: ${unavailable}.` : ""}${budget ? " Дневной лимит запросов исчерпан." : ""}`;
+}
+
 export function AiReviewClient() {
   const timeZone = useSiteTimeZone();
   const [from, setFrom] = useState(() => todayIn(timeZone));
@@ -89,6 +108,7 @@ export function AiReviewClient() {
   const [starting, setStarting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<{ id: string; checks: Readonly<Record<string, ReviewCheck>> } | null>(null);
+  const [resultsJob, setResultsJob] = useState<{ id: string; status: ReviewResultsLoad } | null>(null);
 
   const [score, setScore] = useState<ReviewScore | null>(null);
 
@@ -116,6 +136,21 @@ export function AiReviewClient() {
   }, [refresh, refreshScore]);
 
   const pending = list?.reviews.some((review) => review.status === "PENDING") ?? false;
+  const loadingResultsId = resultsJob?.status.state === "PENDING" ? resultsJob.id : null;
+  useEffect(() => {
+    if (!loadingResultsId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      const outcome = await resultsLoad(loadingResultsId, false);
+      if (!active) return;
+      const status: ReviewResultsLoad = outcome.ok ? outcome.data : { state: "FAILED", reason: "RESULTS_SYNC_FAILED" };
+      setResultsJob({ id: loadingResultsId, status: status.state === "IDLE" ? { state: "FAILED", reason: "RESULTS_SYNC_INTERRUPTED" } : status });
+      if (status.state === "PENDING") timer = setTimeout(() => void poll(), POLL_MS);
+    };
+    timer = setTimeout(() => void poll(), POLL_MS);
+    return () => { active = false; clearTimeout(timer); };
+  }, [loadingResultsId]);
   useEffect(() => {
     if (!pending) return;
     const timer = setInterval(() => void refresh(), POLL_MS);
@@ -144,6 +179,16 @@ export function AiReviewClient() {
     if (!outcome.ok) return setFailure(errorText(outcome.code));
     setChecked({ id, checks: outcome.data.checks });
     void refreshScore();
+  }
+
+  async function loadResults(id: string) {
+    setBusy(true);
+    setFailure(null);
+    setChecked(null);
+    const outcome = await resultsLoad(id, true);
+    setBusy(false);
+    if (!outcome.ok) return setFailure("Не удалось запустить загрузку результатов. Повторите позже.");
+    setResultsJob({ id, status: outcome.data });
   }
 
   async function remove(id: string, question: string, key?: string) {
@@ -197,8 +242,8 @@ export function AiReviewClient() {
               </select>
             </label>
             <div className="ai-actions">
-              <button type="button" disabled={busy || selected.status !== "DONE"} onClick={() => void check(selected.id)}>Проверить результаты</button>
-              {selected.status === "DONE" && <button type="button" disabled={busy} onClick={() => void check(selected.id)}>Проверить результаты</button>}
+              <button type="button" disabled={busy || !!loadingResultsId || selected.status !== "DONE"} onClick={() => void check(selected.id)}>Проверить результаты</button>
+              <button type="button" disabled={busy || !!loadingResultsId || selected.status !== "DONE"} onClick={() => void loadResults(selected.id)}>Загрузить результаты</button>
               <button
                 type="button" className="btn-secondary" disabled={busy}
                 onClick={() => void remove(selected.id, `Удалить разбор «${reviewTitle(selected, timeZone)}» со всеми прогнозами? Вернуть его будет нельзя.`)}
@@ -207,6 +252,7 @@ export function AiReviewClient() {
               </button>
               {checked?.id === selected.id && <span className="ai-muted" role="status">Результаты обновлены.</span>}
             </div>
+            {resultsJob?.id === selected.id && resultsNotice(resultsJob.status) && <p className="ai-muted" role="status">{resultsNotice(resultsJob.status)}</p>}
             <p className="ai-muted ai-model">Модель: {selected.model}</p>
           </div>
           <Result

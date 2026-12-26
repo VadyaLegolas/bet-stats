@@ -126,6 +126,11 @@ export interface ReviewCheckResponse {
   readonly checks: Readonly<Record<string, ReviewCheck>>;
 }
 
+export type ReviewResultsLoad =
+  | { readonly state: "IDLE" | "PENDING" }
+  | { readonly state: "DONE"; readonly results: readonly { readonly league: string; readonly status: "synced" | "skipped" | "denied" | "failed"; readonly fixtures: number; readonly results?: number; readonly reason?: string }[]; readonly reason?: string }
+  | { readonly state: "FAILED"; readonly reason: string };
+
 export interface ReviewRequest {
   readonly from: string;
   readonly to: string;

@@ -6,7 +6,7 @@ import { ExperimentalForecastModule } from "./modules/experimental-forecast/expe
 import { FixturesController, FixturesInternalController } from "./modules/fixtures/fixtures.controller.js";
 import { FixturesService } from "./modules/fixtures/fixtures.service.js";
 import { FixturesSyncService } from "./modules/fixtures/fixtures-sync.service.js";
-import { ResultsSyncService } from "./modules/fixtures/results-sync.service.js";
+import { ResultsSyncModule } from "./modules/fixtures/results-sync.module.js";
 import { ForecastsModule } from "./modules/forecasts/forecasts.module.js";
 import { OddsModule } from "./modules/odds/odds.module.js";
 import { ValueModule } from "./modules/value/value.module.js";
@@ -31,8 +31,8 @@ import { SettingsModule } from "./modules/settings/settings.module.js";
 import { StsOddsModule } from "./modules/sts-odds/sts-odds.module.js";
 
 @Module({
-  imports: [AiReviewModule, BetsModule, ClosingOddsModule, EvaluationModule, ExperimentalForecastModule, ForecastsModule, JournalModule, MediaModule, OddsModule, OperationsModule, PrivacyModule, ProvidersModule, SettingsModule, StsOddsModule, ValueModule],
+  imports: [AiReviewModule, BetsModule, ClosingOddsModule, EvaluationModule, ExperimentalForecastModule, ForecastsModule, JournalModule, MediaModule, OddsModule, OperationsModule, PrivacyModule, ProvidersModule, ResultsSyncModule, SettingsModule, StsOddsModule, ValueModule],
   controllers: [EligibilityController, EvidenceController, FixturesController, FixturesInternalController, HealthController, ReconciliationController, ReplayController],
-  providers: [EligibilityGuard, EvidenceService, FixturesService, FixturesSyncService, OperatorGuard, ReconciliationService, ReplayService, ResultsSyncService],
+  providers: [EligibilityGuard, EvidenceService, FixturesService, FixturesSyncService, OperatorGuard, ReconciliationService, ReplayService],
 })
 export class AppModule {}

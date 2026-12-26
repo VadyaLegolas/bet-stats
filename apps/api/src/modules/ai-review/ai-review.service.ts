@@ -216,6 +216,13 @@ export class AiReviewService implements OnModuleDestroy {
     return row;
   }
 
+  /** Только сохранённые варианты определяют лиги и даты загрузки. */
+  async resultCandidates(id: string): Promise<readonly ReviewCandidate[]> {
+    const row = await this.stored(id);
+    if (row.status !== "DONE") throw new ConflictException({ code: "REVIEW_NOT_READY" });
+    return row.candidates as unknown as ReviewCandidate[];
+  }
+
   private async answer(id: string, apiKey: string, model: FreeModel, candidates: readonly ReviewCandidate[]): Promise<void> {
     try {
       const parsed = await reviewBatches(candidates, (batch) => completeChat({ fetchImpl: this.fetchImpl, apiKey, model: model.id,

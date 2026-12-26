@@ -530,6 +530,7 @@ None yet.
 | 261226-ln1 | Duplicate results button on AI review page | 2026-12-26 | — | [261226-ln1-duplicate-results-button-on-ai-review-pa](./quick/261226-ln1-duplicate-results-button-on-ai-review-pa/) |
 | 261226-lol | Move duplicate results button to top of AI review page | 2026-12-26 | — | [261226-lol-move-duplicate-results-button-to-top-of-](./quick/261226-lol-move-duplicate-results-button-to-top-of-/) |
 | 261226-lpg | Place duplicate beside existing results button | 2026-12-26 | — | [261226-lpg-place-duplicate-beside-existing-results-](./quick/261226-lpg-place-duplicate-beside-existing-results-/) |
+| 261226-lqf | Load fixture results from AI review | 2026-12-26 | — | [261226-lqf-load-fixture-results-from-ai-review](./quick/261226-lqf-load-fixture-results-from-ai-review/) |
 
 ### Roadmap Evolution
 

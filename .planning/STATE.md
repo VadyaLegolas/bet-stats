@@ -529,6 +529,7 @@ None yet.
 | 261224-pnb | Handle slow OpenRouter review responses | 2026-12-24 | — | [261224-pnb-handle-slow-openrouter-review-responses](./quick/261224-pnb-handle-slow-openrouter-review-responses/) |
 | 261226-ln1 | Duplicate results button on AI review page | 2026-12-26 | — | [261226-ln1-duplicate-results-button-on-ai-review-pa](./quick/261226-ln1-duplicate-results-button-on-ai-review-pa/) |
 | 261226-lol | Move duplicate results button to top of AI review page | 2026-12-26 | — | [261226-lol-move-duplicate-results-button-to-top-of-](./quick/261226-lol-move-duplicate-results-button-to-top-of-/) |
+| 261226-lpg | Place duplicate beside existing results button | 2026-12-26 | — | [261226-lpg-place-duplicate-beside-existing-results-](./quick/261226-lpg-place-duplicate-beside-existing-results-/) |
 
 ### Roadmap Evolution
 

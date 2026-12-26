@@ -21,7 +21,6 @@
 .ai-history .field { flex: 1 1 18rem; max-width: 30rem; }
 .ai-history p { overflow-wrap: anywhere; }
 .ai-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.ai-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .ai-model { flex-basis: 100%; }
 .ai-tally { font-weight: 600; }
 .ai-remove { justify-self: start; }

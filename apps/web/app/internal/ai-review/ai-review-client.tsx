@@ -159,15 +159,7 @@ export function AiReviewClient() {
 
   return (
     <div className="ai">
-      <div className="ai-heading">
-        <h1>ИИ-разбор</h1>
-        {selected?.status === "DONE" && (
-          <div className="ai-actions">
-            <button type="button" disabled={busy} onClick={() => void check(selected.id)}>Проверить результаты</button>
-            {checked?.id === selected.id && <span className="ai-muted" role="status">Результаты обновлены.</span>}
-          </div>
-        )}
-      </div>
+      <h1>ИИ-разбор</h1>
       <p className="ai-muted">Бесплатная модель просматривает расчёты за выбранные дни и объясняет варианты. Ваша история ставок ей не отправляется. Для большого разбора потребуется до четырёх запросов к модели, возможен один повтор каждого запроса.</p>
 
       {list && !list.configured && <p className="state-notice tone-warning">{errorText("NOT_CONFIGURED")}</p>}
@@ -206,12 +198,14 @@ export function AiReviewClient() {
             </label>
             <div className="ai-actions">
               <button type="button" disabled={busy || selected.status !== "DONE"} onClick={() => void check(selected.id)}>Проверить результаты</button>
+              {selected.status === "DONE" && <button type="button" disabled={busy} onClick={() => void check(selected.id)}>Проверить результаты</button>}
               <button
                 type="button" className="btn-secondary" disabled={busy}
                 onClick={() => void remove(selected.id, `Удалить разбор «${reviewTitle(selected, timeZone)}» со всеми прогнозами? Вернуть его будет нельзя.`)}
               >
                 Удалить разбор
               </button>
+              {checked?.id === selected.id && <span className="ai-muted" role="status">Результаты обновлены.</span>}
             </div>
             <p className="ai-muted ai-model">Модель: {selected.model}</p>
           </div>

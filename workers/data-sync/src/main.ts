@@ -25,7 +25,7 @@ import { scheduleDeliveryProbe } from "./jobs/delivery-probe.js";
 import { loadUpcomingMatches, pollTelegram } from "./jobs/telegram-bot.js";
 import { createSiteApi } from "./jobs/telegram-sections.js";
 import { createActions, createSiteWriter } from "./jobs/telegram-actions.js";
-import { callTelegram, loadTelegramCandidates, notifyCandidates, scheduleTelegramTick, sendTelegramDocument, sendTelegramMessage } from "./jobs/telegram-candidates.js";
+import { callTelegram, sendTelegramDocument } from "./jobs/telegram-transport.js";
 import { calibrationIdentities, calibrationQueue, createCalibrationQueue, createCalibrationWorker, runCalibrationJob, scheduleCalibrationTick, type CalibrationJobData, type CalibrationQueue } from "./jobs/calibration.js";
 
 export { createSyncWorkers } from "./queues/index.js";
@@ -274,26 +274,10 @@ export function startCalibrationRuntime(input: {
   };
 }
 
-/** Sends new value candidates to Telegram and answers team forecast requests from the same chat. What was sent is remembered in Redis for a week: losing it only repeats a message. */
+/** Отвечает на команды оператора. Автоматическая рассылка кандидатов отключена. */
 export function startTelegramRuntime(input: { databaseUrl: string; redisUrl: string; prefix?: string; telegramConfig: TelegramConfig; timeZone: string; env?: NodeJS.ProcessEnv }) {
   const database = createPrismaClient(input.databaseUrl);
-  const redis = new Redis(input.redisUrl, { maxRetriesPerRequest: null });
-  // Refreshed with every tick, so a zone chosen on the site reaches the bot within a minute.
   let timeZone = input.timeZone;
-  const key = (value: string) => `${input.prefix ?? "bet-stats"}:telegram:sent:${value}`;
-  const store = {
-    claim: async (value: string) => (await redis.set(key(value), "1", "EX", 7 * 86_400, "NX")) === "OK",
-    release: async (value: string) => { await redis.del(key(value)); },
-  };
-  const scheduler = scheduleTelegramTick({
-    intervalMs: 60_000,
-    run: async () => {
-      timeZone = displayTimeZone(await readSettingsEnv(database, input.env ?? {}));
-      const sent = await notifyCandidates({ candidates: await loadTelegramCandidates(database, new Date()), store, send: (text) => sendTelegramMessage(input.telegramConfig, text), timeZone });
-      if (sent > 0) console.info(JSON.stringify({ event: "telegram.candidates_sent", count: sent }));
-    },
-    onError: (error) => console.error(JSON.stringify({ event: "telegram.tick_failed", error: error instanceof Error ? error.message : "UNKNOWN" })),
-  });
   const controller = new AbortController();
   const api = createSiteApi(input.env ?? {});
   const matches = () => loadUpcomingMatches(database, new Date());
@@ -307,13 +291,18 @@ export function startTelegramRuntime(input: { databaseUrl: string; redisUrl: str
   });
   void pollTelegram({
     sendDocument: (name, content) => sendTelegramDocument(input.telegramConfig, name, content),
-    call: (method, body) => callTelegram(input.telegramConfig, method, body, fetch, controller.signal),
+    call: async (method, body) => {
+      if (method === "getUpdates") {
+        try { timeZone = displayTimeZone(await readSettingsEnv(database, input.env ?? {})); } catch { /* Сохраняем последний часовой пояс. */ }
+      }
+      return callTelegram(input.telegramConfig, method, body, fetch, controller.signal);
+    },
     context: { chatId: input.telegramConfig.chatId, matches, get timeZone() { return timeZone; }, api, actions },
     signal: controller.signal,
     onError: (error) => console.error(JSON.stringify({ event: "telegram.poll_failed", error: error instanceof Error ? error.message : "UNKNOWN" })),
   });
   console.info(JSON.stringify({ event: "telegram.armed" }));
-  return { async close() { controller.abort(); scheduler.close(); redis.disconnect(); await database.$disconnect(); } };
+  return { async close() { controller.abort(); await database.$disconnect(); } };
 }
 
 /** The experimental model is switched on and off on the site, so its runtime owns a connection only for the settings. */

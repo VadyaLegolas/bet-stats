@@ -533,6 +533,7 @@ None yet.
 | 261226-lqf | Load fixture results from AI review | 2026-12-26 | — | [261226-lqf-load-fixture-results-from-ai-review](./quick/261226-lqf-load-fixture-results-from-ai-review/) |
 | 261226-m4o | Pass selected dates to fixture synchronization | 2026-12-26 | — | [261226-m4o-peredat-vybrannye-daty-pri-obnovlenii-ma](./quick/261226-m4o-peredat-vybrannye-daty-pri-obnovlenii-ma/) |
 | 261226-myx | Update FAQ screenshots and README | 2026-12-26 | — | [261226-myx-obnovit-faq-so-skrinshotami-i-readme](./quick/261226-myx-obnovit-faq-so-skrinshotami-i-readme/) |
+| 261228-k2m | Disable automatic Telegram value candidate notifications | 2026-12-28 | — | [261228-k2m-disable-automatic-telegram-value-candida](./quick/261228-k2m-disable-automatic-telegram-value-candida/) |
 
 ### Roadmap Evolution
 
